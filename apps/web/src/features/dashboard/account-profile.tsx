@@ -18,6 +18,7 @@ import {UploadProgress} from "./upload-progress";
 import {PhoneInput} from "@/components/ui/phone-input";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 import {useMobilePrompt} from "@/features/auth/mobile-auth";
+import {MobileCodeInput} from "@/features/auth/mobile-code-input";
 import styles from "./dashboard.module.css";
 
 type Profile = {
@@ -62,13 +63,15 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
   const [emailAddress,setEmailAddress]=useState(profile.email??"");
   const [emailCode, setEmailCode] = useState("");
   const [emailCodeSent, setEmailCodeSent] = useState(false);
+  const [developmentCode,setDevelopmentCode]=useState<string>();
   const [needsReverification, setNeedsReverification] = useState(false);
   async function verifyEmail(send: boolean) {
     setSaving(true);
     setError("");
     try {
       if (send) {
-        await apiRequest("/account/email/code", {method: "POST", body: {email:emailAddress.trim()}});
+        const result=await apiRequest<{developmentCode?:string}>("/account/email/code", {method: "POST", body: {email:emailAddress.trim()}});
+        setDevelopmentCode(result.developmentCode);
         setEmailCodeSent(true);
         toast.success("Email verification code sent.");
       } else {
@@ -168,7 +171,8 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
         </label>
         <div className={styles.field} id="account-field-email"><label>Email address<MaterialInput name="email" type="email" value={emailAddress} placeholder="Enter your email" readOnly={Boolean(profile.emailVerifiedAt) || emailCodeSent} onChange={event=>setEmailAddress(event.target.value)} /></label>
           {profile.emailVerifiedAt ? <small>Verified email address</small> : <>
-            {emailCodeSent && <label>Email verification code<MaterialInput value={emailCode} autoComplete="one-time-code" onChange={event => setEmailCode(event.target.value)} /></label>}
+            {emailCodeSent && developmentCode && <p role="status">Development code <strong>{developmentCode}</strong></p>}
+            {emailCodeSent && <label>Email verification code<MobileCodeInput value={emailCode} onChange={setEmailCode}/></label>}
             <MuiButton type="button" onClick={() => void verifyEmail(!emailCodeSent)}>{emailCodeSent ? "Confirm email code" : "Verify email address"}</MuiButton>
             {emailCodeSent && <><MuiButton type="button" onClick={() => void verifyEmail(true)}>Resend code</MuiButton><MuiButton type="button" onClick={()=>{setEmailCodeSent(false);setEmailCode("");}}>Edit email</MuiButton></>}
           </>}

@@ -4,7 +4,7 @@ import { ApiError } from '../utils/api-error.js';
 import { logger } from '../utils/logger.js';
 import { hashPassword } from '../utils/password.js';
 import {
-  hashVerificationCode, newEmailCode, requireRegistrationEmail, sendPasswordResetEmail, verificationResendDelayMs,
+  hashResetCode, newResetCode, requireRegistrationEmail, sendPasswordResetEmail, verificationResendDelayMs,
 } from './registration-email.service.js';
 
 const eligibleAccount = {
@@ -15,7 +15,7 @@ const eligibleAccount = {
 
 export async function requestPasswordResetCode(email: string): Promise<void> {
   requireRegistrationEmail();
-  const { code, hash, expiresAt } = newEmailCode();
+  const { code, hash, expiresAt } = newResetCode();
   const updated = await prisma.user.updateMany({
     where: {
       ...eligibleAccount,
@@ -45,7 +45,7 @@ function invalidCode() {
 }
 
 export async function completePasswordReset(input: ResetPasswordInput): Promise<void> {
-  const codeHash = hashVerificationCode(input.code);
+  const codeHash = hashResetCode(input.code);
   const account = await prisma.user.findFirst({
     where: { ...eligibleAccount, email: input.email, passwordResetCodeHash: codeHash, passwordResetExpiresAt: { gt: new Date() } },
     select: { id: true, tenantId: true, passwordHash: true },

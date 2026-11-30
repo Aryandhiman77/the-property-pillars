@@ -121,7 +121,8 @@ export function AdvertiserProfile({
         </section>
       ) : (
         <>
-          <header className={css.hero}>
+          <header className={css.hero} data-featured={p.featured || undefined}>
+            {p.featured && <small className={css.featuredLabel} data-shine="true">Featured</small>}
             <div className={css.identity}>
               <div className={css.logo}>
                 {logo && !badLogo ? (
@@ -149,8 +150,7 @@ export function AdvertiserProfile({
                   <Building2 size={16} />
                   {role}
                 </p>
-                {p.featured && <small className={css.featuredLabel} data-shine="true">Featured{p.role==="BUILDER"?" · Premium":""}</small>}
-                <h1>{p.name} {p.verified && <BadgeCheck className="market-verified" aria-label="Verified profile"/>}</h1>
+                <h1>{p.name} {p.verified && <BadgeCheck className="market-verified" size={18} aria-label="Verified profile"/>}</h1>
                 {p.representative !== p.name && <p>{p.representative}</p>}
                 {p.cities.length > 0 && (
                   <p className={css.location}>

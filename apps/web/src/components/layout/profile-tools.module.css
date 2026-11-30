@@ -4,3 +4,5 @@
 .tools[open] summary svg:last-child { transform: rotate(180deg); }
 .tools summary:hover { background: var(--dashboard-surface-hover, var(--market-accent-soft)); }
 .tools a { display: block; }
+.flat { display: grid; gap: 4px; }
+.flat a { display: flex; align-items: center; min-height: 44px; padding: 8px 10px; border-radius: 8px; }

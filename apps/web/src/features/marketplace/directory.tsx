@@ -192,15 +192,15 @@ function PropertyPoster({poster, locale, compact = false, contact = false, maske
   const body = <>
     <span className={styles.posterIcon} aria-hidden="true">{logo && logo !== failedLogo
       ? <Image src={logo} alt="" width={40} height={40} unoptimized onError={() => setFailedLogo(logo)} /> : initials}</span>
-    <div><strong>{name} {"verified" in poster && poster.verified===true && <BadgeCheck className="market-verified" size={15} aria-label="Verified profile"/>}</strong>
+    <div><strong><span className={styles.posterName}>{name}</span> {"verified" in poster && poster.verified===true && <BadgeCheck className="market-verified" size={13} aria-label="Verified profile"/>}</strong>
       {masked ? <small dir="ltr">{masked}</small> : roleLabel.toLocaleLowerCase(locale) !== name.toLocaleLowerCase(locale) && <small>{roleLabel}</small>}
-      {"featured" in poster && poster.featured === true && <small className={ui.profileBadge} data-shine="true">Featured profile</small>}
       {!compact && byline && byline !== name && <small>{byline}</small>}
     </div>
+    {"featured" in poster && poster.featured === true && <small className={ui.profileBadge}><span aria-hidden="true">★</span> Featured</small>}
   </>;
-  const className = styles.propertyPoster + (compact ? " " + styles.compactPoster : "");
-  return profileId ? <Link className={className} href={"/" + locale + "/advertisers/" + encodeURIComponent(profileId)}
-    aria-label={"View profile of " + name}>{body}</Link> : <div className={className}>{body}</div>;
+  const className = styles.propertyPoster + (compact ? " " + styles.compactPoster : "") + ("featured" in poster && poster.featured === true ? " " + styles.featuredPoster : "");
+  return profileId ? <Link data-property-poster className={className} href={"/" + locale + "/advertisers/" + encodeURIComponent(profileId)}
+    aria-label={"View profile of " + name}>{body}</Link> : <div data-property-poster className={className}>{body}</div>;
 }
 
 function ListingPhoto({source, alt, detail, kind}: {source: string; alt: string; detail?: boolean; kind: DirectoryKey}) {
@@ -259,7 +259,7 @@ export function CompactPropertyCard({item, locale, draftMedia}: {item: Listing; 
       {place && <p title={place}>{place}</p>}
       {facts.length > 0 && <ul>{facts.map(({Icon,value,label}) => <li key={label}><Icon size={13}/>{value} {label}</li>)}</ul>}
     </div>
-    <footer className={ui.seller}><PropertyPoster poster={item.data.postedBy} locale={locale} compact masked={display(item.data.contactPhoneMasked)}/>
+    <footer className={ui.seller} data-featured={Boolean(item.data.postedBy && typeof item.data.postedBy === "object" && "featured" in item.data.postedBy && item.data.postedBy.featured === true) || undefined}><PropertyPoster poster={item.data.postedBy} locale={locale} compact masked={display(item.data.contactPhoneMasked)}/>
       <Link className={ui.call} href={draftMedia ? href : propertyEnquiryHref(locale, item.id)} aria-label={"Contact listing agent for " + item.title}><Phone size={16}/></Link>
     </footer>
   </Card>;
@@ -437,11 +437,13 @@ function PropertyDetail({item, locale}: {item: Listing; locale: string}) {
             {Array.isArray(item.data.localPlaces)&&item.data.localPlaces.length>0&&<section className={styles.surface}><h3>Nearby landmarks</h3>{item.data.localPlaces.map((p,i)=><p key={i}>{p.name} · {p.category} · {p.distance} {p.unit}</p>)}</section>}
             <PropertyNearby id={item.id} location={location} locale={locale} />
             {poster && <section className={styles.surface}>
-              <h2>About the {role === "DEALER" ? "dealer" : role === "BUILDER" ? "builder" : "property owner"}</h2>
+              <header className={styles.posterHeading}>
+                <h2>About the {role === "DEALER" ? "dealer" : role === "BUILDER" ? "builder" : "property owner"}</h2>
+                {typeof poster === "object" && "profileId" in poster && typeof poster.profileId === "string" &&
+                  <Link href={`/${locale}/advertisers/${encodeURIComponent(poster.profileId)}`}>Explore {role === "DEALER" ? "dealer" : role === "BUILDER" ? "builder" : "property owner"} <span aria-hidden="true">↗</span></Link>}
+              </header>
               <PropertyPoster poster={poster} locale={locale} />
               {dealerBio && <p>{dealerBio}</p>}
-              {typeof poster === "object" && "profileId" in poster && typeof poster.profileId === "string" &&
-                <Link href={`/${locale}/advertisers/${encodeURIComponent(poster.profileId)}`}>Explore {role === "DEALER" ? "dealer" : role === "BUILDER" ? "builder" : "property owner"}</Link>}
             </section>}
             <PropertyComments id={item.id} locale={locale} />
             <PropertyReport key={item.id} id={item.id} />
@@ -611,7 +613,13 @@ export function ListingCard({item, kind, locale, row = false, draftMedia}: {item
           {typeof item.data.viewCount==="number" && <span><PropertyViewCount count={item.data.viewCount} locale={locale}/></span>}</div>}
         <div className={design.tags}>{Boolean(item.data.reraNumber) && <span><BadgeCheck size={13}/>RERA number available</span>}
         {item.data.constructionStatus ? <span>{humanize(display(item.data.constructionStatus))}</span> : null}{amenities>0 && <span>{amenities} amenities</span>}</div>
-        <footer><PropertyPoster poster={item.data.postedBy} locale={locale} compact/><div>{details}{!draftMedia && <PropertyContact id={item.id} locale={locale} masked={display(item.data.contactPhoneMasked)} row/>}</div></footer>
+        <footer>
+          <div className={ui.seller} data-featured={Boolean(item.data.postedBy && typeof item.data.postedBy === "object" && "featured" in item.data.postedBy && item.data.postedBy.featured === true) || undefined}>
+            <PropertyPoster poster={item.data.postedBy} locale={locale} compact masked={display(item.data.contactPhoneMasked)} />
+            <Link className={ui.call} href={draftMedia ? href : propertyEnquiryHref(locale, item.id)} aria-label={"Contact listing agent for " + item.title}><Phone size={18}/></Link>
+          </div>
+          <div>{details}{!draftMedia && <PropertyContact id={item.id} locale={locale} masked={display(item.data.contactPhoneMasked)} row/>}</div>
+        </footer>
       </div></article>;
   }
   return (
@@ -835,8 +843,8 @@ export function HomeProperties({locale, featured = false}: {locale: string; feat
 
   return <section className={`market-width market-featured ${styles.featured}`} aria-labelledby={headingId}>
     <div className="market-featured-heading">
-      <h2 id={headingId}>{t(featured ? "featuredProperties" : "allPropertyListings")}</h2>
-      <Link className={styles.secondaryButton} href={`/${locale}/properties`}>{t("viewProperties")} <ArrowUpRight size={16} aria-hidden="true" /></Link>
+      <h2 id={headingId}>{featured ? t("featuredProperties") : place?.city || place?.area || place?.state ? "Properties in " + (place?.city || place?.area || place?.state) : t("properties")}</h2>
+      <Link className={styles.headingLink} href={`/${locale}/properties`}>{t("viewProperties")} <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </div>
     <HomeRail label="properties" className={featured ? undefined : styles.homeListingRail}>
       {feed.items.map(item => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}
@@ -980,10 +988,6 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   const prefix = "/" + locale;
   const Icon = directories[kind].icon;
   const filtersApplied = Boolean(query.trim() || city.trim() || intent || country || category || propertyType || extraFilters);
-  const saveSearchParams = new URLSearchParams();
-  if (city.trim()) saveSearchParams.set("city", city.trim());
-  if (intent) saveSearchParams.set("intent", intent);
-
   function clearFilters() {
     setQuery("");
     setCity("");
@@ -1057,7 +1061,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
         <option value="match">Best match</option><option value="newest">Newest</option><option value="price-low">Lowest price</option><option value="price-high">Highest price</option><option value="area-low">Smallest area</option><option value="area-high">Largest area</option></select></label>}
           <ListingViewToggle grid={gridView} onChange={setGridView} /></div></div>
         <div className={design.applied}>{[{value:query,clear:setQuery},{value:city,clear:setCity},{value:country,clear:setCountry},{value:intent,clear:setIntent},{value:category,clear:setCategory},{value:propertyType,clear:setPropertyType}].map(({value,clear},index)=>value && <button key={index} type="button" onClick={()=>{clear("");setPage(1);}}>{humanize(value)} ×</button>)}{[...applied].filter(([key])=>!["landmarkFrom","landmarkKind"].includes(key)).map(([key,value])=><button key={key+value} type="button" onClick={()=>removePropertyFilter(key,value)}>{key==="place" ? JSON.parse(value).value : key==="bedrooms" ? (value==="0"?"Studio":value+" BHK") : ["rera","featured","verifiedSeller"].includes(key)?({rera:"RERA number",featured:"Featured",verifiedSeller:"Verified seller"}[key]):["minPrice","maxPrice","floor","minArea","maxArea"].includes(key)?key.replace(/([A-Z])/g," $1")+" "+value:humanize(value)} ×</button>)}
-        {propertyResults && <Link href={publicTaskHref(locale,"properties/save-search",saveSearchParams)}>{t("saveSearch")}</Link>}</div></>}
+        </div></>}
       {failure ? (
         <div className={styles.state} role="alert">
           <span className={styles.stateIcon}><Icon size={24} aria-hidden="true" /></span>

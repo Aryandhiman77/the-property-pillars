@@ -31,5 +31,4 @@
 @media(max-width:600px){.group .rail{grid-auto-columns:86%;gap:12px}.heading{gap:8px}.title{gap:8px}.title small{flex-basis:100%}.browse{font-size:.8rem}.icon{width:30px;height:30px;border-radius:9px}.icon svg{width:17px}.body{padding-inline:14px}.meta{padding-inline:14px}}
 
 .card {background:linear-gradient(145deg,#fffcf4,#fff3d3);border-color:#d5bb83}
-.cover > .badge {position:absolute;inset-inline-start:10px;inset-inline-end:auto}
-.cover > .premium {position:absolute;top:12px;inset-inline-end:12px;padding:4px 10px;border-radius:99px;color:#49300b;background:linear-gradient(110deg,#f3d58b,#fff1c5,#ebca7e);font-weight:750;font-size:.76rem;overflow:hidden}
+.cover > .badge {position:absolute;inset-inline-start:auto;inset-inline-end:10px}

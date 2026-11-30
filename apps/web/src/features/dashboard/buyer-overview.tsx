@@ -30,8 +30,8 @@ export function buyerSummary(collections: WorkspaceCollection[], now: Date) {
 type Summary = ReturnType<typeof buyerSummary>;
 type BuyerProps = {summary: Summary; name: string; locale: string; onView: (view: string) => void};
 
-export function BuyerIdentity({summary, name, avatar, ready, onView, close}: Omit<BuyerProps, "locale"> & {
-  avatar: ReactNode; ready: boolean; close: ReactNode;
+export function BuyerIdentity({summary, name, avatar, ready, onView, close, roleLabel = "Buyer / Tenant"}: Omit<BuyerProps, "locale"> & {
+  avatar: ReactNode; ready: boolean; close: ReactNode; roleLabel?: string;
 }) {
   const [profile, setProfile] = useState<{location?: string; phoneVerifiedAt?: string; emailVerifiedAt?: string}>();
   useEffect(() => {
@@ -44,7 +44,7 @@ export function BuyerIdentity({summary, name, avatar, ready, onView, close}: Omi
     <div className={styles.identityTop}>
       <button type="button" className={styles.person} onClick={() => onView("profile")}>
         <span className={styles.avatar}>{avatar}</span>
-        <span><strong>{name}</strong><small>Buyer / Tenant{profile?.location && " · " + profile.location}</small></span>
+        <span><strong>{name}</strong><small>{roleLabel}{profile?.location && " · " + profile.location}</small></span>
       </button>{close}
     </div>
     {(profile?.phoneVerifiedAt || profile?.emailVerifiedAt) && <div className={styles.badges}>

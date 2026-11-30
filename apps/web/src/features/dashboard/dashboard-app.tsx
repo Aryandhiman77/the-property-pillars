@@ -166,11 +166,13 @@ export function DashboardApp({locale, initialView = "overview", initialRecord}: 
   const router = useRouter();
   const auth = useSession();
   const [theme, setTheme] = useState<DashboardTheme>("light");
+  const lastRole = useRef(auth.session?.role);
   useEffect(() => {
+    if (auth.session) lastRole.current = auth.session.role;
     if (auth.state === "guest") {
-      router.replace(loginHref(locale, window.location.pathname + window.location.search + window.location.hash));
+      router.replace(lastRole.current === "ADMIN" ? "/admin/login" : loginHref(locale, window.location.pathname + window.location.search + window.location.hash));
     }
-  }, [auth.state, locale, router]);
+  }, [auth.session, auth.state, locale, router]);
   useEffect(() => {
     try {
       if (localStorage.getItem(dashboardThemeKey) === "dark") setTheme("dark");
@@ -428,13 +430,41 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
 
   return (
     <div className={styles.dashboard} data-theme={theme} data-role={buyerAccount ? "BUYER" : session.role}>
+      <header className={styles.topbar} inert={menuOpen}>
+        <MuiButton aria-controls="workspace-sidebar" aria-expanded={menuOpen} aria-label="Open account menu" className={styles.menuButton} onClick={() => setMenuOpen(true)} ref={menuButtonRef} type="button"><Menu size={20} /></MuiButton>
+        <Link className={styles.headerBrand} href={`/${locale}`}><BrandLogo width={132}/></Link>
+        <div className={styles.breadcrumbs}>
+          <MarketplaceBreadcrumbs locale={locale} parent={{title: isAdmin ? "Admin" : t("workspace"), href: `/${locale}/dashboard`}} current={viewLabel} />
+        </div>
+        <div className={styles.topActions}>
+          <LocaleMenu />
+          <MuiButton aria-label="Dark mode" aria-pressed={theme === "dark"} className={styles.themeButton}
+            onClick={onToggleTheme} title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} type="button">
+            {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </MuiButton>
+          <MuiButton aria-label="Refresh account" className={styles.iconButton} disabled={loading || refreshing} onClick={() => void loadWorkspace()} title="Refresh account" type="button">
+            <RefreshCcw className={loading || refreshing ? styles.spin : ""} size={17} />
+          </MuiButton>
+          <NotificationDropdown inbox={inbox} onViewAll={() => setActiveView("notifications")} />
+          <details className={styles.identityMenu} onBlur={event => {if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;}}
+            onKeyDown={event => {if (event.key === "Escape") {event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus();}}}>
+          <summary className={styles.topIdentity} aria-label={t("profile")}>
+            <span aria-hidden="true" className={styles.userChip}>{avatar}</span>
+            <span className={styles.userName}>{session.name}</span>
+          </summary>
+          <div className={styles.identityLinks}>
+            <MuiButton type="button" onClick={event => {event.currentTarget.closest("details")!.open = false; setActiveView("profile");}}>{t("manageProfile")}</MuiButton>
+            {!isAdmin && <MuiButton type="button" onClick={()=>setActiveView("billing")}>Plans &amp; billing</MuiButton>}{!isAdmin && canViewLeads && <MuiButton type="button" onClick={()=>setActiveView("property-map-leads")}>Map leads</MuiButton>}
+            <ManualUatLink />
+            <ProfileTools locale={locale} />
+          </div>
+          </details>
+        </div>
+      </header>
       {menuOpen && <Backdrop open className={styles.mobileScrim} onClick={closeMenu} />}
       <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`} id="workspace-sidebar" onKeyDown={(event) => {if (menuOpen && event.key === "Escape") closeMenu();}}>
         {buyerAccount ? <BuyerIdentity key={activeView === "profile" ? "editing" : "summary"} name={session.name} avatar={avatar} ready={Boolean(workspace)} summary={summary} onView={setActiveView}
           close={<MuiButton aria-label="Close menu" className={styles.mobileClose} onClick={closeMenu} ref={closeMenuButtonRef}><X size={19} /></MuiButton>} /> : <div className={styles.sidebarTop}>
-          <Link className={styles.brand} href={`/${locale}`}>
-            <BrandLogo width={168} />
-          </Link>
           <MuiButton aria-label="Close menu" className={styles.mobileClose} onClick={closeMenu} ref={closeMenuButtonRef} type="button"><X size={19} /></MuiButton>
         </div>}
 
@@ -509,36 +539,6 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
       </aside>
 
       <main className={styles.main} inert={menuOpen}>
-        <header className={styles.topbar}>
-          <MuiButton aria-controls="workspace-sidebar" aria-expanded={menuOpen} aria-label="Open account menu" className={styles.menuButton} onClick={() => setMenuOpen(true)} ref={menuButtonRef} type="button"><Menu size={20} /></MuiButton>
-          <div className={styles.breadcrumbs}>
-            <MarketplaceBreadcrumbs locale={locale} parent={{title: isAdmin ? "Admin" : t("workspace"), href: `/${locale}/dashboard`}} current={viewLabel} />
-          </div>
-          <div className={styles.topActions}>
-            <LocaleMenu />
-            <MuiButton aria-label="Dark mode" aria-pressed={theme === "dark"} className={styles.themeButton}
-              onClick={onToggleTheme} title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} type="button">
-              {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-            </MuiButton>
-            <MuiButton aria-label="Refresh account" className={styles.iconButton} disabled={loading || refreshing} onClick={() => void loadWorkspace()} title="Refresh account" type="button">
-              <RefreshCcw className={loading || refreshing ? styles.spin : ""} size={17} />
-            </MuiButton>
-            <NotificationDropdown inbox={inbox} onViewAll={() => setActiveView("notifications")} />
-            <details className={styles.identityMenu} onBlur={event => {if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;}}
-              onKeyDown={event => {if (event.key === "Escape") {event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus();}}}>
-            <summary className={styles.topIdentity} aria-label={t("profile")}>
-              <span aria-hidden="true" className={styles.userChip}>{avatar}</span>
-              <span className={styles.userName}>{session.name}</span>
-            </summary>
-            <div className={styles.identityLinks}>
-              <MuiButton type="button" onClick={event => {event.currentTarget.closest("details")!.open = false; setActiveView("profile");}}>{t("manageProfile")}</MuiButton>
-              {!isAdmin && <MuiButton type="button" onClick={()=>setActiveView("billing")}>Plans &amp; billing</MuiButton>}{!isAdmin && canViewLeads && <MuiButton type="button" onClick={()=>setActiveView("property-map-leads")}>Map leads</MuiButton>}
-              <ManualUatLink />
-              <ProfileTools locale={locale} />
-            </div>
-            </details>
-          </div>
-        </header>
 
         <div className={styles.content}>
           {logoutError ? <p className={styles.signOutError} role="alert"><CircleAlert size={16} aria-hidden="true" /> Sign-out failed. {logoutError}</p> : null}

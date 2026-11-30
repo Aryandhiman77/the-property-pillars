@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import nodemailer from 'nodemailer';
 
 import { env } from '../config/env.js';
@@ -34,11 +34,20 @@ export function configuredSmtp() {
 }
 
 export function hashVerificationCode(code: string) {
+  return createHmac('sha256', env.JWT_SECRET).update('email-otp:' + code).digest('hex');
+}
+
+export function hashResetCode(code: string) {
   return createHash('sha256').update(code).digest('hex');
 }
 
-export function newEmailCode() {
+export function newResetCode() {
   const code = randomBytes(8).toString('hex').toUpperCase();
+  return {code, hash: hashResetCode(code), expiresAt: new Date(Date.now() + verificationLifetimeMs)};
+}
+
+export function newEmailCode() {
+  const code = randomInt(1_000_000).toString().padStart(6, '0');
   return { code, hash: hashVerificationCode(code), expiresAt: new Date(Date.now() + verificationLifetimeMs) };
 }
 
@@ -63,16 +72,22 @@ export async function sendPasswordResetEmail(to: string, code: string): Promise<
   });
 }
 
-export async function sendVerificationEmail(to: string, code: string): Promise<void> {
+export function requireVerificationDelivery() {
+  if (env.NODE_ENV === 'production') requireRegistrationEmail();
+}
+
+export async function sendVerificationEmail(to: string, code: string): Promise<{developmentCode?: string; resendAfterSeconds: number}> {
+  if (env.NODE_ENV !== 'production') return {developmentCode: code, resendAfterSeconds: 0};
   const { transport, from } = requireRegistrationEmail();
   try {
     await transport.sendMail({
       from,
       to,
       subject: 'Verify your Property Pillar email',
-      text: `Enter this code on the Property Pillar registration screen.\n\n${code.match(/.{4}/g)?.join('-')}\n\nIt expires in ${VALIDITY_MINUTES} minutes. If you did not request this code, you can ignore this email.`,
+      text: `Enter this six-digit code on the Property Pillar verification screen.\n\n${code}\n\nIt expires in ${VALIDITY_MINUTES} minutes. If you did not request this code, you can ignore this email.`,
     });
   } catch {
     throw new ApiError(503, 'EMAIL_DELIVERY_FAILED', 'The verification email could not be sent. Use Resend code to try again.');
   }
+  return {resendAfterSeconds: verificationResendDelayMs / 1000};
 }

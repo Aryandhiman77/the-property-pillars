@@ -1,4 +1,5 @@
 "use client";
+import {requestId as createRequestId} from "@/lib/request-id";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {isValidPhoneNumber} from "libphonenumber-js/min";
 import {Mail,Send} from "lucide-react";
@@ -25,7 +26,7 @@ export function ContactForm(){
     if(text("message").length<10)invalid.message="Enter at least 10 characters.";
     setFields(invalid);setError("");
     if(Object.keys(invalid).length){form.querySelector<HTMLElement>('[name="'+Object.keys(invalid)[0]+'"]')?.focus();return;}
-    setSending(true);key.current ||= crypto.randomUUID();
+    setSending(true);key.current ||= createRequestId();
     try {await apiRequest("/public/contact-messages",{method:"POST",body:{requestId:key.current,name:text("name"),email:text("email"),message:text("message"),phone:phone||undefined,whatsapp}});
       form.reset();key.current="";setDone(true);
     }catch(e){setError(e instanceof Error?e.message:"Your message could not be sent.");if(e instanceof ApiClientError)setFields(e.fieldErrors);}finally{setSending(false);}

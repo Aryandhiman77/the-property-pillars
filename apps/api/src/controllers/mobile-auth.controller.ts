@@ -71,28 +71,36 @@ export const startMobile: RequestHandler = asyncHandler(async (req, res) => {
     for (const key of ["mobile-phone:" + mobile, "mobile-ip:" + ipHash]) {
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
     }
-    const since = new Date(now.getTime() - 60 * 60_000);
-    const [recent, ipCount] = await Promise.all([
-      tx.mobileChallenge.findMany({where: {...where, createdAt: {gt: since}}, orderBy: {createdAt: "desc"}, take: 3}),
-      tx.mobileChallenge.count({where: {tenantId: tenant.id, ipHash, createdAt: {gt: since}}}),
-    ]);
-    if (recent.length >= 3 || ipCount >= 12 || (recent[0] && now.getTime() - recent[0].createdAt.getTime() < 60_000)) {
-      throw new ApiError(429, "OTP_COOLDOWN", "Please wait before requesting another code.");
+    if (env.NODE_ENV === "production") {
+      const hour = 60 * 60_000;
+      const createdAt = {gt: new Date(now.getTime() - hour)};
+      const [recent, ipLimit] = await Promise.all([
+        tx.mobileChallenge.findMany({where: {...where, createdAt}, orderBy: {createdAt: "desc"}, select: {createdAt: true}, take: 3}),
+        tx.mobileChallenge.findFirst({where: {tenantId: tenant.id, ipHash, createdAt}, orderBy: {createdAt: "desc"}, select: {createdAt: true}, skip: 11}),
+      ]);
+      const nextAllowed = Math.max(
+        recent[0] ? recent[0].createdAt.getTime() + 60_000 : 0,
+        recent[2] ? recent[2].createdAt.getTime() + hour : 0,
+        ipLimit ? ipLimit.createdAt.getTime() + hour : 0,
+      );
+      const seconds = Math.ceil((nextAllowed - Date.now()) / 1000);
+      if (seconds > 0) {
+        res.setHeader("Retry-After", String(seconds));
+        throw new ApiError(429, "OTP_COOLDOWN", `Please wait ${seconds}s before requesting another code.`);
+      }
     }
     await tx.mobileChallenge.updateMany({where: {...where, consumedAt: null}, data: {consumedAt: now}});
     await tx.mobileChallenge.create({data: {id, ...where, ipHash, browserHash: hash("mobile-browser", browser),
       codeHash: hash("mobile-code:" + id, code), expiresAt, ...(details ? {profile: details} : {})}});
   });
-  const origin = req.get("origin") ?? req.get("referer") ?? "";
-  const local = env.NODE_ENV === "development" && /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(origin) &&
-    /^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip);
-  try {if (!local) await sendMobileCode(mobile, code);}
+  const previewCode = env.NODE_ENV !== "production";
+  try {if (!previewCode) await sendMobileCode(mobile, code);}
   catch (error) {
     await prisma.mobileChallenge.updateMany({where: {id}, data: {consumedAt: new Date()}});
     throw error;
   }
   res.cookie(browserCookie, browser, cookieOptions);
-  sendSuccess(res, {challengeId: id, expiresIn: ttl / 1000, ...(local ? {developmentCode: code} : {})});
+  sendSuccess(res, {challengeId: id, expiresIn: ttl / 1000, resendAfterSeconds: previewCode ? 0 : 60, ...(previewCode ? {developmentCode: code} : {})});
 });
 
 export const verifyMobile: RequestHandler = asyncHandler(async (req, res) => {
@@ -122,16 +130,20 @@ export const verifyMobile: RequestHandler = asyncHandler(async (req, res) => {
       return {updated: true} as const;
     }
     if (!req.session && row.profile === null) {
-      const account = await tx.user.findUnique({where:{phone:row.phone},select:{id:true,role:true,tenantId:true,status:true,phoneVerifiedAt:true,email:true,emailVerifiedAt:true}});
+      const account = await tx.user.findUnique({where:{phone:row.phone},select:{id:true,role:true,tenantId:true,status:true,phoneVerifiedAt:true}});
       if (account && (account.tenantId !== row.tenantId || account.status !== "ACTIVE" || account.role === "ADMIN")) throw invalid();
-      if (account?.phoneVerifiedAt) {
+      if (account) {
+        if (!account.phoneVerifiedAt) {
+          const verified = await tx.user.updateMany({where:{id:account.id,tenantId:row.tenantId,phone:row.phone,status:"ACTIVE",role:account.role},
+            data:{phoneVerifiedAt:now}});
+          if (!verified.count) throw invalid();
+        }
         await tx.mobileChallenge.update({where:{id:row.id},data:{consumedAt:now}});
         return {login:{userId:account.id,tenantId:row.tenantId,role:account.role,verifiedPhone:row.phone}} as const;
       }
-      if (account && !(account.email && account.emailVerifiedAt)) throw new ApiError(409,"ACCOUNT_LINK_REQUIRED","Contact support to verify ownership of this existing account.");
       await tx.mobileChallenge.update({where:{id:row.id},data:{consumedAt:now,expiresAt:new Date(now.getTime()+20*60_000),
-        profile:account ? {kind:"mobile-link",userId:account.id,email:account.email!} : {kind:"mobile-signup"}}});
-      return {onboarding:{phone:row.phone,challengeId:row.id,confirmExistingEmail:Boolean(account)}} as const;
+        profile:{kind:"mobile-signup"}}});
+      return {onboarding:{phone:row.phone,challengeId:row.id}} as const;
     }
     if (req.session || !intent.success) throw invalid();
     const {scope, fullName} = intent.data;
@@ -162,19 +174,20 @@ export const verifyMobile: RequestHandler = asyncHandler(async (req, res) => {
 
 export const completeMobile: RequestHandler = asyncHandler(async (req, res) => {
   const input = parseInput(mobileSignupSchema, req.body);
-  const member = await prepareMobileSignup(signupProof(req, input.challengeId), input);
-  if (member) {
+  const result = await prepareMobileSignup(signupProof(req, input.challengeId), input);
+  if ("member" in result) {
+    const member=result.member;
     const issued = await sessionService.issue({userId:member.id,role:member.role,tenantId:member.tenantId,verifiedPhone:member.phone});
     await replaceBrowserSession(getSessionCookie(req),res,issued);
     sendSuccess(res,{verificationRequired:false});return;
   }
-  sendSuccess(res, {verificationRequired: true});
+  sendSuccess(res, {verificationRequired: true,...result.preview});
 });
 
 export const resendMobileEmail: RequestHandler = asyncHandler(async (req, res) => {
   const {challengeId} = parseInput(z.object({challengeId: z.string().uuid()}).strict(), req.body);
-  await resendMobileSignup(signupProof(req, challengeId));
-  sendSuccess(res, {sent: true});
+  const preview=await resendMobileSignup(signupProof(req, challengeId));
+  sendSuccess(res, {sent: true,...preview});
 });
 
 export const verifyMobileEmail: RequestHandler = asyncHandler(async (req, res) => {

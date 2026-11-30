@@ -2,7 +2,7 @@
 
 import MuiButton from "@mui/material/Button";
 
-import {createContext, useContext, useRef, useState, type ReactNode} from "react";
+import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {useTranslations} from "next-intl";
@@ -13,6 +13,7 @@ import {useSession} from "./use-session";
 import {LoanEnquirySidebar} from "@/features/marketplace/loan-enquiry-sidebar";
 import {useSyncPropertyInterests} from "@/features/home/property-interests";
 import {loginHref, openMarketplaceLogin} from "./login-return";
+export const mobileAccountMenuEvent = "tpp:mobile-account-menu";
 const MarketplaceSession = createContext<ReturnType<typeof useSession> | null>(null);
 
 export function MarketplaceSessionProvider({children}: {children: ReactNode}) {
@@ -39,16 +40,30 @@ export function MarketplaceAccountLink({locale, label, header, children}: {local
   const session = auth?.session;
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if (!header || !open) return;
+    const outside=(event:PointerEvent)=>{if(event.target instanceof Node && !menu.current?.contains(event.target)) setOpen(false);};
+    document.addEventListener("pointerdown",outside);
+    return ()=>document.removeEventListener("pointerdown",outside);
+  },[header,open]);
   const text = session ? label : t("signIn");
   const Icon = session ? LayoutDashboard : LogIn;
   const href = session ? `/${locale}/dashboard` : loginHref(locale);
   const signIn = session ? undefined : openMarketplaceLogin;
-  if (header) return <div className="market-account-menu" onPointerEnter={(event) => {if (event.pointerType === "mouse") setOpen(true);}}
+  if (header) return <div ref={menu} className="market-account-menu" onPointerEnter={(event) => {if (event.pointerType === "mouse" && matchMedia("(min-width: 801px)").matches) setOpen(true);}}
     onPointerLeave={(event) => {if (event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) setOpen(false);}}
-    onBlur={(event) => {if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);}}
+    onBlur={(event) => {if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);}}
     onKeyDown={(event) => {if (event.key === "Escape" && open) {setOpen(false); trigger.current?.focus();}}}>
     <MuiButton className="market-account-icon" type="button" ref={trigger} aria-label={t("profile")} aria-expanded={open}
-      onClick={(event) => setOpen(event.detail > 0 && matchMedia("(hover: hover)").matches ? true : !open)}>
+      onClick={(event) => {
+        if (matchMedia("(max-width: 800px)").matches) {
+          setOpen(false);
+          window.dispatchEvent(new Event(mobileAccountMenuEvent));
+          return;
+        }
+        setOpen(event.detail > 0 && matchMedia("(hover: hover)").matches ? true : !open);
+      }}>
       <Image src="/images/profile-avatar.webp" alt="" width={40} height={40} unoptimized />
     </MuiButton>
     {open && <div className="market-account-links" data-motion="popover">

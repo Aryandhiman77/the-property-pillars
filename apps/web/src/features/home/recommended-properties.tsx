@@ -55,13 +55,13 @@ export function RecommendedProperties({locale, page = 1, homepage = false}: {loc
     {!homepage && <MarketplaceBreadcrumbs locale={locale} parent={{title: t("properties"), href: `/${locale}/properties`}} current={t("recommendedProperties")} />}
     <div className="market-featured-heading">
       {homepage ? <h2 id="recommended-heading">{t("recommendedProperties")}</h2> : <h1 id="recommended-heading">{t("recommendedProperties")}</h1>}
-      {homepage ? <Link className={`${styles.secondaryButton} ${home.viewRecommendations}`} href={route}>View all recommendations <ArrowUpRight size={16} aria-hidden="true" /></Link>
+      {homepage ? <Link className={styles.headingLink} href={route}>View all recommendations <ArrowUpRight size={16} aria-hidden="true" /></Link>
         : result?.personalized && <MuiButton className={styles.secondaryButton} type="button" disabled={clearing} onClick={() => void clear()}>Clear recommendation history</MuiButton>}
     </div>
     {failed ? <p className={styles.state} role="alert">Recommendations are unavailable. <MuiButton type="button" onClick={() => setRetry((value) => value + 1)}>Retry</MuiButton></p>
       : !result ? <ListingGridSkeleton kind="properties" count={3} />
         : result.items.length ? (homepage
-          ? <HomeRail label="recommended properties">{result.items.map((item) => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}</HomeRail>
+          ? <HomeRail className={styles.homeListingRail} label="recommended properties">{result.items.map((item) => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}</HomeRail>
           : <div className={styles.grid}>{result.items.map((item) => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}</div>)
           : <p className={styles.state}>No properties are available on this page.</p>}
     {!homepage && (page > 1 || page < pages) && <nav className={home.pagination} aria-label="Recommendation pages">

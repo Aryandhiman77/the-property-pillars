@@ -80,6 +80,10 @@
 .benefits li { display: flex; align-items: baseline; gap: 4px; }
 .benefits svg { flex: none; color: var(--market-accent-ink); }
 .benefits a { padding-inline: 24px; border: 2px solid var(--market-accent); color: var(--market-accent-ink); }
+.benefits .bankLogos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 20px; padding: 0; }
+.benefits .bankLogos li { display: block; min-width: 0; }
+.benefits .bankLogos a { display: grid; place-items: center; min-height: 62px; padding: 8px; border: 1px solid var(--market-line); border-radius: 8px; background: white; }
+.bankLogos img { display: block; max-width: 100%; width: 128px; height: 40px; object-fit: contain; }
 .estimate .note { margin: 12px 0 0; color: var(--market-muted); font-size: .75rem; line-height: 1.45; }
 .faq { padding: 16px 4px; border-bottom: 1px solid var(--market-line); }
 .faq summary { cursor: pointer; font-weight: 650; }

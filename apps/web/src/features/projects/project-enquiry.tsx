@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
@@ -56,7 +57,7 @@ export function ProjectEnquiry({
     setError("");
     setErrors({});
     try {
-      request.current ||= crypto.randomUUID();
+      request.current ||= createRequestId();
       if (!signedIn && !await mobile.verify({scope: "project:" + id, requestId: request.current, identity: {
         fullName: String(form.get("fullName") ?? ""), phone: formPhone(form), visitorType: form.get("visitorType") as LeadVisitorType,
       }})) return;

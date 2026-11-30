@@ -36,6 +36,10 @@ function loadIndex() {
   return {byId, byCountry, byName, centres, nameKeys: [...byName.keys()].sort()};
 }
 
+export function allDeliveryCities() {
+  return [...(index ??= loadIndex()).byId.values()];
+}
+
 export function getDeliveryCity(id: unknown) {
   return typeof id === "string" && /^\d{1,12}$/.test(id) ? (index ??= loadIndex()).byId.get(id) : undefined;
 }

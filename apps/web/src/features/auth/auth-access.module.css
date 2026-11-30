@@ -18,6 +18,8 @@
   gap: clamp(1.5rem, 6.3vw, 6.6rem);
   padding-inline: clamp(1.6rem, 8.1vw, 8rem);
 }
+.page.adminPage { grid-template-columns: minmax(0, 29rem); place-content: center; padding: 1rem; }
+.adminPage > section { padding: clamp(1.25rem, 4vw, 2.5rem); background: white; border: 1px solid var(--line); border-radius: 1rem; }
 .scene { position: absolute; z-index: -3; inset: 0; pointer-events: none; }
 .scene img { object-fit: cover; object-position: center top; }
 .page::before, .page::after {

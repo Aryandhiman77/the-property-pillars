@@ -4,15 +4,35 @@
 .panel .steps button { flex: 1 1 110px; display: flex; justify-content: flex-start; gap: 7px; border: 0; background: transparent; font-size: .82rem; line-height: 1.3; }
 .steps button span { display: grid; flex-shrink: 0; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; }
 .panel .steps button[aria-current="step"] { background: var(--accent,#246953); color: white; }
-.overviewRail { min-width: 0; border-radius: 12px; background: #f3f7f6; padding-bottom: 8px; }
-.overviewRail > button { margin-inline-start: 10px; }
-.progressRail { padding: 18px; border-radius: 12px; background: #f3f7f6; color: #203633; }
-.progressRail progress { width: 100%; height: 9px; accent-color: #246953; }
-.progressRail header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.progressRail header strong { font-size: 1.5rem; color: #215f54; }
-.progressRail h4 { border-top: 1px solid #d6e1dd; padding-top: 1rem; margin: 1rem 0; }
-.progressRail ul { padding: 0; margin: .2rem 0 .8rem; list-style: none; }
-.panel .progressRail button,.overviewRail .progressRail button { cursor: pointer; background: none; border: 0; padding: 4px 0; color: #225c57; text-decoration: underline; text-underline-offset: 3px; text-align: start; }
+.overviewRail, .progressRail {
+  min-width: 0;
+  align-self: start;
+  border: 1px solid var(--dashboard-line, #d6e1dd);
+  border-radius: 14px;
+  background: linear-gradient(150deg, var(--dashboard-info-bg, #e9f5ff), var(--dashboard-surface, white) 65%);
+  color: var(--dashboard-ink, #203633);
+}
+.overviewRail { padding-bottom: .65rem; }
+.overviewRail .progressRail { border: 0; background: transparent; }
+.overviewRail > button { margin-inline-start: .8rem; }
+.progressRail { padding: .8rem; }
+.progressRail header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.progressRail header h3 { margin: 0; font-size: 1rem; }
+.progressRail header strong { padding: .15rem .55rem; border-radius: 1rem; background: var(--dashboard-positive-bg, #e8f7ee); color: var(--dashboard-positive-text, #185e40); font-size: .9rem; }
+.progressRail progress { display: block; appearance: none; border: 0; width: 100%; height: 6px; margin: .55rem 0; border-radius: 9px; background: var(--dashboard-line, #d6e1dd); overflow: hidden; }
+.progressRail progress::-webkit-progress-bar { background: var(--dashboard-line, #d6e1dd); }
+.progressRail progress::-webkit-progress-value { border-radius: inherit; background: linear-gradient(90deg, #007b77, #3889c8); }
+.progressRail progress::-moz-progress-bar { border-radius: inherit; background: linear-gradient(90deg, #007b77, #3889c8); }
+.progressRail h4 { margin: .55rem 0 .35rem; font-size: .8rem; color: var(--dashboard-muted, #526176); }
+.progressRail > div > strong { font-size: .82rem; }
+.progressRail ul { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: .15rem 0 .45rem; list-style: none; }
+.progressRail > div:last-child ul { margin-bottom: 0; }
+.panel .progressRail button, .overviewRail .progressRail button {
+  cursor: pointer; min-height: 26px; padding: .15rem .5rem; border: 0; border-radius: .5rem;
+  background: var(--dashboard-info-bg, #e9f5ff); color: var(--dashboard-info-text, #145b99);
+  text-align: start; font-size: .76rem; line-height: 1.35;
+}
+.progressRail button:hover { text-decoration: underline; }
 @media (max-width: 780px) { .profileLayout { grid-template-columns: minmax(0,1fr); } }
 .panel {
   box-sizing: border-box;

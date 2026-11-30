@@ -1,0 +1,83 @@
+.navigation { display: grid; gap: 18px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.tile, .row {
+  display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%;
+  border: 1px solid #d7d2cb; border-radius: 12px; padding: 10px;
+  background: linear-gradient(135deg, #fff, #fbf9f6); color: #172336;
+  box-shadow: 0 4px 10px #34291908; font: inherit; font-size: 12.5px;
+  font-weight: 700; line-height: 1.3; text-align: start; text-decoration: none; cursor: pointer;
+}
+.tile { min-height: 71px; }
+.tile > span:not(.icon), .row > span:not(.icon) { min-width: 0; flex: 1; }
+.tile > svg, .row > svg { flex: none; width: 14px; height: 14px; color: #525456; }
+.tile:hover, .row:hover { border-color: #a59370; background: #fffdf8; }
+.tile:focus-visible, .row:focus-visible, .accountBanner:focus-visible, .loanBanner:focus-visible { outline: 2px solid #927015; outline-offset: 3px; }
+.icon { display: grid; place-items: center; flex: none; width: 28px; height: 36px; color: #145461; }
+.icon svg { width: 29px; height: 29px; stroke-width: 1.8; }
+.tile[data-tone="gold"] .icon { color: #ac7b1b; }
+.tile[data-tone="orange"] .icon { color: #c78321; }
+.audiences .tile { min-height: 57px; padding: 9px; font-size: 12px; }
+.audiences .icon { width: 31px; height: 34px; border-radius: 10px; background: #f8eedc; color: #987019; }
+.audiences .icon svg { width: 23px; height: 23px; }
+.tile :global(.property-free-badge) { display: table; width: fit-content; margin-top: 3px; padding: 2px 7px; border-radius: 8px; font-size: 10px; line-height: 1.2; }
+.loanBanner {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 15px;
+  border: 1px solid #43858b; border-radius: 14px; color: white;
+  background: linear-gradient(120deg, #145f68, #073b44); box-shadow: 0 5px 10px #0a3d4025;
+  font-size: 16px; font-weight: 700; text-decoration: none;
+}
+.loanBanner > span { flex: 1; }
+.loanBanner > svg:first-child { flex: none; width: 36px; height: 32px; padding-inline-end: 9px; border-inline-end: 1px solid #9abdbb; color: #ffe2a2; }
+.loanBanner > svg:last-child { flex: none; width: 22px; height: 22px; }
+.tools { display: grid; gap: 9px; }
+.toolsTitle { display: flex; align-items: center; gap: 10px; margin: 4px 2px 0; color: #52616a; font-size: 9px; font-weight: 750; letter-spacing: 2px; text-transform: uppercase; text-align: center; }
+.toolsTitle::before, .toolsTitle::after { content: ""; flex: 1; height: 1px; background: #d6d0c7; }
+.row { min-height: 57px; font-size: 13px; }
+.row .icon { width: 34px; height: 35px; border-radius: 10px; background: #f8eedc; }
+.row[data-tone="gold"] .icon { color: #a57822; }
+.accountBanner, .accountCard {
+  position: relative; overflow: hidden; width: 100%; margin-bottom: 18px; border-radius: 15px;
+  border: 1px solid #6a989a; color: white;
+  background: linear-gradient(100deg, #06434bf5, #124d58dd 65%, #17485699), url("/images/daylight/marketplace-residence.webp") right center / cover;
+}
+.accountBanner { display: flex; align-items: center; gap: 12px; padding: 16px 13px; min-height: 95px; text-decoration: none; }
+.accountAvatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 1px solid #f8e7ba; border-radius: 50%; background: #fff0d0; color: #073d46; }
+.accountAvatar svg { width: 25px; height: 25px; }
+.accountCopy { display: grid; gap: 4px; min-width: 0; flex: 1; padding-inline-start: 12px; border-inline-start: 1px solid #b7cec6; }
+.accountCopy strong { color: white; font-size: 16px; font-weight: 750; line-height: 1.2; }
+.accountCopy small { color: #e6f0ef; font-size: 11px; line-height: 1.4; }
+.accountArrow { display: grid; place-items: center; flex: none; width: 27px; height: 27px; border-radius: 50%; background: #ffedc2; color: #8a621a; }
+.accountArrow svg { width: 19px; height: 19px; }
+.accountCard { --dashboard-line: #ffffff33; --dashboard-surface: transparent; --dashboard-ink: #fff; --dashboard-muted: #dfedeb; --dashboard-positive-bg: #fff1ce; --dashboard-positive-text: #1c6748; --buyer-navy: #fff0d0; --buyer-on-navy: #164659; }
+.accountCard > section { border: 0; border-radius: 0; box-shadow: none; }
+@media (max-width: 360px) {
+  .tile { padding: 8px; gap: 5px; font-size: 11px; min-height: 64px; }
+  .tile > svg { width: 10px; height: 10px; }
+  .tile .icon { width: 24px; }
+  .tile .icon svg { width: 24px; height: 24px; }
+  .audiences .tile { font-size: 11px; padding: 8px; }
+  .accountBanner { gap: 8px; padding: 14px 10px; }
+  .accountAvatar { width: 34px; height: 34px; }
+  .accountCopy { padding-inline-start: 8px; }
+  .accountCopy strong { font-size: 14px; }
+  .accountCopy small { font-size: 10px; }
+  .accountArrow { width: 23px; height: 23px; }
+}
+@media (min-width: 600px) {
+  .navigation { gap: 23px; }
+  .grid { gap: 12px; }
+  .tile { min-height: 88px; padding: 15px; font-size: 17px; gap: 13px; border-radius: 15px; }
+  .icon { width: 43px; height: 46px; }
+  .icon svg { width: 38px; height: 38px; }
+  .audiences .tile { min-height: 70px; font-size: 16px; padding: 12px; }
+  .audiences .icon { width: 43px; height: 44px; }
+  .audiences .icon svg { width: 30px; height: 30px; }
+  .loanBanner { min-height: 77px; font-size: 22px; }
+  .row { min-height: 70px; font-size: 18px; }
+  .toolsTitle { font-size: 12px; }
+  .accountBanner { min-height: 126px; padding: 22px; gap: 17px; }
+  .accountAvatar { width: 55px; height: 55px; }
+  .accountCopy strong { font-size: 23px; }
+  .accountCopy small { font-size: 15px; }
+  .accountArrow { width: 35px; height: 35px; }
+}

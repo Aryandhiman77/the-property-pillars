@@ -10,35 +10,32 @@ import {PhoneInput, formPhone} from "@/components/ui/phone-input";
 import {ApiClientError, apiRequest} from "@/lib/api/client";
 import {Button} from "@/components/ui/button";
 import {AccountCompletionDialog, type CompletionRole, type MobileOnboarding} from "./account-completion-dialog";
+import {AuthSurface} from "./auth-surface";
+import {MobileCodeInput} from "./mobile-code-input";
+import {useResendTimer} from "./use-resend-timer";
 import styles from "./mobile-auth.module.css";
 
 export type MobileIdentity = {phone: string; fullName: string; visitorType: LeadVisitorType};
-type Prompt = {scope?: string; requestId?: string; identity?: Partial<MobileIdentity>; roles?: CompletionRole[]; mode?: "register" | "sign-in" | "profile"; close: (result: MobileIdentity | true | null) => void};
-type Challenge = {challengeId: string; developmentCode?: string; expiresIn: number};
+type Prompt = {requireEmail?:boolean; scope?: string; requestId?: string; identity?: Partial<MobileIdentity>; roles?: CompletionRole[]; mode?: "register" | "sign-in" | "profile"; close: (result: MobileIdentity | true | null) => void};
+type Challenge = {challengeId: string; developmentCode?: string; expiresIn: number; resendAfterSeconds: number};
 
 export function VisitorOptions() {
   return <><option value="">Select an option</option>{leadVisitorTypes.map((key) => <option key={key} value={key}>{leadVisitorLabels[key]}</option>)}</>;
 }
 
-export function MobileDialog({scope, requestId, identity, roles = [], mode = "register", close, requireEmail = false}: Prompt & {requireEmail?:boolean}) {
+export function MobileDialog({scope, requestId, identity, roles = [], mode = "register", close, requireEmail = false, page=false}: Prompt & {page?:boolean}) {
   const formId = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
+
   const running = useRef(false);
   const [working, setWorking] = useState(false);
   const [challenge, setChallenge] = useState<Challenge>();
-  const [cooldown, setCooldown] = useState(0);
+  const {seconds: cooldown, start: setCooldown} = useResendTimer();
   const [profile, setProfile] = useState<Partial<MobileIdentity>>(identity ?? {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [onboarding, setOnboarding] = useState<MobileOnboarding>();
   const register = mode === "register";
   const collected = Boolean(identity?.phone && identity.fullName && identity.visitorType);
-  useEffect(() => {if (!onboarding) dialog.current?.showModal();}, [onboarding]);
-  useEffect(() => {
-    if (!cooldown) return;
-    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [cooldown]);
 
   async function perform(action: () => Promise<void>) {
     if (running.current) return;
@@ -66,7 +63,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
         ...(mode === "profile" ? {profile: true} : {}),
       }});
       setChallenge(result);
-      setCooldown(60);
+      setCooldown(result.resendAfterSeconds);
     });
   }
 
@@ -88,7 +85,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
       else close(register ? profile as MobileIdentity : true);
     });
   }
-  if (onboarding) return <AccountCompletionDialog requireEmail={requireEmail} info={onboarding} roles={roles} onDismiss={() => close(null)} finish={() => close(true)} restart={() => {
+  if (onboarding) return <AccountCompletionDialog page={page} requireEmail={requireEmail} info={onboarding} roles={roles} onDismiss={() => close(null)} finish={() => close(true)} restart={() => {
     setChallenge(undefined);
     setOnboarding(undefined);
     setErrors({});
@@ -96,14 +93,14 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
   }} />;
   const errorId = (field: string) => errors[field] ? `${formId}-${field}-error` : undefined;
   const fieldError = (field: string) => errors[field] && <small role="alert" id={errorId(field)}>{errors[field]}</small>;
-  return <dialog className={styles.dialog} ref={dialog} aria-labelledby={`${formId}-title`} onCancel={(event) => {event.preventDefault(); if (!working) close(null);}}>
+  return <AuthSurface page={page} title={formId+"-title"} dismiss={()=>{if (!working) close(null);}}>
     <form onSubmit={submit} className={styles.form} noValidate aria-busy={working}>
       <header>
         <span className={styles.icon}><Smartphone size={20} aria-hidden="true" /></span>
-        <div><h2 id={`${formId}-title`}>{mode === "sign-in" ? "Continue with mobile" : "Verify your mobile number"}</h2>
+        <div><h2 id={`${formId}-title`}>{page ? "Sign up or sign in" : mode === "sign-in" ? "Continue with mobile" : "Verify your mobile number"}</h2>
           {!challenge && !collected && <p>{mode === "sign-in" ? "Verify your number to sign in or create an account." : "We’ll send a six-digit verification code."}</p>}
         </div>
-        <MuiButton type="button" disabled={working} aria-label="Close mobile verification" onClick={() => close(null)}><X size={19} aria-hidden="true" /></MuiButton>
+        {!page && <MuiButton type="button" disabled={working} aria-label="Close mobile verification" onClick={() => close(null)}><X size={19} aria-hidden="true" /></MuiButton>}
       </header>
       {!challenge ? <>
         {register && !collected && <label>Full name<MaterialInput name="fullName" autoComplete="name" defaultValue={profile.fullName} aria-invalid={!!errors.fullName} aria-describedby={errorId("fullName")} maxLength={100} />{fieldError("fullName")}</label>}
@@ -119,7 +116,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
       </> : <>
         <p>Enter the six-digit code for <bdi>{profile.phone}</bdi>.</p>
         {challenge.developmentCode && <p className={styles.code} role="status">Development code <strong>{challenge.developmentCode}</strong></p>}
-        <label>Verification code<MaterialInput autoFocus name="code" placeholder="Enter 6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-invalid={!!errors.code} aria-describedby={errorId("code")} />{fieldError("code")}</label>
+        <label>Verification code<MobileCodeInput key={challenge.challengeId} invalid={!!errors.code} describedBy={errorId("code")}/>{fieldError("code")}</label>
         <div className={styles.actions}>
           <MuiButton type="button" disabled={working} onClick={() => {setChallenge(undefined); setErrors({}); setMessage("");}}>Back</MuiButton>
           <MuiButton type="button" disabled={working || cooldown > 0} onClick={() => void send(profile)}>{cooldown ? `Resend in ${cooldown}s` : "Resend code"}</MuiButton>
@@ -129,7 +126,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
       {mode === "profile" && <MuiButton type="button" disabled={working} onClick={() => close(null)}>Skip for now</MuiButton>}
       <Button className={styles.submit} type="submit" disabled={working}>{working ? "Please wait…" : challenge ? "Verify and continue" : "Send verification code"}</Button>
     </form>
-  </dialog>;
+  </AuthSurface>;
 }
 
 export function useMobilePrompt() {

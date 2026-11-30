@@ -1,4 +1,5 @@
 "use client";
+import {requestId as createRequestId} from "@/lib/request-id";
 import Link from "next/link";
 
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
@@ -562,7 +563,7 @@ export function BillingView({role, memberName, collections, onSessionExpired}: B
     };
     const fingerprint = JSON.stringify(checkoutBody);
     if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
-      checkoutAttemptRef.current = {fingerprint, key: crypto.randomUUID()};
+      checkoutAttemptRef.current = {fingerprint, key: createRequestId()};
     }
 
     try {

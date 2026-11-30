@@ -6,8 +6,8 @@ import {useEffect, useRef, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import ui from "./market-sidebar.module.css";
 
-export function MarketSidebar({label, closeLabel, close, children, compact}: {
-  label: string; closeLabel: string; close: () => void; children: ReactNode; compact?: boolean;
+export function MarketSidebar({label, closeLabel, close, children, compact, back}: {
+  label: string; closeLabel: string; close: () => void; children: ReactNode; compact?: boolean; back?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function MarketSidebar({label, closeLabel, close, children, compact}: {
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
     }}>
-    <header className={ui.header}><strong>{label}</strong>
+    <header className={ui.header}>{back ? <button className={ui.back} type="button" onClick={back}>← Back</button> : <strong>{label}</strong>}
       <IconButton aria-label={closeLabel} onClick={close} autoFocus><X size={20} /></IconButton>
     </header>
     <div className={ui.body}>{children}</div>

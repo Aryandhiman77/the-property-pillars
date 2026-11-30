@@ -135,6 +135,9 @@
   font-size: 0.73rem;
 }
 .seller {
+  width: 100%;
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -142,7 +145,33 @@
   background: #f5f6f6;
   border-radius: 9px;
   margin-top: auto;
-  padding: 7px;
+  padding: 5px;
+}
+.seller[data-featured] {
+  background: linear-gradient(135deg, #fffdf5 0%, #fdf4d7 50%, #faecc0 100%);
+  border: 1px solid #e6c667; border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(212,175,55,.16);
+}
+.seller [data-property-poster] { position: static; flex: 1; min-width: 0; padding: 0; gap: 10px; min-height: 46px; }
+.seller [data-property-poster] > span:first-child { width: 46px; height: 46px; border-radius: 10px; font-size: 16px; }
+.seller [data-property-poster] > div { flex: 1; min-width: 0; }
+.seller [data-property-poster] strong { font-size: 15px; letter-spacing: .2px; }
+.seller [data-property-poster] small:not(.profileBadge) { font-size: 13px; letter-spacing: .5px; margin-top: 3px; }
+.seller .profileBadge {
+  inset-block-start: 0; inset-inline-end: 0; padding: 2px 7px;
+  border-radius: 0 13px 0 8px; background: linear-gradient(135deg,#f6d365,#d4af37);
+  color: #3b2800; font-size: 8.5px!important; letter-spacing: .4px; text-transform: uppercase; z-index: 2;
+}
+.seller .call { width: 34px; height: 34px; background: rgba(255,255,255,.75); border: 1px solid rgba(212,175,55,.35); }
+.seller[data-featured] .call { margin-top: 10px; }
+.seller .call:hover { background: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .profileBadge::after {
+    content: ""; position: absolute; top: 0; left: -100%; width: 55%; height: 100%;
+    background: linear-gradient(120deg,transparent,rgba(255,255,255,.85),transparent);
+    transform: skewX(-25deg); pointer-events: none; z-index: 3; animation: profileMirror 3.5s infinite ease-in-out;
+  }
+  @keyframes profileMirror { 0% { left: -100%; } 45%,100% { left: 160%; } }
 }
 .call {
   margin-inline-start: auto;
@@ -267,5 +296,5 @@
 .loanBanner > a:last-child {font-size:.7rem;color:#52656c;justify-self:end}
 
 .profileBadge,.websiteLink {display:inline-flex;width:fit-content;border-radius:8px;padding:3px 8px;}
-.profileBadge {background:#ffe8a8;color:#704813;font-weight:700;}
+.profileBadge {position:absolute;overflow:hidden;isolation:isolate;inset-block-start:1px;inset-inline-end:0;background:#ffe8a8;color:#704813;font-weight:700;font-size:.62rem!important;line-height:1.2;padding:2px 6px;border-radius:5px;}
 .websiteLink {background:#e0f1f4;color:#155972;font-weight:650;}

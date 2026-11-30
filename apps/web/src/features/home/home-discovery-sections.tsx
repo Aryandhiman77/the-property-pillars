@@ -5,7 +5,7 @@ import MuiButton from "@mui/material/Button";
 import {useEffect, useId, useState} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {BadgeCheck, ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, House} from "lucide-react";
+import {Check, MapPin, ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, House} from "lucide-react";
 import {articleTopics, propertyBudgetBoundaries, propertyBudgetTiers, propertyCategoryCards, type ArticleTopic} from "@the-property-pillar/contracts";
 import {useTranslations} from "next-intl";
 import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
@@ -78,22 +78,33 @@ export function TopBuilders({locale}: {locale: string}) {
       {builders.map(builder => {
         const cover=imageSource(builder.cover), logo=imageSource(builder.logo);
         return <Link key={builder.id} className={styles.builderCard} href={`/${locale}/advertisers/${encodeURIComponent(builder.id)}#advertiser-properties`}>
-          <div className={styles.builderCover}><Image src={cover || "/images/daylight/banners/projects.webp"} fill sizes="(max-width:600px) 80vw, 340px" alt="" unoptimized={Boolean(cover)}/>
-            {builder.featured && <span data-shine="true">Featured · Premium</span>}</div>
-          <div className={styles.builderIdentity}><BuilderLogo src={logo} name={builder.name}/>
-            <div><h3>{builder.name} {builder.verified && <BadgeCheck className="market-verified" size={17} aria-label="Verified profile"/>}</h3>
-            <small>{builder.established ? "Est. "+builder.established : builder.location}</small></div></div>
-          <div className={styles.builderStats}><strong>{builder.count} published {builder.count===1?"property":"properties"}</strong>
-            <small>{builder.projects>0 && <>{builder.projects} listed {builder.projects===1?"project":"projects"} · </>}{builder.cities} {builder.cities===1?"city":"cities"}</small></div>
-          <span className={styles.builderAction}>View properties <ArrowRight size={17}/></span>
+          <div className={styles.builderCover}><Image src={cover || "/images/daylight/banners/projects.webp"} fill sizes="(max-width:400px) 84vw, 320px" alt="" unoptimized={Boolean(cover)}/>
+            {builder.featured && <span className={styles.builderFeatured} data-shine="true">★ Featured</span>}
+            {builder.location && <span className={styles.builderLocation}><MapPin size={12} aria-hidden="true"/>{builder.location}</span>}
+          </div>
+          <div className={styles.builderBody}>
+            <div className={styles.builderIdentity}><BuilderLogo src={logo} name={builder.name}/>
+              <div className={styles.builderBrandInfo}>
+                <h3><span className={styles.builderName} title={builder.name}>{builder.name}</span>
+                  {builder.verified && <span className={styles.builderVerified} role="img" aria-label="Verified builder"><Check size={9} strokeWidth={3.5} aria-hidden="true"/></span>}
+                </h3>
+                <p className={styles.builderSubtitle}>{builder.verified ? "Verified developer" : builder.established ? "Est. " + builder.established : "Developer"}</p>
+              </div>
+            </div>
+            <div className={styles.builderStats}>
+              <div><strong>{builder.count}</strong><small>{builder.count === 1 ? "Property" : "Properties"}</small></div>
+              <div><strong>{builder.projects}</strong><small>{builder.projects === 1 ? "Project" : "Projects"}</small></div>
+              <div><strong>{builder.cities}</strong><small>{builder.cities === 1 ? "City" : "Cities"}</small></div>
+            </div>
+          </div>
         </Link>;
       })}
     </HomeRail> : <SkeletonStatus label="Loading top builders"><Skeleton /></SkeletonStatus>}
   </section>;
 }
 
-export function FeaturedDealers({locale, extra=[], loading=false}: {
-  locale:string; extra?:{id:string;verified?:boolean;fullName:string;profileLogoUrl:string|null;profileLocation:string|null;path:string|null}[]; loading?:boolean;
+export function FeaturedDealers({locale, extra=[]}: {
+  locale:string; extra?:{id:string;verified?:boolean;fullName:string;profileLogoUrl:string|null;profileLocation:string|null;path:string|null}[];
 }) {
   const t=useTranslations("HomeDiscovery");
   const dealers=useHomeFeed<Listing[]>("/public/dealers?featured=1&limit=12");
@@ -116,7 +127,7 @@ export function FeaturedDealers({locale, extra=[], loading=false}: {
     cards.push({name:person.fullName,verified:person.verified,logo:imageSource(person.profileLogoUrl),location:person.profileLocation??undefined,
       href:person.path?`/${locale}/${person.path}`:undefined});
   }
-  return <FeaturedProfileSection group="dealers" locale={locale} cards={cards} loading={loading||dealers===undefined} failed={dealers===null}/>;
+  return <FeaturedProfileSection group="dealers" locale={locale} cards={cards}/>;
 }
 
 export function BrowseByBudget({locale}: {locale: string}) {

@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import {Flag, X} from "lucide-react";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -41,7 +42,7 @@ export function PropertyReport({id}: {id: string}) {
   if (auth?.session?.role === "ADMIN") return null;
   return <section className={styles.reportAction}>
     <button className={styles.secondaryButton} aria-haspopup="dialog" onClick={() => {
-      requestId.current = crypto.randomUUID(); setReason(undefined); setError(""); setOpen(true);
+      requestId.current = createRequestId(); setReason(undefined); setError(""); setOpen(true);
     }}><Flag size={16}/> Report listing</button>
     {open && <dialog ref={dialog} className={styles.enquiryDialog} aria-label="Report listing"
       onCancel={event => {if (pending.current) event.preventDefault();}} onClose={() => setOpen(false)}>

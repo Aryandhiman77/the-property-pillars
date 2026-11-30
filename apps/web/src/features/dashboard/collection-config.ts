@@ -126,7 +126,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key:"category",label:"Material category",type:"text"},{key:"subcategoryId",label:"Subcategory",type:"text"},{key:"unit",label:"Selling unit",type:"text"},
     {key:"reference",label:"Product reference",type:"text"},{key:"sku",label:"SKU",type:"text"},{key:"brand",label:"Brand",type:"text"},{key:"variant",label:"Model or variant",type:"text"},
     {key:"summary",label:"Short description",type:"text",wide:true},{key:"pricingType",label:"Pricing",type:"select",options:materialPricingTypes.map(value=>({value,label:value.replaceAll("_"," ")}))},
-    {key:"maxPrice",label:"Maximum price",type:"number"},{key:"pickupAvailable",label:"Pickup available",type:"toggle"},{key:"deliveryRadiusKm",label:"Delivery radius (km)",type:"number"},
+    {key:"maxPrice",label:"Maximum price",type:"number"},{key:"pickupAvailable",label:"Pickup available",type:"toggle"},{key:"deliveryAvailable",label:"Delivery available",type:"toggle"},{key:"deliveryRadiusKm",label:"Delivery radius (km)",type:"number"},
     {key:"leadTimeValue",label:"Lead time",type:"number"},{key:"leadTimeUnit",label:"Lead time unit",type:"select",options:["HOURS","DAYS","WEEKS"].map(value=>({value,label:value.toLowerCase()}))},{key:"deliveryNotes",label:"Delivery notes",type:"text",wide:true},
     {key: "indicativePrice", label: "Indicative price", type: "number"}, {key: "currency", label: "Currency", type: "select", options: currencies}, {key: "priceIncludesTax", label: "Price includes tax", type: "toggle"},
     {key: "minimumOrderQuantity", label: "Minimum order", type: "number"}, {key: "deliveryCityIds", label: "Delivery cities", type: "delivery-cities", wide: true},

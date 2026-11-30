@@ -22,8 +22,8 @@
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 12px 26px rgb(33 64 52 / 15%);
-  max-height: min(70dvh, 550px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
 }
 .suggestionMessage { margin: 0; padding: 10px 14px; color: var(--market-muted); font-size: .85rem; }
 .headerSearch .filtersPanel { inset-inline: 50% auto; transform: translateX(-50%); width: min(840px, calc(100vw - 24px)); }
@@ -102,6 +102,13 @@
 .filterSelect, .budget { position: relative; min-width: 0; }
 .filterCheck { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--market-line); border-radius: 999px; background: #fff; color: var(--market-ink); font-size: .8rem; cursor: pointer; }
 .filterCheck input { accent-color: var(--market-accent-ink); }
+.filterSelect[data-active=true] :global(.MuiInputBase-root), .filterCheck[data-active=true], .filterSelect[data-active=true] select {
+  background: #e6f2f4; color: #164659; border-color: #6495a4;
+}
+.filterSelect[data-active=true] :global(.MuiOutlinedInput-notchedOutline) { border-color: #6495a4; border-width: 2px; }
+.filterToggle[data-active=true] { border: 1px solid #6495a4; border-radius: 999px; background: #e6f2f4; color: #164659; }
+.suggestions { scrollbar-width: none; }
+.suggestions::-webkit-scrollbar { display: none; }
 .filterSelect select, .budget summary { appearance: none; min-height: 34px; border: 1px solid var(--market-line); border-radius: 999px; padding: 5px 32px 5px 11px; background: #fff; color: var(--market-ink); font: inherit; font-size: .8rem; cursor: pointer; }
 .filterSelect select { max-width: 100%; }
 .filterSelect > svg, .budget summary > svg { position: absolute; inset-inline-end: 10px; inset-block-start: calc(50% - 7px); pointer-events: none; }
@@ -120,7 +127,7 @@
   .intent { flex-wrap: wrap; gap: 8px; padding: 6px 10px; }
   .scopeBar { gap: 3px; padding: 7px; }
   .scopeBar button { padding-inline: 7px; font-size: .76rem; }
-  .filtersPanel { max-height: 60dvh; overflow-y: auto; }
+  .filtersPanel { max-height: none; overflow: visible; }
   .headerSearch { position: static; }
   .headerSearch .filtersPanel, :global([dir=rtl]) .headerSearch .filtersPanel {
     inset-inline-start: 12px !important;
@@ -145,6 +152,9 @@
 .filterSelect :global(.material-field) { width: auto; border-radius: 999px; }
 
 .mobileTrigger { display: none; }
+@media (max-width: 800px) {
+  form[data-typing] > .scopeBar, form[data-typing] .category { display: none; }
+}
 @media (max-width: 800px) {
   .inlineSearch > form { display: none; }
   .mobileTrigger {

@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 
 import {MaterialInput, MaterialTextarea} from "@/components/ui/material-fields";
@@ -76,7 +77,7 @@ export function PropertyComments({id, locale}: {id: string; locale: string}) {
     }
     sendingRef.current = true;
     setSending(true);
-    requestId.current ||= window.crypto.randomUUID();
+    requestId.current ||= createRequestId();
     try {
       const comment = await apiRequest<Comment>(path, {method: "POST", body: {fullName: name, phone: number, body: body.trim(), requestId: requestId.current}});
       setComments((current) => [comment, ...current.filter(({id}) => id !== comment.id)]);

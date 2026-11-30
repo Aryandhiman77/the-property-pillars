@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 import { useRef, useState } from "react";
@@ -49,7 +50,7 @@ export function ProjectReport({
             setError("");
             const f = new FormData(e.currentTarget);
             try {
-              key.current ||= crypto.randomUUID();
+              key.current ||= createRequestId();
               await apiRequest("/public/new-projects/" + id + "/reports", {
                 method: "POST",
                 body: {

@@ -85,15 +85,15 @@ export function useSession() {
     }
   }, []);
 
-  const submitRegistration = useCallback(async (
+  const submitRegistration = useCallback(async <T = void>(
     path: "/auth/register" | "/account/email/verify" | "/account/email/code",
-    input: RegistrationInput | {code: string} | undefined,
+    input: RegistrationInput | {code: string} | Record<string, never>,
   ) => {
     setAccountBusy(true);
     setError(null);
 
     try {
-      await apiRequest(path, {
+      return await apiRequest<T>(path, {
         method: "POST",
         body: input,
       });
@@ -129,7 +129,7 @@ export function useSession() {
     updateIdentity,
     register: (input: RegistrationInput) => submitRegistration("/auth/register", input),
     verifyEmail: (input: {code: string}) => submitRegistration("/account/email/verify", input),
-    resendVerification: () => submitRegistration("/account/email/code", undefined),
+    resendVerification: () => submitRegistration<{developmentCode?: string; resendAfterSeconds: number}>("/account/email/code", {}),
     session,
     signIn,
     state,

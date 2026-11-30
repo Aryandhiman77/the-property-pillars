@@ -3,6 +3,11 @@ import {test} from "node:test";
 import {safeLoginReturn} from "@the-property-pillar/contracts";
 import {googleRoleSchema} from "../src/schemas/auth.schema.js";
 
+test("sign-in defaults to the localized website home", () => {
+  assert.equal(safeLoginReturn(undefined), "/en");
+  assert.equal(safeLoginReturn(undefined, "hi"), "/hi");
+});
+
 test("sign-in preserves an internal localized task and its selection", () => {
   const next = "/hi/properties/enquire?kind=project&record=project_42#public-task-title";
   assert.equal(safeLoginReturn(next), next);
@@ -12,7 +17,7 @@ test("sign-in preserves an internal localized task and its selection", () => {
 test("sign-in rejects external, malformed and looping return addresses", () => {
   for (const next of ["https://example.com", "//example.com/hi", "/\\example.com/en", "/en//tasks",
     "/en/%2fexample.com", "/en/properties/../login", "/api/v1/auth/session", ["/en/dashboard"]]) {
-    assert.equal(safeLoginReturn(next, "pa"), "/pa/dashboard");
+    assert.equal(safeLoginReturn(next, "pa"), "/pa");
   }
 });
 

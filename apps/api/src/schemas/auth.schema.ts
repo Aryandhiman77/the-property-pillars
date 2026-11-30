@@ -60,7 +60,8 @@ export const signInSchema = z.object({
   rememberMe: z.boolean().optional(),
 });
 
-export const emailCode = z.string().max(48).transform((value) => value.replace(/[\s-]/g, '').toUpperCase())
+export const emailCode = z.string().trim().regex(/^\d{6}$/, 'Enter the six-digit code from your email.');
+const resetCode = z.string().max(48).transform((value) => value.replace(/[\s-]/g, '').toUpperCase())
   .pipe(z.string().regex(/^[A-F0-9]{16}$/, 'Enter the 16-character code from your email.'));
 
 export const verifyEmailSchema = signInSchema.extend({
@@ -68,7 +69,7 @@ export const verifyEmailSchema = signInSchema.extend({
 });
 
 export const requestPasswordResetSchema = z.object({ email });
-export const resetPasswordSchema = z.object({ email, code: emailCode, newPassword: z.string().min(10).max(128) });
+export const resetPasswordSchema = z.object({ email, code: resetCode, newPassword: z.string().min(10).max(128) });
 
 export const googleRoleSchema = z.object({role: registrationRole}).strict();
 export const googleCompletionSchema = googleRoleSchema.extend({

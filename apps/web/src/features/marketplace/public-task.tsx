@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 
 import dynamic from "next/dynamic";
@@ -71,7 +72,7 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
   const resultPanel = useRef<HTMLDivElement>(null);
   const accessNotice = useRef<HTMLDivElement>(null);
   const session = auth?.session;
-  const [temporaryOwner] = useState(() => crypto.randomUUID());
+  const [temporaryOwner] = useState(() => createRequestId());
   const [sourceKey, setSourceKey] = useState<string>();
   const owner = session ? contact.accountId || contact.email || contact.phone || temporaryOwner : "guest";
   const draftId = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("draft");
@@ -155,8 +156,18 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
     }
   }
 
-  function handleUnavailableSubmit() {
+  async function handleUnavailableSubmit() {
     if (!session && auth?.state === "guest") {
+      if (path === "post-property") {
+        const value=draft.current;
+        const verified=await mobile.verify({mode:"sign-in",roles,requireEmail:true});
+        if (verified) {
+          if (value) setRestored(value);
+          setSourceKey(storageKey);
+          await auth.refresh();
+        }
+        return;
+      }
       requestAccess();
       return;
     }
@@ -165,7 +176,7 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
 
   async function save(payload: WorkspaceMutation) {
     try {
-      if (lead && !submissionId.current) submissionId.current = window.crypto.randomUUID();
+      if (lead && !submissionId.current) submissionId.current = createRequestId();
       if (lead && !session) {
         const identity = await mobile.verify({scope: "workspace:" + task.collection, requestId: submissionId.current,
           identity: {fullName: String(payload.data?.fullName ?? ""), phone: String(payload.data?.phone ?? ""), visitorType: payload.data?.visitorType as LeadVisitorType}});

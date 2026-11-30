@@ -1,7 +1,8 @@
-import {safeHttpUrl} from "@/lib/image-source";
+import {safeHttpUrl, imageSource} from "@/lib/image-source";
+import {PropertyGallery} from "./property-gallery";
 import css from "./advertiser-profile.module.css";
 
-export type BusinessOffice = {address?:string|null; registered?:boolean; mapUrl?:string; embed?:string; coordinates?:number[]};
+export type BusinessOffice = {address?:string|null; registered?:boolean; mapUrl?:string; embed?:string; coordinates?:number[]; images?: {url:string; source?:string}[]};
 export function OfficeLocation({office,name}:{office?:BusinessOffice;name:string}) {
   const coords = office?.coordinates;
   const pin = coords?.length === 2 && coords.every(Number.isFinite) ? coords.join(",") : "";
@@ -12,8 +13,14 @@ export function OfficeLocation({office,name}:{office?:BusinessOffice;name:string
   if (!office?.address && !mapLink && !embed) return null;
   return <section className={css.panel}>
             <h2>{office?.registered ? "Registered office" : "Office location"}</h2>
-            {office?.address && <address>{office.address}</address>}
-            {embed && <iframe className={css.officeMap} loading="lazy" title={name + " office map"} src={embed} referrerPolicy="strict-origin-when-cross-origin"/>}
-            {mapLink && <a href={mapLink} target="_blank" rel="noopener noreferrer">Open office in Google Maps</a>}
+            {office?.address && <address>{mapLink ? <a href={mapLink} target="_blank" rel="noopener noreferrer">{office.address}</a> : office.address}</address>}
+            <div className={css.officeLayout}>
+              <div className={css.officePhotos}>
+                {office?.images?.some(image => imageSource(image.url)) ? <PropertyGallery title={name + " registered office"}
+                  sources={office.images.map(image => imageSource(image.url)).filter(Boolean)} /> : <p>Office photos are not available yet.</p>}
+              </div>
+              {embed && <iframe className={css.officeMap} loading="lazy" title={name + " office map"} src={embed} referrerPolicy="strict-origin-when-cross-origin"/>}
+            </div>
+            {!office?.address && mapLink && <a href={mapLink} target="_blank" rel="noopener noreferrer">Open office in Google Maps</a>}
           </section>;
 }

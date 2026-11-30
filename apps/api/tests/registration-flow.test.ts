@@ -47,8 +47,9 @@ test("optional registration verification and guest enquiries", {skip: process.en
   await browser().post(prefix + "/auth/sign-in").send({email: phone, password}).expect(200);
   await otp(member, {profile: true, phone});
   assert.ok((await profile()).phoneVerifiedAt);
-  await member.post(prefix + "/account/email/code").send({}).expect(200);
-  await member.post(prefix + "/account/email/verify").send({code: mailCode}).expect(200);
+  const issuedEmail = await member.post(prefix + "/account/email/code").send({}).expect(200);
+  assert.match(issuedEmail.body.data.developmentCode, /^\d{6}$/);
+  await member.post(prefix + "/account/email/verify").send({code: issuedEmail.body.data.developmentCode}).expect(200);
   assert.ok((await profile()).emailVerifiedAt);
   await member.patch(prefix + "/account/profile").send({phone: replacement}).expect(200);
   assert.equal((await profile()).phoneVerifiedAt, null);

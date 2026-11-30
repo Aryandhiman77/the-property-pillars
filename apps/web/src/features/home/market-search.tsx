@@ -12,8 +12,8 @@ import {useSiteLocation} from "@/features/location/site-location";
 import {countryName, currencyForCountry, listingCurrencies} from "@/config/listing-geography";
 import {apiRequest} from "@/lib/api/client";
 import {useTranslations} from "next-intl";
-import {useRouter} from "next/navigation";
-import {useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
+import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import {Suspense, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
 import {createPortal} from "react-dom";
 import type {ReactNode} from "react";
 import {directoryFilterOptions, marketplaceSearchScopes, type MarketplaceSearchScope} from "./search-scopes";
@@ -40,7 +40,14 @@ type Recognition = {
 const scopeOrder = ["properties", "materials", "professionals", "dealers", "jobs", "workers", "projects"] as const satisfies readonly MarketplaceSearchScope[];
 type SearchTab = typeof scopeOrder[number];
 
-export function MarketSearch({locale, children, compact = false, advanced = false}: {locale: string; children?: ReactNode; compact?: boolean; advanced?: boolean}) {
+type SearchProps = {locale: string; children?: ReactNode; compact?: boolean; advanced?: boolean};
+export function MarketSearch(props: SearchProps) {
+  return <Suspense><SearchForm {...props} /></Suspense>;
+}
+
+function SearchForm({locale, children, compact = false, advanced = false}: SearchProps) {
+  const routeQuery = useSearchParams().toString();
+  const pathname = usePathname();
   const t = useTranslations("Site");
   const {countryOptions, place, status, locate} = useSiteLocation();
   const router = useRouter();
@@ -58,7 +65,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
   const [intent, setIntent] = useState(advanced ? "" : "SALE");
   const [scope, setScope] = useState<SearchTab>("properties");
   const [filterPopover, setFiltersOpen] = useState(false);
-  const filtersOpen = advanced || filterPopover;
+  const filtersOpen = filterPopover;
   const [places, setPlaces] = useState<Suggestion[]>([]);
   const [directoryFilters, setDirectoryFilters] = useState<Record<string, string>>({});
   const [facets, setFacets] = useState<Record<string, string[]>>({});
@@ -93,10 +100,52 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
   const searchLabel = propertySearch || scope === "projects" ? t("searchPlaces") : t("searchKeyword");
   const hasBudget = propertySearch || scope === "materials" || scope === "workers";
   const matches = suggestions?.term === q && suggestions.country === country && suggestions.directory === currentScope.route ? suggestions.items : [];
-  const expanded = filtersOpen && focused && !selected && matches.length > 0;
+  const typing = !selected && q.length > 0;
+  const expanded = typing && focused && matches.length > 0;
   const availableTypes = typesForSegment[segment];
   const currencyCode = currency || currencyForCountry(country || places[0]?.country || place?.countryCode || "") || "INR";
   const scopeFilters = directoryFilterOptions(scope, facets);
+  const activeFilterCount = [min || max, bedrooms, construction, postedBy, featured, country, ...Object.values(directoryFilters), selectedTypes.length !== availableTypes.length].filter(Boolean).length;
+
+  useEffect(() => {
+    if (!compact && !advanced) return;
+    let params = new URLSearchParams(routeQuery);
+    let route = pathname;
+    if (advanced && params.get("from")) {
+      try {
+        const source = new URL(params.get("from")!, "https://search.invalid");
+        params = source.searchParams;
+        route = source.pathname;
+      } catch {}
+    }
+    const savedPlaces: Suggestion[] = params.getAll("place").flatMap(value => {
+      try {
+        const item = JSON.parse(value);
+        return ["city", "state", "locality"].includes(item.kind) && typeof item.value === "string"
+          ? [{...item, country: item.country ?? "", context: item.context ?? "", id: null}] : [];
+      } catch {return [];}
+    });
+    const activeScope = scopeOrder.find(key => marketplaceSearchScopes[key].route === route.split("/")[2]);
+    if (activeScope) setScope(activeScope);
+    const savedSegment = params.get("segment");
+    const nextSegment: Segment = savedSegment && savedSegment in typesForSegment ? savedSegment as Segment : "ALL";
+    setSegment(nextSegment);
+    setSelectedTypes(params.get("types") ? Object.values(typesForSegment).flat().filter(type => params.get("types")!.split(",").includes(propertyTypeKey(type))) : typesForSegment[nextSegment]);
+    setMin(params.get("minPrice") || "");
+    setMax(params.get("maxPrice") || "");
+    setCurrency(params.get("currency") || "");
+    setBedrooms(params.get("bedrooms") || "");
+    setConstruction(params.get("construction") || "");
+    setPostedBy(params.get("postedBy") || "");
+    setFeatured(params.get("featured") === "1");
+    setPlaces(savedPlaces);
+    setTerm(params.get("q") || params.get("city") || params.get("locality") || params.get("projectName") || params.get("state") || "");
+    setCountry(params.get("country") || "");
+    setIntent(params.get("intent") || (advanced ? "" : "SALE"));
+    setSelected(null);
+    setFocused(false);
+    setFiltersOpen(false);
+  }, [routeQuery, compact, advanced, pathname]);
 
   useEffect(() => {
     const element = host.current;
@@ -155,7 +204,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
   }, [filtersOpen, scope, currentScope.route]);
 
   useEffect(() => {
-    if (q.length < 2 || selected || !focused || !filtersOpen) return;
+    if (q.length < 2 || selected || !focused) return;
     const controller = new AbortController();
     const params = new URLSearchParams({q});
     if (country) params.set("country", country);
@@ -173,7 +222,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
         .catch(() => {if (!controller.signal.aborted) {setSuggestions(null); setSuggestionFailure(q);}});
     }, 220);
     return () => {window.clearTimeout(timeout); controller.abort();};
-  }, [q, selected, focused, filtersOpen, country, preferredCountry, currentScope.route, place?.city, place?.state]);
+  }, [q, selected, focused, country, preferredCountry, currentScope.route, place?.city, place?.state]);
 
   useEffect(() => {
     if (!locationRequested || status === "loading") return;
@@ -202,7 +251,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
     setSelected(null);
     setActive(-1);
     setFocused(true);
-    setFiltersOpen(true);
+    setFiltersOpen(false);
   }
 
   function chooseSuggestion(suggestion: Suggestion) {
@@ -341,7 +390,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
   const locationTool = scope !== "materials" && <MuiButton className={styles.iconButton} type="button" title={t("useLocation")} aria-label={t("useLocation")} disabled={locationRequested}
     onClick={() => {setFiltersOpen(true); setLocationRequested(true); if (!place) locate();}}><LocateFixed size={19} aria-hidden="true" /></MuiButton>;
 
-  const filterPanel = filtersOpen ? <div className={styles.filtersPanel} id={filtersId} role="group" aria-label="Search filters">
+  const filterPanel = filtersOpen || (typing && focused) ? <div className={styles.filtersPanel} id={filtersId} role="group" aria-label="Search filters">
       {expanded && <ul role="listbox" id={listId} className={styles.suggestions} aria-label={t("searchSuggestions")}>
         {matches.map((suggestion, index) => <li key={`${suggestion.kind}:${suggestion.country}:${suggestion.value}:${suggestion.context}:${suggestion.id ?? ""}`}
           role="option" id={`${listId}-${index}`} aria-selected={active === index}
@@ -353,6 +402,7 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
       {!expanded && focused && !selected && q.length >= 2 && (suggestionFailure === q || (suggestions?.term === q &&
         suggestions.country === country && suggestions.directory === currentScope.route && !suggestions.items.length)) &&
         <p className={styles.suggestionMessage} role="status">{suggestionFailure === q ? "Suggestions are temporarily unavailable. You can still search." : "No suggestions found. Press Search to see matching results."}</p>}
+      {filtersOpen && <>
       {advanced && <SearchPreview locale={locale} route={currentScope.route} query={queryString} />}
       {headerSearch && <div className={styles.panelMenu}>{scopeBar}<div className={styles.panelTools}>{locationTool}</div></div>}
       {propertySearch && <div className={styles.intent} role="group" aria-label={t("listingType")}>
@@ -387,33 +437,35 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
             {budgetError && <p className={styles.budgetError} id={`${panelId}-budget`} role="alert">{t("searchBudgetError")}</p>}
           </div>
         </details>}
-        {propertySearch && <><label className={styles.filterSelect}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
+        {propertySearch && <><label className={styles.filterSelect} data-active={Boolean(bedrooms)}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
           <option value="">{t("searchBedrooms")}</option>{["0", "1", "2", "3", "4", "5+"].map((value) => <option key={value} value={value}>{value} · {t("searchBedrooms")}</option>)}
         </MaterialSelect></label>
-        <label className={styles.filterSelect}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
+        <label className={styles.filterSelect} data-active={Boolean(construction)}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
           <option value="">{t("searchConstruction")}</option>{constructionStatuses.map((value, index) => <option key={value} value={value}>{t((["searchReady", "searchUnderConstruction", "searchNewLaunch"] as const)[index])}</option>)}
         </MaterialSelect></label>
-        <label className={styles.filterSelect}><MaterialSelect aria-label={t("listedBy")} value={postedBy} onChange={(event) => setPostedBy(event.target.value)}>
+        <label className={styles.filterSelect} data-active={Boolean(postedBy)}><MaterialSelect aria-label={t("listedBy")} value={postedBy} onChange={(event) => setPostedBy(event.target.value)}>
           <option value="">{t("listedBy")}</option><option value="OWNER">{t("propertyPosterOwner")}</option><option value="DEALER">{t("propertyPosterDealer")}</option><option value="BUILDER">{t("propertyPosterBuilder")}</option>
         </MaterialSelect></label>
-        <label className={styles.filterCheck}><MaterialInput type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />{t("featuredProperties")}</label></>}
-        {scopeFilters.map(({key, label, options}) => <label className={styles.filterSelect} key={key}>
+        <label className={styles.filterCheck} data-active={featured}><MaterialInput type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />{t("featuredProperties")}</label></>}
+        {scopeFilters.map(({key, label, options}) => <label className={styles.filterSelect} key={key} data-active={Boolean(directoryFilters[key])}>
           <MaterialSelect aria-label={label} value={directoryFilters[key] ?? ""} onChange={(event) => setDirectoryFilters((current) => ({...current, [key]: event.target.value}))}>
             <option value="">{label}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </MaterialSelect></label>)}
-        {scope !== "materials" && scope !== "projects" && <label className={`${styles.filterSelect} ${styles.country}`}><MaterialSelect aria-label={t("country")} value={selected?.country || country} onChange={(event) => {setCountry(event.target.value); setSelected(null); setActive(-1);}}>
+        {scope !== "materials" && scope !== "projects" && <label className={`${styles.filterSelect} ${styles.country}`} data-active={Boolean(selected?.country || country)}><MaterialSelect aria-label={t("country")} value={selected?.country || country} onChange={(event) => {setCountry(event.target.value); setSelected(null); setActive(-1);}}>
           <option value="">{t("allCountries")}</option>{countryOptions.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
         </MaterialSelect></label>}
         {!advanced && <MuiButton type="button" onClick={() => {setFiltersOpen(false); setTypeOpen(false);}}>Close filters</MuiButton>}
       </div>
+      </>}
   </div> : null;
 
-  const form = <form className={headerSearch ? styles.headerSearch : styles.search} ref={searchForm} noValidate onSubmit={onSubmit} aria-label={t("search")}
+  const form = <form data-typing={(typing && !filtersOpen) || undefined} className={headerSearch ? styles.headerSearch : styles.search} ref={searchForm} noValidate onSubmit={onSubmit} aria-label={t("search")}
     onBlur={(event) => {if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setFiltersOpen(false);}}
-    onKeyDown={(event) => {if (event.key === "Escape" && !event.defaultPrevented && filtersOpen) {
+    onKeyDown={(event) => {if (event.key === "Escape" && !event.defaultPrevented && (filtersOpen || focused)) {
       event.preventDefault();
       input.current?.focus();
       setFiltersOpen(false);
+      setFocused(false);
     }}}>
     {!headerSearch && scopeBar}
     <div className={styles.searchRow}>
@@ -436,12 +488,13 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
             maxLength={120} autoComplete="off" role="combobox"
             aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined} aria-details={filtersOpen ? filtersId : undefined}
             aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
-            onFocus={() => {setFocused(true); setFiltersOpen(true);}}
-            onClick={() => {setFocused(true); setFiltersOpen(true);}}
+            onFocus={() => setFocused(true)}
+            onClick={() => setFocused(true)}
             onBlur={() => setFocused(false)} onKeyDown={onSearchKey} onChange={(event) => setSearchText(event.target.value)} />
         </div>
       </div>
       <div className={styles.controls}>
+        <MuiButton className={styles.filterToggle} data-active={activeFilterCount > 0} type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => {setFocused(false); setFiltersOpen(!filtersOpen);}}>Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}</MuiButton>
         {!headerSearch && locationTool}
         <MuiButton className={`${styles.iconButton} ${styles.voiceButton}`} type="button" title={t("searchVoice")} aria-label={t("searchVoice")}
           aria-pressed={voiceActive} onClick={toggleVoice}><Mic size={19} aria-hidden="true" /></MuiButton>
@@ -450,12 +503,12 @@ export function MarketSearch({locale, children, compact = false, advanced = fals
     </div>
     {!headerSearch && scope !== "materials" && children}
     {filterPanel}
-    {advanced && <MuiButton type="submit" variant="contained" className={styles.viewResults}>{t("viewResults")}</MuiButton>}
+    {advanced && !typing && <MuiButton type="submit" variant="contained" className={styles.viewResults}>{t("viewResults")}</MuiButton>}
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
   </form>;
   return <div className={advanced ? styles.advanced : styles.inlineSearch} ref={host} style={target ? {minHeight: heldHeight || 112} : undefined}>
     {!advanced && !compact && <span className={styles.dockMarker} ref={dockMarker} aria-hidden="true" />}
-    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{t("searchPlaces")}</Link>}
+    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || t("searchPlaces")}</Link>}
     {target ? createPortal(form, target) : form}
   </div>;
 }

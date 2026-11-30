@@ -175,5 +175,13 @@
 .gallery[open] summary {margin-bottom:14px}
 
 .officeMap { width: 100%; height: clamp(220px, 32vw, 360px); border: 0; border-radius: 10px; }
+.officeLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.officePhotos { min-width: 0; }
+.officePhotos > p { display: grid; place-items: center; min-height: 220px; border: 1px solid var(--market-line); border-radius: 10px; color: var(--market-muted); }
+.panel address a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 700px) { .officeLayout { grid-template-columns: minmax(0, 1fr); } }
 
-.featuredLabel{display:inline-block;position:relative;overflow:hidden;border-radius:20px;background:#fae2a4;color:#66440a;padding:3px 9px;font-weight:700}
+.hero { position: relative; }
+.hero[data-featured] { background: linear-gradient(115deg, #fffaf0, #faefd3); border-color: #e1c889; padding-block-start: 38px; }
+.featuredLabel { display: inline-block; position: absolute; inset-block-start: 12px; inset-inline-end: 14px; width: fit-content; overflow: hidden; border-radius: 6px; background: #f5d582; color: #66440a; padding: 3px 8px; font-size: .68rem; font-weight: 700; }
+.page h1 > :global(.market-verified) { flex: none; width: 18px; height: 18px; }

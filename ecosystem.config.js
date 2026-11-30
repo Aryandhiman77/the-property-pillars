@@ -1,9 +1,13 @@
 const path = require("node:path");
+const fs = require("node:fs");
 
 const apiDirectory = path.join(__dirname, "apps", "api");
 const webDirectory = path.join(__dirname, "apps", "web");
 
 const nodeInterpreter = process.env.TPP_NODE_BIN || process.execPath;
+const activeBuildFile = path.join(__dirname, ".deployment", "active-web-build");
+const webBuild = process.env.NEXT_BUILD_DIR?.trim() ||
+  (fs.existsSync(activeBuildFile) ? fs.readFileSync(activeBuildFile, "utf8").trim() : ".next");
 
 module.exports = {
   apps: [
@@ -23,7 +27,7 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         API_HOST: "127.0.0.1",
-        API_PORT: "4301",
+        API_PORT: process.env.TPP_API_PORT || "4301",
       },
     },
 
@@ -35,7 +39,7 @@ module.exports = {
         paths: [webDirectory],
       }),
 
-      args: ["start", "--hostname", "127.0.0.1", "--port", "3301"],
+      args: ["start", "--hostname", "127.0.0.1", "--port", process.env.TPP_WEB_PORT || "3301"],
 
       interpreter: nodeInterpreter,
 
@@ -48,8 +52,9 @@ module.exports = {
 
       env: {
         NODE_ENV: "production",
-        PORT: "3301",
-        API_PROXY_TARGET: "http://127.0.0.1:4301",
+        PORT: process.env.TPP_WEB_PORT || "3301",
+        API_PROXY_TARGET: "http://127.0.0.1:" + (process.env.TPP_API_PORT || "4301"),
+        NEXT_BUILD_DIR: webBuild,
       },
     },
   ],

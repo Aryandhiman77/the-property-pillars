@@ -115,7 +115,7 @@ export async function ensureCatalog(tenantId: string) {
         where: { id: tenantId },
         select: { masterCatalogVersion: true },
       })
-    ).masterCatalogVersion >= 3
+    ).masterCatalogVersion >= 4
   )
     return;
   const rows: ReturnType<typeof masterSeed>[] = [];
@@ -209,8 +209,8 @@ export async function ensureCatalog(tenantId: string) {
   }
   await prisma.$transaction(async (tx) => {
     const claim = await tx.tenant.updateMany({
-      where: { id: tenantId, masterCatalogVersion: {lt:3} },
-      data: { masterCatalogVersion: 3 },
+      where: { id: tenantId, masterCatalogVersion: {lt:4} },
+      data: { masterCatalogVersion: 4 },
     });
     if (claim.count) {
       await tx.masterItem.createMany({ data: rows, skipDuplicates: true });

@@ -1,6 +1,7 @@
 "use client";
 
 import {useState, type FormEvent} from "react";
+import Image from "next/image";
 import {Button, LinearProgress, TextField, ToggleButton, ToggleButtonGroup} from "@mui/material";
 import {Check} from "lucide-react";
 import {homeLoanOffers} from "@/config/home-loan-rates";
@@ -40,9 +41,7 @@ export function LoanEligibility({locale}: {locale: string}) {
     setResult(estimate(num("age"), endAge, num("income"), num("commitments"), num("share"), Number(years), Number(rate)));
     setChanged(false);
   }
-  const divisor = result.principal >= 10000000 ? 10000000 : 100000;
-  const amount = result.principal < 100000 ? money.format(result.principal) :
-    new Intl.NumberFormat(locale, {style: "currency", currency: "INR"}).format(result.principal / divisor) + (divisor === 100000 ? " Lac" : " Cr");
+  const amount = money.format(Math.round(result.principal));
   const fieldSlots = {input: {disableUnderline: true}, inputLabel: {shrink: true}};
   const selectSlots = {...fieldSlots, select: {native: true}};
   return <section id="eligibility" className={`${styles.panel} ${styles.eligibility}`} aria-labelledby="eligibility-title">
@@ -103,6 +102,13 @@ export function LoanEligibility({locale}: {locale: string}) {
         <h3>Why The Property Pillar?</h3>
         <ul>{[`Compare home loans from ${homeLoanOffers.length} banks`, "See interest rates and processing fees", "Apply directly with the bank"].map(line =>
           <li key={line}><Check size={13} strokeWidth={3} aria-hidden="true" />{line}</li>)}</ul>
+        <ul className={styles.bankLogos} aria-label="Banks offering home loans">
+          {homeLoanOffers.map(bank => <li key={bank.name}>
+            <a href="#bank-offers" aria-label={bank.name} title={bank.name}>
+              <Image src={bank.logo} alt={bank.name} width={128} height={40} unoptimized />
+            </a>
+          </li>)}
+        </ul>
         <Button variant="outlined" href="#bank-offers">Check Bank Offers</Button>
       </div>
       <p className={styles.note}>Estimate assumes repayment by age {result.endAge}. Each lender sets its own eligibility rules.</p>

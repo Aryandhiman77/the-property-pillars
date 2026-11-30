@@ -1,11 +1,12 @@
 import {timingSafeEqual} from "node:crypto";
 import {Prisma, type MobileChallenge} from "@prisma/client";
 import {z} from "zod";
+import {env} from "../config/env.js";
 import {prisma} from "../database/prisma.js";
 import type {MobileSignupInput} from "../schemas/auth.schema.js";
 import {ApiError} from "../utils/api-error.js";
 
-import {hashVerificationCode, newEmailCode, requireRegistrationEmail, sendVerificationEmail, verificationResendDelayMs} from "./registration-email.service.js";
+import {hashVerificationCode, newEmailCode, requireVerificationDelivery, sendVerificationEmail, verificationResendDelayMs} from "./registration-email.service.js";
 
 const draft = z.object({
   fullName: z.string(), email: z.string(),
@@ -57,7 +58,7 @@ async function accountForProof(tx: Prisma.TransactionClient, row: MobileChalleng
 }
 
 function enforceResendDelay(saved?: {sentAt:number}) {
-  if (saved && Date.now() - saved.sentAt < verificationResendDelayMs) {
+  if (env.NODE_ENV === "production" && saved && Date.now() - saved.sentAt < verificationResendDelayMs) {
     throw new ApiError(429, "EMAIL_VERIFICATION_COOLDOWN", "Wait one minute before sending another verification email.");
   }
 }
@@ -70,9 +71,9 @@ export async function prepareMobileSignup(proof: MobileSignupProof, input: Mobil
     const user = await tx.user.create({data:{tenantId:row.tenantId,phone:row.phone,phoneVerifiedAt:new Date(),status:"ACTIVE",
       role:input.role,fullName:[input.firstName,input.lastName].filter(Boolean).join(" ")},select:{id:true,tenantId:true,role:true}});
     await tx.mobileChallenge.update({where:{id:row.id},data:{profile:Prisma.DbNull}});
-    return {...user,phone:row.phone};
+    return {member:{...user,phone:row.phone}};
   });
-  requireRegistrationEmail();
+  requireVerificationDelivery();
   const code = newEmailCode();
   await prisma.$transaction(async (tx) => {
     const {row, state} = await lockSignup(tx, proof);
@@ -92,12 +93,11 @@ export async function prepareMobileSignup(proof: MobileSignupProof, input: Mobil
         role: input.role, codeHash: code.hash, sentAt: Date.now(), expiresAt: code.expiresAt.valueOf()},
     }}});
   });
-  await sendVerificationEmail(email, code.code);
-  return null;
+  return {preview:await sendVerificationEmail(email, code.code)};
 }
 
 export async function resendMobileSignup(proof: MobileSignupProof) {
-  requireRegistrationEmail();
+  requireVerificationDelivery();
   const code = newEmailCode();
   const email = await prisma.$transaction(async (tx) => {
     const {row, state} = await lockSignup(tx, proof);
@@ -119,7 +119,7 @@ export async function resendMobileSignup(proof: MobileSignupProof) {
     }}});
     return state.draft.email;
   });
-  await sendVerificationEmail(email, code.code);
+  return sendVerificationEmail(email, code.code);
 }
 
 export async function finishMobileSignup(proof: MobileSignupProof, code: string) {

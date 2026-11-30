@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "exportedAt": "2026-11-30T12:56:56.875Z",
+  "sha256": "02eab023c12ce2908b2493b0d064215b6346d5f9b781ee672482b3d407198075",
+  "compressedBytes": 439172,
+  "existingProfiles": 93,
+  "existingListings": 244,
+  "newBusinessProfiles": 114,
+  "newMaterialListings": 136,
+  "newProfessionalServices": 95,
+  "excludedAccounts": 77,
+  "mergedAliases": 1,
+  "roles": {
+    "BUILDER": 66,
+    "DEALER": 27
+  }
+}

@@ -47,12 +47,17 @@ export const resendVerification: RequestHandler = asyncHandler(async (request, r
   sendSuccess(response, { sent: true });
 });
 
-export const signIn: RequestHandler = asyncHandler(async (request, response): Promise<void> => {
-  const input = request.body as SignInInput;
-  const issued = await authService.signIn(input);
-  await replaceBrowserSession(getSessionCookie(request), response, issued, input.rememberMe ?? true);
-  sendSuccess(response, authService.toPublicSession(issued.context));
-});
+function passwordSignIn(adminOnly: boolean): RequestHandler {
+  return asyncHandler(async (request, response): Promise<void> => {
+    const input = request.body as SignInInput;
+    const issued = await authService.signIn(input, adminOnly);
+    await replaceBrowserSession(getSessionCookie(request), response, issued, input.rememberMe ?? true);
+    sendSuccess(response, authService.toPublicSession(issued.context));
+  });
+}
+
+export const signIn: RequestHandler = passwordSignIn(false);
+export const adminSignIn: RequestHandler = passwordSignIn(true);
 
 export const requestPasswordReset: RequestHandler = asyncHandler(async (request, response) => {
   await requestPasswordResetCode((request.body as {email: string}).email);

@@ -16,7 +16,7 @@ type ListingFields = {
   whatsappPhone: unknown;
   shareContactWithEnquirers: unknown;
   contacts: unknown;
-  office: {address?:string; registered?:boolean; mapUrl?:string; embed?:string; coordinates?:number[]; website?:string; email?:string} | null;
+  office: {address?:string; registered?:boolean; mapUrl?:string; embed?:string; coordinates?:number[]; website?:string; email?:string; images?:{url:string;source?:string}[]} | null;
   cover: string | null;
   title: string;
 };

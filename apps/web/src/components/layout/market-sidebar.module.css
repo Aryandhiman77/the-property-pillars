@@ -20,12 +20,35 @@
   background: white;
   box-shadow: -8px 0 40px #172f3c26;
 }
-.drawer[data-compact] { width: min(90%, 25rem); }
+.drawer[data-compact] {
+  overflow: hidden;
+  width: min(88%, 34rem);
+  border-start-start-radius: 22px; border-end-start-radius: 22px;
+  background: #fbf8f3;
+}
+.drawer[data-compact]::before {
+  content: ""; position: absolute; inset-block-start: 0; inset-inline-end: 0;
+  width: min(100%, 310px); height: 120px; border-radius: 0 0 0 80%;
+  background: linear-gradient(135deg,#efe3d145,#e7d5be80); pointer-events: none;
+}
+.drawer[data-compact] > .header { position: relative; z-index: 1; padding: 18px 17px 24px; border: 0; align-items: flex-start; }
+.drawer[data-compact] > .header::after { content: ""; position: absolute; inset-inline-start: 18px; bottom: 13px; width: 45px; height: 3px; border-radius: 3px; background: #9b741b; }
+.drawer[data-compact] > .header strong { color: #073641; font-size: 24px; line-height: 1.2; letter-spacing: -.7px; }
+.drawer[data-compact] > .header :global(.MuiIconButton-root) { margin-top: -4px; margin-inline-end: -7px; color: #505050; padding: 5px; background: transparent; }
+.drawer[data-compact] > .header :global(.MuiIconButton-root) svg { width: 26px; height: 26px; }
+.drawer[data-compact] > .body { position: relative; z-index: 1; padding: 3px 14px 20px; scrollbar-width: thin; scrollbar-color: #c9c3ba transparent; }
+@media (min-width: 600px) {
+  .drawer[data-compact] > .header { padding: 26px 24px 34px; }
+  .drawer[data-compact] > .header strong { font-size: 32px; }
+  .drawer[data-compact] > .header::after { inset-inline-start: 25px; width: 62px; bottom: 18px; }
+  .drawer[data-compact] > .body { padding-inline: 20px; }
+}
 .drawer[open] { display: flex; flex-direction: column; }
 .drawer::backdrop { background: rgb(14 32 41 / .42); }
 :global(html):has(.drawer[open]) { overflow: hidden; }
 .header { display: flex; flex: none; align-items: center; justify-content: space-between; padding: .8rem 1.25rem; border-bottom: 1px solid var(--market-line); }
 .header strong { font-size: 1.15rem; }
+.back { display: flex; align-items: center; min-height: 44px; background: transparent; border: 0; font: inherit; font-weight: 650; color: var(--market-ink); cursor: pointer; }
 .body { padding: 1rem clamp(14px, 3vw, 24px) 2rem; overflow-y: auto; overscroll-behavior: contain; }
 @media (prefers-reduced-motion: no-preference) {
   .drawer[open] { animation: slideIn .22s ease-out; }

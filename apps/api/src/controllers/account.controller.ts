@@ -32,8 +32,8 @@ export const sendProfileEmailCode: RequestHandler = asyncHandler(async (request,
       throw error;
     }
   }
-  await authService.sendEmailCode({id: profile.id, status: 'ACTIVE', email});
-  sendSuccess(response, {sent: true});
+  const preview=await authService.sendEmailCode({id: profile.id, status: 'ACTIVE', email});
+  sendSuccess(response, {sent: true,...preview});
 });
 
 export const verifyProfileEmail: RequestHandler = asyncHandler(async (request, response) => {

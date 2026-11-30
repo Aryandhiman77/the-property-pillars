@@ -28,14 +28,13 @@ const audiences = [
 ] as const;
 export function FeaturedAccounts({locale}:{locale:string}) {
   const response=useFeed<Featured>("/public/featured-accounts");
-  return <div className={styles.featured}><FeaturedDealers locale={locale} extra={response?.items?.filter(p=>p.role==="DEALER")} loading={!response}/>{audiences.map(([role,title])=>{
+  return <div className={styles.featured}><FeaturedDealers locale={locale} extra={response?.items?.filter(p=>p.role==="DEALER")}/>{audiences.map(([role,title])=>{
     const choices=response?.items?.filter(person=>person.role===role)??[];
     if(role==="DEALER")return null;
     if(role==="BUILDER" || role==="PROFESSIONAL"){
       const cards=choices.map(person=>({name:person.fullName,verified:person.verified,logo:imageSource(person.profileLogoUrl),
         location:person.profileLocation??undefined,href:person.path?`/${locale}/${person.path}`:undefined}));
-      return <FeaturedProfileSection key={role} group={role==="BUILDER"?"builders":"professionals"} cards={cards} locale={locale}
-        loading={!response} failed={response?.error}/>;
+      return <FeaturedProfileSection key={role} group={role==="BUILDER"?"builders":"professionals"} cards={cards} locale={locale}/>;
     }
     if(!choices.length && (role==="WHITE_COLLAR_SEEKER" || role==="BLUE_COLLAR_WORKER")) return null;
     return <section key={role} className={styles.section}><h2>{title}</h2>

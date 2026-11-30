@@ -35,7 +35,7 @@ export const siteLocales = ["en", "es", "fr", "de", "pt", "zh", "ja", "ar", "hi"
 
 export function safeLoginReturn(value: unknown, fallbackLocale = "en") {
   const locale = siteLocales.some((option) => option === fallbackLocale) ? fallbackLocale : "en";
-  const fallback = `/${locale}/dashboard`;
+  const fallback = `/${locale}`;
   if (typeof value !== "string" || value.length > 800 || !value.startsWith("/") || value.startsWith("//") || /[\u0000-\u001f\u007f\\]/.test(value)) return fallback;
   const base = "https://login-return.invalid";
   try {

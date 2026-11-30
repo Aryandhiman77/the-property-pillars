@@ -6,7 +6,7 @@ import {FreeBadge} from "@/components/ui/free-badge";
 import Link from "next/link";
 import Image from "next/image";
 import {usePathname} from "next/navigation";
-import { ArrowRight, ArrowUpRight, BrickWall, ChartNoAxesCombined, ChevronDown, CircleCheck, DraftingCompass, Menu, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BrickWall, ChartNoAxesCombined, ChevronDown, CircleCheck, Menu, House, HardHat, SquarePlus, UsersRound, KeyRound, Building2, ClipboardList, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useId } from "react";
 
 import { useTranslations } from "next-intl";
@@ -15,7 +15,10 @@ import { useSiteLocation } from "@/features/location/site-location";
 import type { AppLocale } from "@/i18n/config";
 import { audienceMenus, type AudienceMenu } from "./audience-menus";
 import ui from "./audience-menu.module.css";
+import sidebarStyles from "./sidebar-navigation.module.css";
 import {MarketSidebar} from "./market-sidebar";
+import {SidebarAccount, SidebarAccountActions} from "./sidebar-account";
+import {mobileAccountMenuEvent} from "@/features/auth/marketplace-session";
 
 function Destination({link, close}: {link: {href: string; label: string}; close: () => void}) {
   return link.href === "#loan-enquiry" ? <a href={link.href} aria-haspopup="dialog" onClick={close}>{link.label}</a> :
@@ -88,17 +91,23 @@ export function MarketplaceNavigation({ locale, compact = false }: { locale: App
   const t = useTranslations("Site");
   const articles = useTranslations("Articles");
   const pathname = usePathname();
-  const directories = [
-    {href: `/${locale}/materials`, drawerLabel: t("buildingMaterials"), Icon: BrickWall},
-    {href: `/${locale}/professionals`, drawerLabel: t("professionals"), Icon: DraftingCompass},
-  ];
+  const audienceIcons = [UsersRound, KeyRound, House, Building2];
   const { place } = useSiteLocation();
   const menus = audienceMenus(locale, t, articles("title"), place?.city, place?.countryCode);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(false);
+  const [mobileAudience, setMobileAudience] = useState<number | null>(null);
+  const selectedAudience = mobileAudience === null ? null : menus[mobileAudience];
+
   const root = useRef<HTMLDivElement>(null);
   const openedByPointer = useRef<HTMLDetailsElement | null>(null);
   const hoverClose = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const openAccount = () => {setMobileAudience(null); setSidebar(true);};
+    window.addEventListener(mobileAccountMenuEvent, openAccount);
+    return () => window.removeEventListener(mobileAccountMenuEvent, openAccount);
+  }, []);
 
   useEffect(() => {
     const header = root.current?.closest("header");
@@ -212,43 +221,42 @@ export function MarketplaceNavigation({ locale, compact = false }: { locale: App
       <button type="button" className="market-mobile-menu" aria-label={t("quickLinks")} aria-haspopup="dialog" aria-expanded={sidebar} onClick={() => setSidebar(true)}>
         <Menu size={22} aria-hidden="true" />
       </button>
-      {sidebar && <MarketSidebar compact label={t("quickLinks")} closeLabel={t("close")} close={() => setSidebar(false)}>
-        <nav className={ui.mobileNav} aria-label={t("quickLinks")}>
-          {directories.map(({href, drawerLabel, Icon}) => (
-            <Link key={href} className={ui.directLink} href={href} onClick={() => setSidebar(false)} aria-current={pathname === href ? "page" : undefined}>
-              <Icon size={18} aria-hidden="true" />{drawerLabel}
-            </Link>
-          ))}
-          <Link data-shine="true" className={ui.directLink} href={propertyListingHref(locale)} onClick={() => setSidebar(false)}>
-            <Plus size={18} aria-hidden="true" />{t("listProperty")} <FreeBadge />
-          </Link>
-          <a className={ui.loanAction} href="#loan-enquiry" aria-haspopup="dialog" onClick={() => setSidebar(false)}>
-            {t("loanEnquiry")} <ArrowRight size={16} aria-hidden="true" />
-          </a>
-          {menus.map((menu) => (
-            <details name="marketplace-mobile-navigation" key={menu.label}>
-              <summary>
-                {menu.label}
-                <ChevronDown size={14} aria-hidden="true" />
-              </summary>
-              {menu.categories.map((category) => (
-                <details key={category.label}>
-                  <summary>
-                    {category.label}
-                    <ChevronDown size={13} />
-                  </summary>
-                  {category.columns.map((col) => (
-                    <div className="market-menu-group" key={col.label}>
-                      <p>{col.label}</p>
-                      {col.links.map((link) => (
-                        <Destination key={link.href} link={link} close={() => setSidebar(false)} />
-                      ))}
-                    </div>
-                  ))}
-                </details>
-              ))}
-            </details>
-          ))}
+      {sidebar && <MarketSidebar compact label={selectedAudience?.label || t("quickLinks")} closeLabel={t("close")} back={selectedAudience ? () => setMobileAudience(null) : undefined} close={() => setSidebar(false)}>
+        <SidebarAccount locale={locale} close={() => setSidebar(false)} />
+        <nav key={mobileAudience ?? "root"} className={`${sidebarStyles.navigation} ${ui.navigationStep}`} aria-label={selectedAudience?.label || t("quickLinks")}>
+          {!selectedAudience ? <>
+            <div className={sidebarStyles.grid}>
+              <Link className={sidebarStyles.tile} href={`/${locale}/properties`} onClick={() => setSidebar(false)}>
+                <span className={sidebarStyles.icon}><House aria-hidden="true"/></span><span>{t("properties")}</span><ChevronRight aria-hidden="true"/>
+              </Link>
+              <Link className={sidebarStyles.tile} data-tone="gold" href={`/${locale}/materials`} onClick={() => setSidebar(false)}>
+                <span className={sidebarStyles.icon}><BrickWall aria-hidden="true"/></span><span>{t("buildingMaterials")}</span><ChevronRight aria-hidden="true"/>
+              </Link>
+              <Link className={sidebarStyles.tile} data-tone="orange" href={`/${locale}/professionals`} onClick={() => setSidebar(false)}>
+                <span className={sidebarStyles.icon}><HardHat aria-hidden="true"/></span><span>{t("professionals")}</span><ChevronRight aria-hidden="true"/>
+              </Link>
+              <Link className={sidebarStyles.tile} href={propertyListingHref(locale)} onClick={() => setSidebar(false)}>
+                <span className={sidebarStyles.icon}><SquarePlus aria-hidden="true"/></span><span>{t("listProperty")}<FreeBadge /></span><ChevronRight aria-hidden="true"/>
+              </Link>
+            </div>
+            <a className={sidebarStyles.loanBanner} href="#loan-enquiry" aria-haspopup="dialog" onClick={() => setSidebar(false)}>
+              <ClipboardList aria-hidden="true"/><span>{t("loanEnquiry")}</span><ArrowRight aria-hidden="true"/>
+            </a>
+            <div className={`${sidebarStyles.grid} ${sidebarStyles.audiences}`} role="group" aria-label="Browse by audience">
+              {menus.map((menu, index) => {
+                const Icon = audienceIcons[index];
+                return <button className={sidebarStyles.tile} key={menu.label} type="button" onClick={() => setMobileAudience(index)}>
+                  <span className={sidebarStyles.icon}><Icon aria-hidden="true"/></span><span>{menu.label}</span><ChevronRight aria-hidden="true"/>
+                </button>;
+              })}
+            </div>
+            <SidebarAccountActions locale={locale} close={() => setSidebar(false)} />
+          </> : <>
+            {selectedAudience.categories.map((category, index) => <Link className={sidebarStyles.row} key={category.label}
+              href={`/${locale}/browse?` + new URLSearchParams({audience: String(mobileAudience), category: String(index), ...(place?.city ? {city: place.city} : {}), ...(place?.countryCode ? {country: place.countryCode} : {})})} onClick={() => setSidebar(false)}>
+              <span className={sidebarStyles.icon}><Building2 aria-hidden="true"/></span><span>{category.label}</span><ChevronRight aria-hidden="true"/>
+            </Link>)}
+          </>}
         </nav>
       </MarketSidebar>}
     </div>

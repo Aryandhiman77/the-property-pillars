@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialInput} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -82,7 +83,7 @@ function ArticlePage({data, locale, first}: {data: ArticleDetails; locale: strin
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
-      setStats(await apiRequest<ArticleDetails["stats"]>(path + "/shares", {method: "POST", body: {eventId: crypto.randomUUID()}}));
+      setStats(await apiRequest<ArticleDetails["stats"]>(path + "/shares", {method: "POST", body: {eventId: createRequestId()}}));
     } catch {setMessage(t("actionFailed"));}
   }
 

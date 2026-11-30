@@ -38,8 +38,13 @@ type Seed = [string, SpecificationType, (string | string[])?];
 const defaults: Record<string, Seed[]> = {
   CEMENT: [["Cement type","DROPDOWN",["OPC","PPC","PSC","White cement"]],["Grade","TEXT"],["Bag weight","UNIT_VALUE","kg"],["Standard","TEXT"],["Colour","TEXT"]],
   TMT_STEEL: [["Grade","TEXT"],["Diameter","UNIT_VALUE","mm"],["Length","UNIT_VALUE","m"],["Standard","TEXT"],["Weight","UNIT_VALUE","kg"]],
+  BRICKS_BLOCKS: [["Material","TEXT"],["Dimensions","TEXT"],["Compressive strength","UNIT_VALUE","MPa"],["Density","UNIT_VALUE","kg/m³"],["Water absorption","UNIT_VALUE","%"],["Units per pallet","NUMBER"],["Standard","TEXT"]],
   TILES: [["Material","TEXT"],["Size","TEXT"],["Finish","DROPDOWN",["Matt","Glossy","Textured","Polished"]],["Thickness","UNIT_VALUE","mm"],["Application","MULTI_SELECT",["Wall","Floor","Outdoor","Parking"]],["Colour","TEXT"],["Pattern","TEXT"]],
   PAINTS: [["Paint type","TEXT"],["Finish","TEXT"],["Pack size","UNIT_VALUE","L"],["Coverage","TEXT"],["Application","MULTI_SELECT",["Interior","Exterior"]],["Colour family","TEXT"]],
+  ELECTRICALS: [["Product type","TEXT"],["Voltage","UNIT_VALUE","V"],["Rated current","UNIT_VALUE","A"],["Power","UNIT_VALUE","W"],["Conductor material","TEXT"],["Cable cross section","UNIT_VALUE","mm²"],["Standard","TEXT"],["Warranty","TEXT"]],
+  PLUMBING: [["Material","TEXT"],["Diameter","UNIT_VALUE","mm"],["Length","UNIT_VALUE","m"],["Pressure rating","TEXT"],["Connection type","TEXT"],["Application","TEXT"],["Standard","TEXT"],["Warranty","TEXT"]],
+  SANITARYWARE: [["Product type","TEXT"],["Material","TEXT"],["Dimensions","TEXT"],["Finish","TEXT"],["Mounting type","TEXT"],["Colour","TEXT"],["Warranty","TEXT"]],
+  OTHER: [["Material","TEXT"],["Dimensions","TEXT"],["Grade","TEXT"],["Standard","TEXT"],["Packaging","TEXT"],["Warranty","TEXT"]],
 };
 export async function seedSpecifications(tx: Prisma.TransactionClient, tenantId: string) {
   const categories = await tx.masterItem.findMany({where:{tenantId,kind:"MATERIAL_CATEGORY",code:{in:Object.keys(defaults)}},select:{id:true,code:true}});

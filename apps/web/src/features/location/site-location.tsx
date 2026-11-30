@@ -4,7 +4,7 @@ import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
-import {ChevronDown, LocateFixed, MapPin, Search} from "lucide-react";
+import {ChevronDown, LocateFixed, MapPin, Search, X} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {countryName, listingCountries} from "@/config/listing-geography";
 import {useTranslations} from "next-intl";
@@ -92,6 +92,29 @@ export function SiteLocationLabel({locale}: {locale: string}) {
   const name = [...new Set([place?.area, place?.city || place?.state, countryName(place?.countryCode, countryOptions)].filter(Boolean))].join(", ");
   const label = name || t(status === "loading" ? "findingLocation" : "chooseLocation");
 
+  function close() {
+    if (menu.current) menu.current.open = false;
+  }
+
+  useEffect(() => {
+    if (!opened) return;
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) close();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        close();
+        menu.current?.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [opened]);
+
   function browse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -105,11 +128,12 @@ export function SiteLocationLabel({locale}: {locale: string}) {
   }
 
   return <details className="market-popover market-location-menu" name="marketplace-header-menus" ref={menu}
-    onToggle={event => {if (event.currentTarget.open) setOpened(true);}}>
+    onToggle={event => setOpened(event.currentTarget.open)}>
     <summary className="market-location" title={label} aria-label={name ? `${t("chooseLocation")} · ${name}` : t("chooseLocation")}>
       <MapPin size={16} aria-hidden="true" /><span aria-live="polite">{label}</span><ChevronDown size={13} aria-hidden="true" />
     </summary>
     {opened && <div className="market-popover-menu market-location-panel" data-motion="popover">
+      <div className="market-location-panel-header"><strong>{t("chooseLocation")}</strong><MuiButton type="button" aria-label={t("close")} onClick={() => {close(); menu.current?.querySelector("summary")?.focus();}}><X size={18} /></MuiButton></div>
       <MuiButton type="button" onClick={locate} disabled={status === "loading"}><LocateFixed size={16} aria-hidden="true" />{t("useLocation")}</MuiButton>
       {status === "denied" && <p>Allow location in your browser settings to use your current position.</p>}
       <form onSubmit={browse}>

@@ -1,0 +1,68 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {useEffect, useState} from "react";
+import {useRouter} from "next/navigation";
+import {useMarketplaceSession, useMarketplaceAuth} from "@/features/auth/marketplace-session";
+import {UserRound, ArrowRight, ChevronRight, Calculator, FilePenLine, LayoutDashboard, LogOut} from "lucide-react";
+import {useTranslations} from "next-intl";
+import {ManualUatLink} from "./manual-uat-link";
+import {loginHref} from "@/features/auth/login-return";
+import {BuyerIdentity, buyerSummary} from "@/features/dashboard/buyer-overview";
+import {roleConfigs} from "@/features/dashboard/role-config";
+import type {Workspace} from "@/features/dashboard/types";
+import {apiRequest} from "@/lib/api/client";
+import {imageSource} from "@/lib/image-source";
+import ui from "./sidebar-navigation.module.css";
+
+export function SidebarAccount({locale, close}: {locale: string; close: () => void}) {
+  const session = useMarketplaceSession();
+  const router = useRouter();
+  const [workspace, setWorkspace] = useState<Workspace>();
+  useEffect(() => {
+    if (!session) return;
+    const controller = new AbortController();
+    apiRequest<Workspace>("/workspace", {signal: controller.signal}).then(setWorkspace).catch(() => {});
+    return () => controller.abort();
+  }, [session]);
+  if (!session) return <Link className={ui.accountBanner} href={loginHref(locale)} onClick={close}>
+    <span className={ui.accountAvatar}><UserRound aria-hidden="true"/></span>
+    <span className={ui.accountCopy}><strong>Sign in / Register</strong><small>Access your account, saved properties and more</small></span>
+    <span className={ui.accountArrow}><ArrowRight aria-hidden="true"/></span>
+  </Link>;
+  const logo = imageSource(session.logoUrl);
+  return <div className={ui.accountCard}>
+    <BuyerIdentity name={session.name} roleLabel={roleConfigs[session.role].label}
+      avatar={logo ? <Image src={logo} alt="" fill sizes="36px" unoptimized /> : session.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
+      summary={buyerSummary(workspace?.collections ?? [], new Date())} ready={Boolean(workspace)} close={null}
+      onView={view => {close(); router.push(`/${locale}/dashboard?view=${view}`);}} />
+  </div>;
+}
+
+export function SidebarAccountActions({locale, close}: {locale: string; close: () => void}) {
+  const auth = useMarketplaceAuth();
+  const t = useTranslations("Site");
+  return <div className={ui.tools}>
+    <h2 className={ui.toolsTitle}>Tools &amp; loan services</h2>
+    <Link className={ui.row} href={`/${locale}/finance-services#emi-calculator`} onClick={close}>
+      <span className={ui.icon}><Calculator aria-hidden="true"/></span><span>{locale === "en" ? "Home loan calculator" : t("loanCalculator")}</span><ChevronRight aria-hidden="true"/>
+    </Link>
+    <a className={ui.row} data-tone="gold" href="#loan-enquiry" aria-haspopup="dialog" onClick={close}>
+      <span className={ui.icon}><FilePenLine aria-hidden="true"/></span><span>{t("loanEnquiry")}</span><ChevronRight aria-hidden="true"/>
+    </a>
+    {auth?.session && <>
+      <Link className={ui.row} href={`/${locale}/dashboard`} onClick={close}>
+        <span className={ui.icon}><LayoutDashboard aria-hidden="true"/></span><span>{t("dashboard")}</span><ChevronRight aria-hidden="true"/>
+      </Link>
+      <Link className={ui.row} href={`/${locale}/dashboard?view=profile`} onClick={close}>
+        <span className={ui.icon}><UserRound aria-hidden="true"/></span><span>{t("manageProfile")}</span><ChevronRight aria-hidden="true"/>
+      </Link>
+      <button className={ui.row} type="button" disabled={auth.accountBusy} onClick={async () => {await auth.logout(); close();}}>
+        <span className={ui.icon}><LogOut aria-hidden="true"/></span><span>{t("logOut")}</span><ChevronRight aria-hidden="true"/>
+      </button>
+    </>}
+    <ManualUatLink />
+  </div>;
+}
+

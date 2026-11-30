@@ -1,5 +1,6 @@
 "use client";
 
+import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
@@ -722,7 +723,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
         const {balance} = await apiRequest<{balance:{remaining:number}}>("/catalog/plans");
         if (!balance.remaining) {upgradeDialog.current?.showModal();return;}
       }
-      if (propertyCreate && !postRequest.current) postRequest.current = crypto.randomUUID();
+      if (propertyCreate && !postRequest.current) postRequest.current = createRequestId();
       const result = await media.save<WorkspaceMutation, void | false>({
         ...(propertyCreate ? {requestId:postRequest.current} : {}),
         ...(manual ? {manualReview: {attemptId: reviewAttempt, confirmed: true as const}} : {}),

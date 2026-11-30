@@ -1,3 +1,4 @@
+import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 import {Plus, Trash2} from "lucide-react";
@@ -76,7 +77,7 @@ export function LineItems({quote, rows, onChange, fieldError, fieldProps}: {
         </div>
       ))}
       {fieldError("items")}
-      <MuiButton className={styles.secondaryButton} type="button" disabled={rows.length >= 100} onClick={() => onChange([...rows, freshLine(crypto.randomUUID())])}><Plus size={16} aria-hidden="true" /> Add material</MuiButton>
+      <MuiButton className={styles.secondaryButton} type="button" disabled={rows.length >= 100} onClick={() => onChange([...rows, freshLine(createRequestId())])}><Plus size={16} aria-hidden="true" /> Add material</MuiButton>
     </fieldset>
   );
 }

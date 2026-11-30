@@ -25,6 +25,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   Mail,
+  Smartphone,
   UserRound,
   UserPlus,
   UsersRound,
@@ -35,7 +36,9 @@ import {focusInvalidControl} from "@/lib/form-validation";
 import type {RegisterRole, RegistrationInput, SignInInput} from "./types";
 import type {AuthError} from "./use-session";
 import {PasswordRecovery} from "./password-recovery";
-import {useMobilePrompt} from "./mobile-auth";
+import {MobileDialog, useMobilePrompt} from "./mobile-auth";
+import {MobileCodeInput} from "./mobile-code-input";
+import {useResendTimer} from "./use-resend-timer";
 import styles from "./auth-access.module.css";
 
 const CountryCallingCode = dynamic(() => import("./country-calling-code").then((module) => module.CountryCallingCode), {
@@ -61,7 +64,7 @@ type AuthAccessProps = {
   onSignIn: (input: SignInInput) => Promise<void>;
   onRegister: (input: RegistrationInput) => Promise<void>;
   onVerifyEmail: (input: {code: string}) => Promise<void>;
-  onResendVerification: () => Promise<void>;
+  onResendVerification: () => Promise<{developmentCode?: string; resendAfterSeconds: number}>;
 };
 
 type AuthMode = "sign-in" | "register" | "verify-email";
@@ -81,6 +84,7 @@ function FieldError({id, message}: {id: string; message?: string}) {
 export function AuthAccess({roles, listingIntent, googleHref, providerMessage, accountBusy, error, onClearError, onRegistrationComplete, onSignIn, onRegister, onVerifyEmail, onResendVerification}: AuthAccessProps) {
   const t = useTranslations("Site");
   const mobile = useMobilePrompt();
+  const [mobilePage, setMobilePage] = useState(false);
   const locale = useLocale();
   const [mode, setMode] = useState<AuthMode>("sign-in");
   const [showPassword, setShowPassword] = useState(false);
@@ -97,6 +101,7 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
   const mobileCountry = mobileCountryOverride || (detectedCountry && isSupportedCountry(detectedCountry) ? detectedCountry : "IN");
   const [mobileNumber, setMobileNumber] = useState("");
   const [emailCodeSent, setEmailCodeSent] = useState(false);
+  const resendTimer = useResendTimer();
   const [code, setCode] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [role, setRole] = useState<RegisterRole>(listingIntent && roles.some(option => option.role === "OWNER") ? "OWNER" : roles[0]?.role ?? "BUYER");
@@ -154,10 +159,11 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
     setNotice(null);
     onClearError();
     try {
-      await onResendVerification();
+      const {developmentCode, resendAfterSeconds} = await onResendVerification();
+      resendTimer.start(resendAfterSeconds);
       setCode("");
       setEmailCodeSent(true);
-      setNotice("A verification code was sent.");
+      setNotice(developmentCode ? "Development code: " + developmentCode : "A verification code was sent.");
     } catch {
       // Request errors are displayed by the shared account form.
     }
@@ -182,7 +188,7 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
     else if (isRegistering && password.length < 10) errors.password = "Use at least 10 characters.";
     if (isRegistering && (!confirmPassword || confirmPassword !== password)) errors.confirmPassword = "Enter the same password again.";
     if (isRegistering && !selectedRole) errors.role = "Select your primary role.";
-    if (isVerifying && emailCodeSent && !/^[A-F0-9]{16}$/.test(cleanedCode)) errors.code = "Enter the 16-character code from your email.";
+    if (isVerifying && emailCodeSent && !/^\d{6}$/.test(cleanedCode)) errors.code = "Enter the six-digit code from your email.";
 
     setValidationErrors(errors);
     setClearedErrors({});
@@ -248,7 +254,10 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
 
         <div className={styles.accessCard} data-motion="enter">
           <MarketplaceBreadcrumbs locale={locale} current={t(recovering ? "forgotPassword" : isVerifying ? "verifyEmail" : isRegistering ? "registerTitle" : "signIn")} />
-          {recovering ? <PasswordRecovery email={email.includes("@") ? email : ""} onBack={(address, reset) => {
+          {mobilePage ? <>
+            <MobileDialog page mode="sign-in" roles={roles} requireEmail={listingIntent} close={result => result ? onRegistrationComplete() : setMobilePage(false)} />
+            <MuiButton type="button" onClick={() => setMobilePage(false)}>Back to sign-in options</MuiButton>
+          </> : recovering ? <PasswordRecovery email={email.includes("@") ? email : ""} onBack={(address, reset) => {
             setEmail(address);
             setRecovering(false);
             if (reset) setNotice("Password reset. Sign in with your new password.");
@@ -287,6 +296,9 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
           {notice && <p className={styles.notice} role="status"><CheckCircle2 size={17} aria-hidden="true" />{notice}</p>}
           {providerMessage && <p className={styles.notice} role="status">{providerMessage}</p>}
           {mobile.dialog}
+          {!isVerifying && <button className={styles.mobileButton} type="button" disabled={accountBusy} onClick={() => {onClearError(); setMobilePage(true);}}>
+            <Smartphone size={18} aria-hidden="true" />Continue with mobile OTP
+          </button>}
           {!isVerifying && googleHref && <>
             <a className={styles.googleButton} href={googleHref}>
               <Image src="/images/google-sign-in.webp" alt="" width={20} height={20} />{t("google")}
@@ -414,20 +426,8 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
             </div>}
             {isVerifying && emailCodeSent && <label>
               <span>Verification code</span>
-              <MaterialInput
-                aria-describedby={fieldErrors.code ? codeErrorId : undefined}
-                aria-invalid={Boolean(fieldErrors.code)}
-                autoCapitalize="characters"
-                autoComplete="one-time-code"
-                dir="ltr"
-                maxLength={48}
-                name="code"
-                onChange={(event) => {setCode(event.target.value); clearFieldError("code");}}
-                placeholder="Enter the 16-character code"
-                required
-                spellCheck={false}
-                value={code}
-              />
+              <MobileCodeInput value={code} onChange={value => {setCode(value); clearFieldError("code");}}
+                invalid={Boolean(fieldErrors.code)} describedBy={fieldErrors.code ? codeErrorId : undefined} />
               <FieldError id={codeErrorId} message={fieldErrors.code} />
             </label>}
 
@@ -475,7 +475,7 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
             </MuiButton>
             {isVerifying && <div className={styles.verificationActions}>
               <MuiButton disabled={accountBusy} onClick={onRegistrationComplete} type="button">Skip for now</MuiButton>
-              {emailCodeSent && <MuiButton disabled={accountBusy} onClick={() => void resendCode()} type="button">Resend code</MuiButton>}
+              {emailCodeSent && <MuiButton disabled={accountBusy || resendTimer.seconds > 0} onClick={() => void resendCode()} type="button">{resendTimer.seconds ? `Resend in ${resendTimer.seconds}s` : "Resend code"}</MuiButton>}
             </div>}
           </form>
           </>}

@@ -9,7 +9,7 @@ import { ApiError } from '../utils/api-error.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { sessionService, type IssuedSession } from './session.service.js';
 import {
-  hashVerificationCode, newVerificationCode, requireRegistrationEmail, sendVerificationEmail,
+  hashVerificationCode, newVerificationCode, requireVerificationDelivery, sendVerificationEmail,
   verificationLifetimeMs, verificationResendDelayMs,
 } from './registration-email.service.js';
 
@@ -97,9 +97,11 @@ export class AuthService {
     return { ...user, passwordHash: user.passwordHash };
   }
 
-  async signIn(input: SignInInput): Promise<IssuedSession> {
+  async signIn(input: SignInInput, adminOnly = false): Promise<IssuedSession> {
     const user = await this.checkCredentials(input);
-    if (user.role !== "ADMIN") throw new ApiError(403,"MOBILE_SIGN_IN_REQUIRED","Sign in using your mobile number and verification code.");
+    if (adminOnly && user.role !== 'ADMIN') {
+      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Administrator sign-in details are incorrect.');
+    }
     if (user.status !== 'ACTIVE') throw verificationRequired();
 
     return sessionService.issue({
@@ -151,22 +153,23 @@ export class AuthService {
     await this.sendEmailCode(user);
   }
 
-  async sendEmailCode(user: {id: string; status: UserStatus; email: string}): Promise<void> {
-    requireRegistrationEmail();
+  async sendEmailCode(user: {id: string; status: UserStatus; email: string}) {
+    requireVerificationDelivery();
     const verification = newVerificationCode();
     const updated = await prisma.user.updateMany({
       where: {
         id: user.id,
         status: user.status, email:user.email, emailVerifiedAt: null,
-        OR: [{emailVerificationExpiresAt: null}, {emailVerificationExpiresAt: {lte: new Date(Date.now() + verificationLifetimeMs - verificationResendDelayMs)}}],
+        ...(env.NODE_ENV === "production" && {OR: [{emailVerificationExpiresAt: null}, {emailVerificationExpiresAt: {lte: new Date(Date.now() + verificationLifetimeMs - verificationResendDelayMs)}}]}),
       },
       data: verification.data,
     });
     if (updated.count === 0) {
-      throw new ApiError(429, 'EMAIL_VERIFICATION_COOLDOWN', 'Wait one minute between verification emails, then try again.');
+      if (env.NODE_ENV === "production") throw new ApiError(429, 'EMAIL_VERIFICATION_COOLDOWN', 'Wait one minute between verification emails, then try again.');
+      throw new ApiError(409, 'EMAIL_VERIFICATION_NOT_PENDING', 'Refresh your account to check the email verification status.');
     }
     try {
-      await sendVerificationEmail(user.email, verification.code);
+      return await sendVerificationEmail(user.email, verification.code);
     } catch (error) {
       await prisma.user.updateMany({where: {id: user.id, emailVerificationCodeHash: verification.data.emailVerificationCodeHash},
         data: {emailVerificationExpiresAt: null, emailVerificationCodeHash: null}});

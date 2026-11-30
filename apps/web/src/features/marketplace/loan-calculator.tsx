@@ -71,6 +71,9 @@ export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initi
   const moneyLocale = currency === "INR" && locale === "en" ? "en-IN" : locale;
   const money = useMemo(() => new Intl.NumberFormat(moneyLocale, {style: "currency", currency}), [moneyLocale, currency]);
   const minorUnit = 10 ** (money.resolvedOptions().maximumFractionDigits ?? 2);
+  const wholeMoney = useMemo(() => new Intl.NumberFormat(moneyLocale, {
+    style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0,
+  }), [moneyLocale, currency]);
   const amountFormatter = useMemo(() => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US"), [currency]);
   // The server and browser may ship different ICU compact currency patterns.
   const range = useMemo(() => currency === initialRange.currency ? initialRange : loanRangeLabels(locale, currency),
@@ -79,7 +82,7 @@ export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initi
   const schedule = useMemo(() => calculateLoanSchedule(
     loan.principalAmount, loan.annualInterestRate, loan.tenureYears, minorUnit,
   ), [loan, minorUnit]);
-  const formatMoney = (amount: number) => money.format(amount / minorUnit);
+  const formatMoney = (amount: number) => wholeMoney.format(Math.round(amount / minorUnit));
   const principalShare = (100 * schedule.principal) / schedule.total;
   const lastPayment = schedule.monthly.at(-1);
   const priorPayments = schedule.monthly.length - 1;
@@ -234,7 +237,7 @@ export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initi
       </details>
 
       <div className={styles.footer}>
-        <p>Estimates use monthly interest and rounding to the currency’s smallest unit. Actual terms depend on your lender.</p>
+        <p>Amounts are displayed rounded to the nearest whole currency unit. Actual terms depend on your lender.</p>
         <a href="#loan-enquiry" aria-haspopup="dialog" className={styles.enquiry}>{t("loanEnquiry")} <ArrowUpRight size={16} aria-hidden="true" /></a>
       </div>
       {!homepage && <HomeLoanMarquee />}

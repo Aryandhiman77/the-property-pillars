@@ -1,4 +1,4 @@
-.dialog {
+.dialog, .inline {
   --mobile-ink: #143d31;
   --mobile-line: #c8dad0;
   --mobile-accent: var(--theme-accent, #226455);
@@ -87,3 +87,12 @@ body:has(.completionDialog[open]) { overflow: hidden; }
 .completionForm .submit { display: flex; justify-content: center; align-items: center; gap: 9px; margin-block-start: 4px; border: 0; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .completionForm .submit:disabled { opacity: .65; cursor: wait; }
 .completionNotice { padding: 7px 9px; border-radius: 8px; background: #e8f5eb; color: var(--mobile-ink); font-size: .83rem; }
+
+.inline {width:100%;max-height:none;box-shadow:none;border:0;border-radius:0}
+.form button,.form select {touch-action:manipulation}
+.otpGroup {position:relative;display:block;width:min(100%,22rem)}
+.otpCells {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1vw,9px)}
+.otpCells > span {display:grid;place-items:center;height:3rem;border:1px solid var(--mobile-line);border-radius:8px;background:white;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.otpInput {position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;font-size:16px}
+.otpInput[aria-invalid="true"] + .otpCells > span {border-color:#ac3b3c}
+.otpInput:focus + .otpCells > [data-current="true"] {outline:2px solid var(--mobile-accent);outline-offset:1px}
