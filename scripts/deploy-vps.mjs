@@ -7,6 +7,7 @@ import {readFile,mkdir,writeFile,access} from "node:fs/promises";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseEnv} from "node:util";
+import {validateNextBuild} from "./validate-next-build.mjs";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),plan=process.argv.includes("--plan");
 const [major,minor]=process.versions.node.split(".").map(Number);
@@ -25,13 +26,13 @@ function run(command,args) {
   if(result.error)throw result.error;
   if(result.status!==0)throw Error(command+" failed with exit code "+result.status+". Later deployment steps were not run.");
 }
-async function check(url,validate) {
+async function check(url,validate,html=false) {
   let last;
   for(let attempt=0;attempt<10;attempt++){
     try{
       const response=await fetch(url,{signal:AbortSignal.timeout(8000),redirect:"follow"});
       if(!response.ok)throw Error("HTTP "+response.status);
-      const data=await response.json();
+      const data=html?await response.text():await response.json();
       if(!validate(data))throw Error("Expected response data missing");
       console.log("Passed: "+url);return;
     }catch(error){last=error;if(attempt<9)await new Promise(r=>setTimeout(r,1500));}
@@ -52,6 +53,7 @@ run("npx",[...pnpm,"--filter","@the-property-pillar/api","exec","node","--import
 run("npx",[...pnpm,"--filter","@the-property-pillar/api","exec","node","--import","tsx","scripts/seed-marketplace.mjs","--apply"]);
 run("npx",[...pnpm,"exec","turbo","run","build","--force","--env-mode=loose"]);
 if(!plan) {
+  await validateNextBuild(resolve(root,"apps/web",release));
   const result=spawnSync("pm2",["--version"],{cwd:root,env:environment,stdio:"ignore"});
   if(result.error||result.status!==0)run("npm",["install","--global","pm2"]);
   await mkdir(resolve(root,".deployment"),{recursive:true});
@@ -64,6 +66,7 @@ if(!plan) {
   const cityQuery="/api/v1/locations/delivery-cities?country=IN&q=Mumbai";
   await check("http://127.0.0.1:"+apiPort+cityQuery,d=>d.data?.some(c=>c.name==="Mumbai"));
   await check("http://127.0.0.1:"+webPort+cityQuery,d=>d.data?.some(c=>c.name==="Mumbai"));
+  await check("http://127.0.0.1:"+webPort+"/en",html=>/<html[\s>]/i.test(html),true);
 }
 run("pm2",["save"]);
 run("pm2",["status"]);
