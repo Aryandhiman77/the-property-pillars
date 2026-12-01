@@ -23,6 +23,15 @@ test("word checks preserve real place names and flag whole English and Hindi wor
   assert.equal(blockedListingWords("title", "online casino bonus")[0]?.reason, "unrelated");
 });
 
+test("property submissions reach admin without provider credentials, while publication stays checked",async t=>{
+  const originalKey=env.GEMINI_API_KEY;t.after(()=>{env.GEMINI_API_KEY=originalKey;});env.GEMINI_API_KEY=undefined;
+  const fetch=t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:403}));
+  const result=await moderateListing("properties","PENDING_REVIEW","Apartment in Mumbai","A well maintained apartment with transport links.",{});
+  assert.equal(result?.state,"AWAITING_ADMIN_REVIEW");assert.equal(fetch.mock.callCount(),0);
+  await assert.rejects(moderateListing("properties","PENDING_REVIEW","online casino bonus","",{}),{code:"LISTING_CONTENT_REJECTED"});
+  await assert.rejects(moderateListing("properties","PUBLISHED","Apartment in Mumbai","",{}),{code:"CONTENT_CHECK_UNAVAILABLE"});
+});
+
 test("review covers public listing content and fails closed without deleting files on provider errors", async t => {
   const originalKey = env.GEMINI_API_KEY;
   t.after(() => {env.GEMINI_API_KEY = originalKey;});

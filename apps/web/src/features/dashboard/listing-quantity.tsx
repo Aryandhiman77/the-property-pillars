@@ -6,7 +6,7 @@ export function ListingQuantity({
   input,
   unit,
 }: {
-  label: string;
+  label: ReactNode;
   input: ReactNode;
   unit: ReactNode;
 }) {

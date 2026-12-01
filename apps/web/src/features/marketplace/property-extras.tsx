@@ -77,7 +77,8 @@ export function PropertyOptionPicker({type, values, onChange, available, ...trig
         </fieldset>)}
         {!groups.length && <p>No matching amenities.</p>}
       </div>
-    </div> : <Options type={type} values={values} onChange={onChange} />}
+    </div> : <div className={styles.amenityPicker}><MaterialInput type="search" aria-label={"Search "+type} placeholder="Search options" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}}/>
+      <Options type={type} values={values} options={Object.entries(labels).filter(([,label])=>label.toLowerCase().includes(query))} onChange={onChange}/></div>}
     <div className={styles.pickerFooter}><MuiButton type="button" onClick={() => setAnchor(null)}>Done</MuiButton></div>
     </Popover>
   </>;

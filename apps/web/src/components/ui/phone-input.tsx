@@ -43,6 +43,11 @@ export function PhoneInput({name, value, defaultValue, onChange, preferredCountr
   const parsed = stored.startsWith("+") ? parsePhoneNumberFromString(stored, {extract: false}) : undefined;
   const country = selected ?? parsed?.country ?? validCountry(preferredCountry) ?? validCountry(place?.countryCode) ?? "IN";
   const display = draft && (value === undefined || draft.number === value) ? draft.display : parsed?.nationalNumber ?? stored;
+  const pinned=[...new Set(["IN",validCountry(preferredCountry),validCountry(place?.countryCode),country,"AE","US","GB","SG","CA","AU"].filter(Boolean))];
+  const ordered=[...options].sort((a,b)=>{
+    const rank=(code:string)=>{const index=pinned.indexOf(code as CountryCode);return index<0?999:index;};
+    return rank(a.countryCode)-rank(b.countryCode)||a.countryNameEn.localeCompare(b.countryNameEn,"en");
+  });
 
   function update(raw: string, region: CountryCode) {
     const pasted = raw.trim().startsWith("+") ? parsePhoneNumberFromString(raw, {extract: false}) : undefined;
@@ -63,7 +68,7 @@ export function PhoneInput({name, value, defaultValue, onChange, preferredCountr
           setSelected(next);
           update(display, next);
         }}>
-        {options.map(({countryCode, countryNameEn, countryCallingCode}) =>
+        {ordered.map(({countryCode, countryNameEn, countryCallingCode}) =>
           <option key={countryCode} value={countryCode}>{countryNameEn} +{countryCallingCode}</option>)}
       </MaterialSelect>
     </span>

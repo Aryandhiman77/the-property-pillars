@@ -1,6 +1,7 @@
 import {Suspense} from "react";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 import {ProjectPage} from "@/features/projects/public-pages";
+import {marketplaceMetadata} from "@/features/marketplace/metadata";
 import {detail as projectDetail} from "@/features/projects/public-data";
 import type {Metadata} from "next";
 import {cookies,headers} from "next/headers";
@@ -16,6 +17,7 @@ import {isAppLocale} from "@/i18n/config";
 
 export async function generateMetadata({params}:{params:Promise<{locale:string;section:string;item:string}>}):Promise<Metadata>{
   const {locale,section,item}=await params;
+  if(isPublicTask(section+"/"+item))return marketplaceMetadata(section+"/"+item);
   if(section==="projects"&&item!=="new"&&item.length<=160){const p=await projectDetail(item);return {title:[p.name,p.cityName].filter(Boolean).join(" · "),description:p.shortDescription||undefined,alternates:{canonical:`/${locale}/projects/${p.slug}`}};}
   if(section!=="properties"||item.length>120)return {};
   const host=(await headers()).get("host")?.split(":")[0];

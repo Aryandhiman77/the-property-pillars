@@ -1,6 +1,9 @@
 "use client";
 
 import {requestId as createRequestId} from "@/lib/request-id";
+import {listingStepErrors,requiredListingFields} from "./listing-validation";
+import {FieldHelp} from "@/components/ui/field-help";
+import {SearchDropdown} from "@/components/ui/search-dropdown";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
@@ -37,7 +40,7 @@ import {currencyForCountry, defaultListingCountry} from "@/config/listing-geogra
 
 import type {CollectionDescriptor, WorkspaceItem} from "./types";
 import type {UserRole} from "@/features/auth/types";
-import {getPropertyTypeOptions} from "./collection-config";
+import {getPropertyTypeOptions,mergeApartmentOptions} from "./collection-config";
 import {LineItems, readLines} from "./line-items";
 import {DeliveryCityPicker} from "./delivery-city-picker";
 import {RecordDetails} from "./record-details";
@@ -290,6 +293,18 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     formRef.current?.closest("section")?.scrollIntoView({block: "start"});
   }
   const posterLabel = posterRole === "DEALER" ? "propertyPosterDealer" : posterRole === "BUILDER" ? "propertyPosterBuilder" : posterRole ? "propertyPosterOwner" : null;
+  function validateListingStage(currentStage?:number) {
+    const errors=listingStepErrors(title,description,{...fieldValues,customAmenities:savedAmenities,mediaUrls:galleryEntries},currentStage);
+    if(Object.keys(errors).length){focusInvalid.current=true;setInvalidFields(errors);return false;}
+    setInvalidFields({});return true;
+  }
+  function navigateListingStep(number:number) {
+    for(let index=stage;index<publicListingStage(number);index++)if(!validateListingStage(index)){
+      if(index!==stage)goToListingStep(stageStarts[index]);
+      return;
+    }
+    goToListingStep(number);
+  }
   const requiresBedrooms = isProperty && fieldValues.propertyCategory === "RESIDENTIAL";
   const requiresConstruction = isProperty && Boolean(fieldValues.propertyCategory) && fieldValues.propertyCategory !== "PLOT_LAND";
   const isOtherPropertyType = isProperty && propertyTypeKey(String(fieldValues.propertyType ?? "")) === "OTHER";
@@ -375,14 +390,19 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   useEffect(() => {
     if (!focusInvalid.current) return;
     focusInvalid.current = false;
-    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+    const form=formRef.current;
+    for(const details of form?.querySelectorAll<HTMLDetailsElement>('details') ?? [])if(details.querySelector('[aria-invalid="true"]'))details.open=true;
+    const field = form?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
       ?? formRef.current?.querySelector<HTMLElement>('small[role="alert"]');
-    field?.focus({preventScroll: true});
-    field?.scrollIntoView({block: "center"});
-  }, [invalidFields]);
+    requestAnimationFrame(()=>{
+      const target=form?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')??field;
+      for(const details of form?.querySelectorAll<HTMLDetailsElement>('details')??[])if(target&&details.contains(target))details.open=true;
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:"center",behavior:"smooth"});
+    });
+  }, [invalidFields,step]);
 
   function fieldProps(name: string, helpId?: string) {
-    return fieldAttributes(fieldErrorId, name, invalidFields[name], helpId);
+    return {...fieldAttributes(fieldErrorId, name, invalidFields[name], helpId),...(isProperty?{"aria-required":requiredListingFields(fieldValues).has(name)||undefined}:{})};
   }
 
   function fieldError(name: string) {
@@ -495,6 +515,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   }
 
   function updateField(key: string, value: string | number | boolean) {
+    clearFieldError(key);
     dirty.current=true;if(["city","state","locality","countryCode"].includes(key))setCanonical({});
     if (hasPostalAddress && (key === "city" || key === "state" || key === "locality")) {
       postalRequest.current.edited.add(key);
@@ -551,7 +572,10 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       setInvalidFields({mediaUrls: "Enter a floor number from 6 to 250 for each plan marked Another floor."});
       return;
     }
-    if (guidedListing && !lastStage && !savingDraft) {goToListingStep(nextStep);return;}
+    if (guidedListing && !savingDraft) {
+      if(!validateListingStage(lastStage?undefined:stage))return;
+      if(!lastStage){goToListingStep(nextStep);return;}
+    }
     if (guidedListing && savingDraft && (!publicTask?.canSubmit || title.trim().length < 2 || progress.missing.length > 0 || unfinishedFloor)) {
       try {
         if(!storageKey)throw new Error();
@@ -755,10 +779,16 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     const publicLabels: Record<string, string> = {projectOrSociety:"Property or society name",propertyCategory: "Property type", propertyType: "Property subtype", bedrooms: "BHK (bedrooms)", totalFloors: "Total floors", price: fieldValues.listingIntent === "SALE" ? "Expected price" : "Rent amount"};
     return locale !== "en" && localizedKey ? t(localizedKey) : guidedListing && locale === "en" ? publicLabels[field.key] ?? field.label : field.label;
   }
+  const requiredFields=requiredListingFields(fieldValues);
+  const fieldRequired=(field:CollectionDescriptor["fields"][number])=>isProperty?requiredFields.has(field.key):Boolean(field.required);
+  function fieldCaption(field:CollectionDescriptor["fields"][number]) {
+    const explanations:Record<string,string>={listingKind:"Choose Individual property for one home, plot or commercial unit. Choose Project for a development with multiple units or an upcoming building.",addressLine:"Add the exact building, street or unit address. This is kept private; public search shows the locality. Only include details you are authorised to share.",googleMapsUrl:"Open the property in Google Maps, choose Share, then paste the copied place link here. This optional link helps identify the location."};
+    return <>{fieldLabel(field)} {fieldRequired(field)?<b aria-label="required">*</b>:<small>(optional)</small>}{explanations[field.key]&&<FieldHelp label={field.label}>{explanations[field.key]}</FieldHelp>}</>;
+  }
   function renderListingField(key:string) {
     const field=descriptor.fields.find(f=>f.key===key);
     if(!field || !includeField(key))return null;
-    if(key==="mediaUrls")return <div className={styles.wideField} key={key} style={{gridColumn:"1 / -1"}}><ListingGallery urls={galleryEntries} meta={galleryMeta} drafts={media} onChange={(urls,meta)=>{
+    if(key==="mediaUrls")return <div className={styles.wideField} key={key} style={{gridColumn:"1 / -1"}}><span>Property photos & videos <b>*</b></span><ListingGallery error={invalidFields.mediaUrls} errorId={`${fieldErrorId}-mediaUrls`} urls={galleryEntries} meta={galleryMeta} drafts={media} onChange={(urls,meta)=>{
       setGalleryMeta(meta);updateField("mediaUrls",urls.join(", "));clearFieldError("mediaUrls");
     }}/>{fieldError(key)}</div>;
     if(key==="consentAccepted" && publication==="Unpublish")return null;
@@ -769,10 +799,10 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       const options=authorities.map(name=>name+" RERA");
       const current=String(fieldValues[key] || "");
       if(current && !options.includes(current))options.push(current);
-      return <label key={key} className={styles.field}><span>RERA authority</span><MaterialSelect {...fieldProps(key)} value={current} onChange={e=>updateField(key,e.target.value)}>
+      return <label key={key} className={styles.field}><span>{fieldCaption(field)}</span><MaterialSelect {...fieldProps(key)} value={current} onChange={e=>updateField(key,e.target.value)}>
         <option value="">Select authority</option>{options.map(v=><option key={v}>{v}</option>)}<option value="Other authority" hidden={options.includes("Other authority")}>Other authority</option></MaterialSelect>{fieldError(key)}</label>;
     }
-    if(key==="constructionStatus" && fieldValues.listingKind==="Project")return <label key={key} className={styles.field}><span>Project stage</span>
+    if(key==="constructionStatus" && fieldValues.listingKind==="Project")return <label key={key} className={styles.field}><span>Project stage <b>*</b></span>
       <MaterialSelect {...fieldProps(key)} value={String(fieldValues[key] || "")} onChange={e=>updateField(key,e.target.value)}>
       <option value="">Select project stage</option><option value="NEW_LAUNCH">Upcoming project</option><option value="UNDER_CONSTRUCTION">Ongoing project</option><option value="READY_TO_MOVE">Completed project</option></MaterialSelect>{fieldError(key)}</label>;
     const money=["price","maxPrice","securityDeposit","maintenance"].includes(key);
@@ -782,9 +812,9 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       const unitField=descriptor.fields.find(f=>f.key===unitKey);
       const ownUnit=area && key!=="areaValue";
       const label=fieldLabel(field);
-      return <div key={key} className={styles.field}><ListingQuantity label={label}
+      return <div key={key} className={styles.field}><ListingQuantity label={fieldCaption(field)}
         input={<MaterialInput {...fieldProps(key)} aria-label={label} type="number" min={0} step="any" value={String(fieldValues[key] ?? "")} onChange={e=>updateField(key,e.target.value)} />}
-        unit={<MaterialSelect aria-label={label+(money?" currency":" unit")} name={ownUnit ? key+"Unit" : key==="areaValue" || key==="price" ? unitKey : undefined}
+        unit={<MaterialSelect {...((key==="price"||key==="areaValue")?fieldProps(unitKey):{})} aria-label={label+(money?" currency":" unit")} name={ownUnit ? key+"Unit" : key==="areaValue" || key==="price" ? unitKey : undefined}
           value={String((ownUnit && measurementUnits[key]) || fieldValues[unitKey] || "")} onChange={e=>ownUnit ? setMeasurementUnits(m=>({...m,[key]:e.target.value})) : updateField(unitKey,e.target.value)}>
           <option value="">Select</option>{(area?AREA_UNITS.map(value=>({value,label:value})):unitField?.options ?? []).map(o=><option key={o.value} value={o.value}>{o.value}</option>)}</MaterialSelect>}/>
         {fieldError(key)}{(key==="areaValue" || key==="price") && fieldError(unitKey)}</div>;
@@ -810,7 +840,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       return <fieldset key={field.key} className={styles.listingPurpose}>
         <legend>{t("listingPurpose")} <b>*</b></legend>
         <div>{(["SALE", "RENT"] as const).map(intent => <button type="button" key={intent}
-          data-requirement={intent === "SALE" ? field.key : undefined} aria-pressed={intent === "SALE" ? value === intent : rental} onClick={() => {setValue(intent === "RENT" && rental ? String(value) : intent);clearFieldError(field.key);}}>
+          {...(intent==="SALE"?fieldProps(field.key):{})} data-requirement={intent === "SALE" ? field.key : undefined} aria-pressed={intent === "SALE" ? value === intent : rental} onClick={() => {setValue(intent === "RENT" && rental ? String(value) : intent);clearFieldError(field.key);}}>
           {intent === "SALE" ? <Tag size={16}/> : <KeyRound size={16}/>} {t(intent === "SALE" ? "listingSell" : "listingRentLease")}
         </button>)}</div>
         {rental && <MaterialSelect {...fieldProps(field.key)} aria-label={t("listingRentLease")} value={String(value)} onChange={e=>setValue(e.target.value)}>
@@ -831,19 +861,20 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     const masterOptions=loadPropertyCatalog&&kind?(catalog?.[kind]??[]).filter(c=>kind!=="PROPERTY_TYPE"||(c.parentId===selectedCategory&&!c.code.startsWith("OTHER_"))).map(c=>({label:c.name,value:propertyTypeKey(String(value))===c.code?String(value):c.code})):undefined;
     if(masterOptions&&kind==="PROPERTY_TYPE"&&selectedCategory)masterOptions.push({label:"Other",value:"OTHER"});
     if(masterOptions&&value&&!masterOptions.some(o=>o.value===value))masterOptions.push({label:String(value)+" (saved)",value:String(value)});
-    const options = masterOptions??(field.key === "countryCode" && locale !== "en" ? countryOptions
+    const rawOptions = masterOptions??(field.key === "countryCode" && locale !== "en" ? countryOptions
       : field.key === "propertyType" ? getPropertyTypeOptions(String(fieldValues.propertyCategory ?? ""), String(value ?? ""))
         : field.options);
+    const options=field.key==="propertyType"?mergeApartmentOptions(rawOptions??[]):rawOptions;
     const pickCategoryFirst = field.key === "propertyType" && !options?.length;
 
     if (field.type === "rich-text") return <div className={className} key={field.key}>
-      <label htmlFor={`${fieldErrorId}-editor`}>{label}</label>
+      <label htmlFor={`${fieldErrorId}-editor`}>{fieldCaption(field)}</label>
       <PropertyEditor {...fieldProps(field.key)} id={`${fieldErrorId}-editor`} value={String(value ?? "")} onChange={(next) => {setValue(next); clearFieldError(field.key);}} />
       {fieldError(field.key)}
     </div>;
 
     if (field.type === "property-options") return <div className={className} key={field.key}>
-      <span id={`${fieldErrorId}-label-${field.key}`}>{label}</span>
+      <span id={`${fieldErrorId}-label-${field.key}`}>{fieldCaption(field)}</span>
       <PropertyOptionPicker available={field.key==="amenities"&&loadPropertyCatalog?(catalog?.AMENITY??[]).map(c=>[c.code,c.name]):undefined} {...fieldProps(field.key)} aria-labelledby={`${fieldErrorId}-label-${field.key}`}
         type={field.key === "furnishingItems" ? "furnishings" : field.key === "amenities" ? "amenities" : "delivery"} values={parseOptionValues(value)}
         onChange={(selected) => {
@@ -891,7 +922,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     if (field.type === "map") return <div key={field.key} className={className}><MapPinInput value={mapPin} error={invalidFields.mapLocation} onChange={setMapPin} /></div>;
 
     if (useCatalog && (field.key === "city" || field.key === "state" || field.key === "locality")) {
-      return <label key={field.key} className={className}><span>{label}</span>
+      return <label key={field.key} className={className}><span>{fieldCaption(field)}</span>
         <PlaceField {...fieldProps(field.key)} kind={field.key} country={country} region={String(fieldValues.state ?? "")}
           city={catalogCityId || String(fieldValues.city ?? "")} value={String(value ?? "")} onChange={(name, option) => {
             clearFieldError(field.key);
@@ -907,7 +938,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
 
     if (field.type === "image" || field.type === "images" || field.type === "media" || field.type === "video") {
       return <div className={className} key={field.key}>
-        <span>{label}</span>
+        <span>{fieldCaption(field)}</span>
         <ImageUpload {...fieldProps(field.key)} purpose={`${descriptor.key}:${field.key}`} label={label}
           maxFiles={field.maxFiles ?? 1} kind={field.type === "media" ? "mixed" : field.type === "video" ? "video" : "image"} value={String(value ?? "")}
           drafts={media} disabled={saving}
@@ -932,7 +963,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       const pinRequired = internationalAddress ? requiresIndianPin : field.required;
       return (
         <label className={className} key={field.key}>
-          <span>{internationalAddress ? (locale === "en" ? (indianListing ? "Indian PIN code" : "Postal / ZIP code") : t("postalCode")) : label} {pinRequired ? <b>*</b> : null}</span>
+          <span>{internationalAddress ? (locale === "en" ? (indianListing ? "Indian PIN code" : "Postal / ZIP code") : t("postalCode")) : label} {pinRequired ? <b>*</b> : <small>(optional)</small>}</span>
           <MaterialInput
             {...fieldProps(field.key, usesPinLookup ? postalStatusId : undefined)}
             autoComplete="postal-code"
@@ -960,7 +991,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       return (
         <label className={`${className} ${styles.toggleField}`} key={field.key}>
           <span>
-            <strong>{label}</strong>
+            <strong>{fieldCaption(field)}</strong>
             <small>{propertyAddress && field.key === "consentAccepted" ? "Required to submit for review"
                 : field.required ? "Required to continue" : "You can change this later"}</small>
           </span>
@@ -971,7 +1002,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     }
 
     if (field.type === "tel") return <div className={className} key={field.key}>
-      <label htmlFor={`${fieldErrorId}-${field.key}-input`}>{label} {field.required && <b>*</b>}</label>
+      <label htmlFor={`${fieldErrorId}-${field.key}-input`}>{fieldCaption(field)}</label>
       <PhoneInput {...fieldProps(field.key)} name={field.key} id={`${fieldErrorId}-${field.key}-input`} required={field.required}
         value={String(value ?? "")} onChange={setValue} preferredCountry={country} />
       {fieldError(field.key)}
@@ -980,10 +1011,12 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
 
     return (
       <label className={className} key={field.key}>
-        <span>{label} {field.required || (isProperty && Object.hasOwn(propertySubmissionFields, field.key)) || (field.key === "bedrooms" && requiresBedrooms) || (field.key === "constructionStatus" && requiresConstruction) ? <b>*</b> : null}</span>
+        <span>{fieldCaption(field)}</span>
         {isRecordReference(field.key) ? (
           <RecordReference {...fieldProps(field.key)} field={field.key} publicProject={projectEnquiry} value={String(value ?? "")} required={field.required} locked={Boolean(item && (projectEnquiry || isImmutableRecordReference(field.key)))} onChange={setValue} />
-        ) : field.type === "select" ? (
+        ) : field.type === "select" && (options?.length??0)>12 ? <SearchDropdown label={label} name={field.key} value={String(value??"")}
+          invalid={Boolean(invalidFields[field.key])} describedBy={fieldProps(field.key)["aria-describedby"]} disabled={pickCategoryFirst}
+          options={(options??[]).map(o=>({value:o.value,label:o.label}))} onChange={setValue}/> : field.type === "select" ? (
           <MaterialSelect {...fieldProps(field.key)} disabled={pickCategoryFirst} onChange={(event) => setValue(event.target.value)} required={field.required} value={String(value ?? "")}>
             <option value="" disabled={field.key === "propertyCategory" || field.key === "countryCode"}>{locale !== "en" ? t("selectOption") : pickCategoryFirst ? "Select a category first" : `Select ${label.toLowerCase()}`}</option>
             {materialProduct && value && !options?.some((option) => option.value === value) && <option value={String(value)} disabled>{value} (previously saved)</option>}
@@ -1041,7 +1074,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
 
   const chargesField = (<PropertyCharges value={charges} change={setCharges} currency={String(fieldValues.currency||"")}/>);
 
-  const nearbyField = (<NearbyEditor value={places} change={setPlaces}/>);
+    const nearbyField = (<details className={styles.moreDetails}><summary>Add nearby places <small>(optional)</small></summary><NearbyEditor value={places} change={setPlaces}/></details>);
 
   const content = (
       <section aria-labelledby={publicTask ? "public-task-title" : "workspace-form-title"} aria-modal={publicTask ? undefined : true} className={publicTask ? `${styles.dashboard} ${styles.publicForm}` : styles.modal} role={publicTask ? undefined : "dialog"} data-motion={publicTask ? undefined : "dialog"}>
@@ -1054,7 +1087,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
           <MuiButton aria-label={locale === "en" ? "Close form" : t("close")} className={styles.iconButton} disabled={saving || uploading} onClick={closeEditor} type="button"><X size={19} /></MuiButton>
         </div>}
 
-        {guidedListing && <ListingProgress step={step} disabled={saving || uploading} onStep={goToListingStep}
+        {guidedListing && <ListingProgress step={step} disabled={saving || uploading} onStep={navigateListingStep}
           labelForField={key => {
             const field = descriptor.fields.find(f => f.key === key);
             return field ? fieldLabel(field) : key === "title" ? t("listingTitle") : t("description");
@@ -1092,14 +1125,18 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
               {section.step===3 && !item?.linkedProjectId && <button type="button" disabled={locating} onClick={()=>{setLocating(true);locate()}}>{locating?"Locating…":"Use my location"}</button>}
             </div>
             {section.step===3 && locationMessage && <p role="status">{locationMessage}</p>}
-            <div className={styles.listingGrid}>{section.keys.map(renderListingField)}
+            <div className={styles.listingGrid}>{section.keys.filter(key=>stage!==0||requiredFields.has(key)||["listingKind","priceMode"].includes(key)).map(renderListingField)}
               {section.step===1 && <>{titleField}{posterField}</>}
               {section.step===14 && descriptionField}
               {section.step===18 && <label className={styles.field}><span>Listing status</span>
             <MaterialSelect value={publication} onChange={e=>setPublication(e.target.value)}><option>Publish</option><option>Unpublish</option></MaterialSelect>
             <small>{publication==="Publish" ? "Submit for review before this listing goes live." : "Keep this listing off the marketplace."}</small></label>}
             </div>
-            {section.step===9 && chargesField}
+            {stage===0 && section.keys.some(key=>includeField(key)&&!requiredFields.has(key)&&!["listingKind","priceMode"].includes(key)) &&
+              <details className={styles.moreDetails}><summary>Add more details <small>(optional)</small></summary>
+                <div className={styles.listingGrid}>{section.keys.filter(key=>!requiredFields.has(key)&&!["listingKind","priceMode"].includes(key)).map(renderListingField)}</div>
+                {section.step===9 && chargesField}
+              </details>}
             {section.step===14 && nearbyField}
             {section.step===17 && <ListingPreviewCard title={title} description={description}
             fields={{...Object.fromEntries(Object.entries(fieldValues).filter(([key])=>includeField(key))),

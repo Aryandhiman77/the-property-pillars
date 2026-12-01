@@ -1,8 +1,4 @@
-export function propertyCompletion(
-  title: string,
-  description: string | null,
-  data: Record<string, unknown>,
-) {
+export function propertyRequiredFields(data: Record<string, unknown>) {
   const required = [
     "listingIntent",
     "propertyCategory",
@@ -33,6 +29,11 @@ export function propertyCompletion(
     if (appliesToProperty("coveredParking", data)) required.push("coveredParkingArea");
   }
   if (data.propertyType === "OTHER") required.push("propertyTypeOther");
+  return required;
+}
+
+export function propertyCompletion(title: string, description: string | null, data: Record<string, unknown>) {
+  const required = propertyRequiredFields(data);
   const missing = required.filter((key) => {
     const value = data[key];
     if (key === "mediaUrls")

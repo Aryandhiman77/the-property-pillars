@@ -1,4 +1,9 @@
 import {ProjectsDirectory} from "@/features/projects/public-pages";
+import {marketplaceMetadata} from "@/features/marketplace/metadata";
+
+export async function generateMetadata({params,searchParams}:{params:Promise<{locale:string;section:string}>;searchParams:Promise<TaskSearchParams>}) {
+  return marketplaceMetadata((await params).section,await searchParams);
+}
 import Link from "next/link";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";

@@ -71,7 +71,7 @@ export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, ki
     const oversized = limits && files.find((file) => file.size > limits[fileKind(file)].inputMB * 1024 * 1024);
     if (limits && oversized) {
       const type = fileKind(oversized);
-      setError(`Choose a ${type} up to ${limits[type].inputMB} MB for compression.`);
+      setError(`Choose ${type==="image"?"an image":"a video"} up to ${limits[type].inputMB} MB.`);
       return;
     }
     const next = files.map((file) => drafts.stage(file, purpose));
@@ -103,9 +103,10 @@ export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, ki
       {logoSource
         ? <span className={styles.profileLogoPreview}><Image alt="" src={logoSource} fill sizes="112px" unoptimized /></span>
         : dropzone ? <UploadCloud size={25} aria-hidden="true" /> : <ImagePlus size={logoPicker ? 24 : 17} aria-hidden="true" />}
-      <span>{dropzone ? (kind === "mixed" ? "Drop photos and videos or browse" : kind === "video" ? "Drop a video or browse" : logoPicker ? logoSource ? "Replace logo" : "Drop a logo or browse" : "Drop images or browse") : label}</span>
-      {dropzone && <small id={helpId}>{kind === "mixed" ? <>JPEG, PNG, WebP, MP4, MOV or WebM{limits && ` · Per file up to ${limits.image.inputMB} MB photos or ${limits.video.inputMB} MB videos`}</>
-        : <>{kind === "image" ? "JPEG, PNG or WebP" : "MP4, MOV or WebM"}{limits && ` · Upload up to ${limits[kind].inputMB} MB · Saved up to ${limits[kind].savedMB} MB`}</>}
+      <span className={styles.desktopUploadLabel}>{dropzone ? (kind === "mixed" ? "Drop photos and videos or browse" : kind === "video" ? "Drop a video or browse" : logoPicker ? logoSource ? "Replace logo" : "Drop a logo or browse" : "Drop images or browse") : label}</span>
+      <span className={styles.touchUploadLabel}>{logoPicker?"Tap to add a logo":kind==="video"?`Tap to add videos (up to ${maxFiles})`:`Tap to add photos (up to ${maxFiles})`}</span>
+      {dropzone && <small id={helpId}>{kind === "mixed" ? "JPEG, PNG, WebP, MP4, MOV or WebM"
+        : kind === "image" ? "JPEG, PNG or WebP" : "MP4, MOV or WebM"}
         {` · ${selectedUrls.length} / ${maxFiles}${kind === "mixed" ? " items" : ""}`}</small>}
       <MaterialInput {...attributes} aria-label={dropzone || logoPicker ? label : undefined} aria-describedby={[attributes["aria-describedby"], dropzone && helpId, error && errorId].filter(Boolean).join(" ") || undefined}
         aria-invalid={Boolean(error) || attributes["aria-invalid"]} type="file" multiple={maxFiles > 1}

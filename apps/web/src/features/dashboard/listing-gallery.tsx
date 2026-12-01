@@ -22,11 +22,15 @@ export function ListingGallery({
   meta,
   drafts,
   onChange,
+  error,
+  errorId,
 }: {
   urls: string[];
   meta: GalleryMeta[];
   drafts: MediaDrafts;
   onChange: (urls: string[], meta: GalleryMeta[]) => void;
+  error?: string;
+  errorId?: string;
 }) {
   function updateFloor(url: string, floor?: number, pendingFloorInput?: string) {
     onChange(urls, meta.map(image => image.url === url
@@ -49,6 +53,8 @@ export function ListingGallery({
               label={group}
               kind={group === "Videos" ? "video" : "image"}
               name={group === "Interior" ? "mediaUrls" : undefined}
+              aria-invalid={group==="Interior"&&Boolean(error)}
+              aria-describedby={group==="Interior"?errorId:undefined}
               maxFiles={limit}
               remainingSlots={remaining}
               purpose="properties:mediaUrls"
@@ -58,7 +64,7 @@ export function ListingGallery({
                 const {floor, pendingFloorInput} = meta.find(image => image.url === url) ?? {};
                 const custom = pendingFloorInput !== undefined || (floor ?? 0) > 5;
                 return <div className={styles.planFloorFields}>
-                  <label>Floor
+                  <label>Floor <small>(optional)</small>
                     <MaterialSelect aria-label={`Floor for plan ${index + 1}`} value={custom ? "other" : floor ?? ""} onChange={event => {
                       const value = event.target.value;
                       if (value === "other") updateFloor(url, undefined, "");
@@ -69,7 +75,7 @@ export function ListingGallery({
                       <option value="other">Another floor</option>
                     </MaterialSelect>
                   </label>
-                  {custom && <label>Floor number
+                  {custom && <label>Floor number <b aria-label="required">*</b>
                     <MaterialInput type="number" min={6} max={maxPlanFloor} step={1} required
                       aria-label={`Floor number for plan ${index + 1}`} placeholder="6–250"
                       value={pendingFloorInput ?? floor ?? ""} onChange={event => {

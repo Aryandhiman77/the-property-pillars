@@ -2,6 +2,7 @@
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
+import {ScrollLoadMore} from "@/components/ui/scroll-load-more";
 import { useState, useEffect } from "react";
 import {
   masterKinds,
@@ -249,7 +250,7 @@ export function MasterAdmin() {
               ? "No entries found."
               : "")}
       </small>
-      {list.more && <MuiButton type="submit" onClick={list.more}>Load more</MuiButton>}
+      <ScrollLoadMore load={list.more} busy={list.busy} error={list.problem}/>
     </section>
   );
 }
@@ -345,7 +346,7 @@ export function ProfileReviews() {
           </MuiButton>
         ))}
       </div>
-      {list.more && <MuiButton type="submit" onClick={list.more}>Load more</MuiButton>}
+      <ScrollLoadMore load={list.more} busy={list.busy} error={list.problem}/>
       <small>
         {list.problem ||
           (list.busy

@@ -25,7 +25,19 @@ export function getPropertyTypeOptions(category: string, currentType: string): F
     options.push({label: currentType, value: currentType});
   }
   if (options.length || currentKey === "OTHER") options.push({label: "Other", value: currentKey === "OTHER" ? currentType : "OTHER"});
-  return options;
+  return mergeApartmentOptions(options);
+}
+
+export function mergeApartmentOptions(options:FieldOption[]):FieldOption[] {
+  const apartments=options.filter(o=>["APARTMENT","FLAT","APARTMENT_/_FLAT"].includes(propertyTypeKey(o.value)));
+  if(!apartments.length)return options;
+  let added=false;
+  return options.flatMap(option=>{
+    if(!apartments.includes(option))return [option];
+    if(added)return [];
+    added=true;
+    return [{value:apartments.find(o=>o.value!=="APARTMENT"&&o.value!=="FLAT")?.value??apartments.find(o=>o.value==="APARTMENT")?.value??apartments[0].value,label:"Apartment / Flat"}];
+  });
 }
 
 function postalAddressFields(cityLabel: string): FieldDescriptor[] {

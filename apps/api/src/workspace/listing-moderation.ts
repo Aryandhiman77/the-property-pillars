@@ -33,6 +33,12 @@ export async function moderateListing(key: CollectionKey, status: string, title:
     const urls = Array.isArray(value) ? value : [value];
     return urls.filter((url): url is string => typeof url === "string" && Boolean(url)).map(url => ({field, url}));
   });
+  if(key==="properties" && status==="PENDING_REVIEW") {
+    // Private submissions reach admin without depending on an external provider's credentials.
+    // File ownership and listing readiness are validated by the request handler; publication is still checked.
+    rejectIssues(Object.entries(fields).flatMap(([field,value])=>blockedListingWords(field,value)));
+    return {state:"AWAITING_ADMIN_REVIEW",reviewNote:"Property submitted for administrator review. Automated checks run before approval or publication."};
+  }
   await moderatePublicContent(context, fields, attachments);
 }
 

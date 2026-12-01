@@ -1,9 +1,9 @@
 "use client";
 
-import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 
 import {useEffect, useId, useState, type ComponentProps} from "react";
 import {apiRequest} from "@/lib/api/client";
+import {SearchDropdown} from "@/components/ui/search-dropdown";
 
 type PlaceOption = {id: string; name: string; region?: string};
 
@@ -19,9 +19,10 @@ export function PlaceField({kind, country, region, city, value, onChange, ...att
   const [options, setOptions] = useState<PlaceOption[]>([]);
   const [active, setActive] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [attempt,setAttempt]=useState(0);
   const disabled = !country || (kind === "city" && country === "IN" && !region) || (kind === "locality" && !city);
   useEffect(() => {
-    if ((!active && kind !== "state") || disabled) return;
+    if (!active || disabled) return;
     const abort = new AbortController();
     const params = new URLSearchParams({country, kind, q: kind === "state" ? "" : value});
     if (kind === "city" && region) params.set("state", region);
@@ -35,25 +36,14 @@ export function PlaceField({kind, country, region, city, value, onChange, ...att
       }, () => {if (!abort.signal.aborted) {setOptions([]); setUnavailable(true);}});
     }, 180);
     return () => {abort.abort(); window.clearTimeout(timer);};
-  }, [country, kind, region, city, value, active, disabled]);
+  }, [country, kind, region, city, value, active, disabled,attempt]);
 
-  if (kind === "state") {
-    return <MaterialSelect {...attrs} value={value} disabled={disabled} onFocus={() => setActive(true)} onPointerDown={() => setActive(true)}
-      onChange={(event) => onChange(event.target.value)}>
-      <option value="">Choose region</option>
-      {value && !options.some(({name}) => name === value) && <option value={value}>{value}</option>}
-      {options.map(({id: key, name}) => <option key={key} value={name}>{name}</option>)}
-      {unavailable && <option disabled>Location options are temporarily unavailable</option>}
-    </MaterialSelect>;
-  }
-  return <>
-    <MaterialInput {...attrs} value={value} list={id} disabled={disabled} maxLength={kind === "city" ? 120 : 160}
-      placeholder={kind === "city" ? "Search or enter city" : "Choose or enter area"} onFocus={() => setActive(true)}
-      onChange={(event) => {
-        const name = event.target.value;
-        onChange(name, options.find((option) => option.name.toLowerCase() === name.trim().toLowerCase()));
-      }} />
-    <datalist id={id}>{options.map(({id: key, name}) => <option key={key} value={name} />)}</datalist>
+  return <><SearchDropdown id={id} name={attrs.name} label={kind==="state"?"State or region":kind==="city"?"City":"Area or locality"}
+    value={value} options={options.map(o=>({value:o.name,label:o.name}))} freeText={kind!=="state"}
+    disabled={disabled} invalid={Boolean(attrs["aria-invalid"])} describedBy={attrs["aria-describedby"]}
+    onOpen={()=>setActive(true)} onQueryChange={kind==="state"?undefined:text=>onChange(text)}
+    query={kind==="state"?undefined:value} failed={unavailable} onRetry={()=>setAttempt(n=>n+1)}
+    onChange={name=>onChange(name,options.find(o=>o.name===name))}/>
     {unavailable && <small>Suggestions unavailable. You can enter the name.</small>}
   </>;
 }

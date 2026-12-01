@@ -624,7 +624,7 @@ router.post(
     await validateImageAttachments(config.key, trustedData, session);
     if (config.key === "jobApplications") await assertResumeUploaded(parsedData.resumeUrl, session.tenantId, session.userId);
     validateCollectionConsistency(config.key, data);
-    await moderateListing(config.key, initialStatus, body.title, body.description, trustedData);
+    const contentReview=await moderateListing(config.key, initialStatus, body.title, body.description, trustedData);
     if(config.key==="materialRfqs" || config.key==="materialQuotes")await ensureCatalog(session.tenantId);
     if(config.key==="materialProducts"){await ensureCatalog(session.tenantId);if(session.role==="VENDOR")await ensureProfile(session);}
     const item = await workspacePrisma.$transaction(async (tx) => {
@@ -668,10 +668,11 @@ router.post(
       if(config.key==="builderProjects")await projectFromWorkspace(tx,created,session.userId);
       if (config.key === "properties" && initialStatus === "PENDING_REVIEW") await recordPropertyPost(tx, session.tenantId, session.userId, created.id);
       await tx.workspaceEvent.create({
-        data: {tenantId: session.tenantId, itemId: created.id, actorId: session.userId, action: "CREATED", toStatus: created.status}
+        data: {tenantId: session.tenantId, itemId: created.id, actorId: session.userId, action: "CREATED", toStatus: created.status,
+          ...(contentReview?{metadata:asInputJson(contentReview)}:{})}
       });
       return created;
-    });
+    },config.key==="properties"?{timeout:30000,maxWait:10000}:undefined);
     sendSuccess(
       res,
       toDto(
@@ -875,10 +876,11 @@ router.patch(
     const trustedData = statusChanged ? deriveTrustedData(config.key, nextStatus, mergedData) : mergedData;
     if (body.data) await validateImageAttachments(config.key, trustedData, session, currentData);
     let jobDecision: Awaited<ReturnType<typeof reviewJobPublication>> | undefined;
+    let contentReview: Awaited<ReturnType<typeof moderateListing>> = undefined;
     if (config.key === "jobs" && nextStatus === "PUBLISHED" && (statusChanged || updatesContent)) {
       jobDecision = await reviewJobPublication(session, item, body.title ?? item.title, effectiveDescription, trustedData, body.manualReview);
     } else if ((updatesContent && !privacyOnlyPatch) || statusChanged) {
-      await moderateListing(config.key, nextStatus, body.title ?? item.title, effectiveDescription, trustedData);
+      contentReview=await moderateListing(config.key, nextStatus, body.title ?? item.title, effectiveDescription, trustedData);
     }
 
     if (config.key === "materialQuotes" && statusChanged && nextStatus === "SUBMITTED") {
@@ -986,7 +988,7 @@ router.patch(
           action: body.status && body.status !== item.status ? "STATUS_CHANGED" : "UPDATED",
           fromStatus: item.status,
           toStatus: nextStatus,
-          metadata: body.reviewNote ? asInputJson({reviewNote: body.reviewNote}) : undefined
+          metadata: body.reviewNote || contentReview ? asInputJson({...contentReview,...(body.reviewNote?{reviewNote:body.reviewNote}:{})}) : undefined
         }
       });
 
@@ -1022,7 +1024,7 @@ router.patch(
         }
       }
       return {changed, decisionEvent};
-    });
+    },config.key==="properties"?{timeout:30000,maxWait:10000}:undefined);
     const updated = updateResult.changed;
     const latestReview =
       isAdmin && body.reviewNote && statusChanged
