@@ -22,7 +22,12 @@ function profileDetails(user: ProfileRecord | null | undefined) {
 }
 
 export async function getAccountProfile(session: AuthSessionContext) {
-  return profileDetails(await prisma.user.findUnique({ where: activeAccount(session), select: profileFields }));
+  const profile=profileDetails(await prisma.user.findUnique({ where: activeAccount(session), select: profileFields }));
+  if(profile.role==='VENDOR'&&profile.aboutMe===null){
+    const vendor=await prisma.vendorProfile.findFirst({where:{profile:{userId:session.userId,user:{tenantId:session.tenantId}}},select:{about:true}});
+    profile.aboutMe=vendor?.about??null;
+  }
+  return profile;
 }
 
 export async function updateAccountProfile(session: AuthSessionContext, input: ProfileUpdateInput) {
@@ -46,7 +51,8 @@ export async function updateAccountProfile(session: AuthSessionContext, input: P
     const message = 'This mobile number is already linked to another account.';
     throw new ApiError(409, 'PHONE_IN_USE', message, [{path: 'phone', message}]);
   }
-  const [updated] = await prisma.user.updateManyAndReturn({
+  const [updated] = await prisma.$transaction(async tx=>{
+  const users=await tx.user.updateManyAndReturn({
     where: {...activeAccount(session), ...(current ?? {})},
     data: {
       ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
@@ -56,6 +62,9 @@ export async function updateAccountProfile(session: AuthSessionContext, input: P
       ...(input.logoUrl !== undefined ? { profileLogoUrl: input.logoUrl } : {}),
     },
     select: profileFields,
+  });
+  if(users.length&&session.role==='VENDOR'&&input.aboutMe!==undefined)await tx.vendorProfile.updateMany({where:{profile:{userId:session.userId,user:{tenantId:session.tenantId}}},data:{about:input.aboutMe||null}});
+  return users;
   });
   if (!updated && input.phone !== undefined && await prisma.user.findUnique({where: activeAccount(session), select: {id: true}})) {
     throw new ApiError(409, "PROFILE_CHANGED", "Your number changed. Reload your profile and try again.");

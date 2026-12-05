@@ -188,9 +188,11 @@ profileFiles.get(
     const owner = session?.userId === p.userId && session.role === p.role;
     const admin =
       session?.role === "ADMIN" && session.tenantId === p.user.tenantId;
+    const publisherCover=file.field==="cover" && file.category==="IMAGE" && p.verification!=="SUSPENDED" &&
+      await prisma.workspaceItem.count({where:{tenantId:p.user.tenantId,ownerId:p.userId,collection:"PROPERTIES",status:"PUBLISHED",publicAt:{not:null}}})>0;
     const publicImage =
       file.visibility === "PUBLIC" &&
-      p.verification === "VERIFIED" &&
+      (p.verification === "VERIFIED" || publisherCover) &&
       p.role === p.user.role &&
       p.user.status === "ACTIVE" &&
       p.user.tenantId === (session?.tenantId ?? env.PUBLIC_TENANT_ID);

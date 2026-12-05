@@ -94,6 +94,7 @@ enum EntitlementStatus {
 }
 
 model Tenant {
+  advertiserReviews AdvertiserReview[]
   contactMessages ContactMessage[]
   masters MasterItem[]
   masterCatalogVersion Int @default(0)
@@ -134,6 +135,8 @@ model ManagedAdmin {
 }
 
 model User {
+  advertiserReviews AdvertiserReview[] @relation("AdvertiserReviews")
+  writtenAdvertiserReviews AdvertiserReview[] @relation("WrittenAdvertiserReviews")
   featuredAt DateTime?
   managedAdmin ManagedAdmin?
   savedJobs SavedJob[]
@@ -331,6 +334,7 @@ model WorkspaceItem {
   comments   PropertyComment[]
   propertyViews PropertyView[]
   enquiryEmail PropertyEnquiryEmail?
+  advertiserReviews AdvertiserReview[]
 
   @@index([tenantId, collection, status, publicAt])
   @@unique([tenantId, featuredOrder])
@@ -451,6 +455,25 @@ model PropertyEnquiryEmail {
   enquiry     WorkspaceItem @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
 
   @@index([sentAt, failedAt, nextAttempt])
+}
+
+model AdvertiserReview {
+  id String @id @default(cuid())
+  tenantId String
+  advertiserId String
+  reviewerId String
+  inquiryId String
+  stars Int
+  title String @default("")
+  body String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
+  advertiser User @relation("AdvertiserReviews",fields:[advertiserId],references:[id],onDelete:Cascade)
+  reviewer User @relation("WrittenAdvertiserReviews",fields:[reviewerId],references:[id],onDelete:Cascade)
+  inquiry WorkspaceItem @relation(fields:[inquiryId],references:[id],onDelete:Cascade)
+  @@unique([tenantId,advertiserId,reviewerId])
+  @@index([tenantId,advertiserId,createdAt,id])
 }
 
 model WorkspaceNotificationRead {
@@ -636,6 +659,8 @@ enum ProfileVerification {
 }
 
 model DomainProfile {
+  googleMapsUrl String?
+  useMobileForWhatsapp Boolean?
   id String @id @default(cuid())
   userId String
   role UserRole
@@ -800,6 +825,9 @@ model DealerProfile {
   agencyName String?
   businessType String?
   establishedYear Int?
+  establishedMonth String?
+  localityText String?
+  locationsServed Json @default("[]")
   yearsExperience Int?
   teamSize Int?
   about String?
@@ -845,6 +873,7 @@ model BuilderProfile {
   whatsapp String?
   preferredLanguage String?
   postalCode String?
+  localityText String?
   address String?
   latitude Float?
   longitude Float?
@@ -1136,6 +1165,9 @@ model VendorProfile {
   about String?
   website String?
   whatsapp String?
+  localityText String?
+  otherCategories String?
+  otherBrands String?
   preferredLanguage String?
   postalCode String?
   address String?

@@ -4,21 +4,22 @@ import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
-import {CheckCircle2, Eye, Images, MessageCircle, Phone, Send, X} from "lucide-react";
+import {CheckCircle2, Eye, Images, LoaderCircle, MessageCircle, Phone, Send, X} from "lucide-react";
 import {leadVisitorTypes, normalizeContactPhone, type LeadVisitorType} from "@the-property-pillar/contracts";
 import {useTranslations} from "next-intl";
-import {useEffect, useId, useRef, useState, type FormEvent} from "react";
+import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import toast from "react-hot-toast";
 import {ApiClientError, apiRequest} from "@/lib/api/client";
 import {clearChangedField, fieldAttributes, focusInvalidControl, invalidControls, splitFieldErrors, type FieldErrors} from "@/lib/form-validation";
 import {PhoneInput, formPhone} from "@/components/ui/phone-input";
 import {useMobilePrompt, VisitorOptions} from "@/features/auth/mobile-auth";
 import {usePropertyContactProfile} from "./property-contact-profile";
+import {AdvertiserContactDialog,type ContactDisclosure} from "./advertiser-contact-dialog";
 import styles from "./directory.module.css";
 
 const fields = ["fullName", "email", "phone", "visitorType", "message", "consentAccepted"] as const;
 
-export function PropertyContact({id, locale, masked, row, profileCard, inline = false, photos = false, contactRole, photoKind = "properties", professionalTitle, advertiser}: {id: string; locale: string; masked?: string; profileCard?: React.ReactNode; row?: boolean; inline?: boolean; photos?: boolean; contactRole?: string; professionalTitle?: string; advertiser?: {id:string; phone:boolean; whatsapp:boolean; phoneEnquiry:boolean; whatsappEnquiry:boolean}; photoKind?: "properties" | "professionals" | "materials" | "projects"}) {
+export function PropertyContact({id, locale, masked, row, profileCard, inline = false, photos = false, contactRole, photoKind = "properties", professionalTitle, advertiser,iconOnly=false,triggerClassName,triggerLabel,renderActions,actionsClassName}: {id: string; locale: string; masked?: string; profileCard?: React.ReactNode; row?: boolean; inline?: boolean; photos?: boolean; contactRole?: string; professionalTitle?: string;iconOnly?:boolean;triggerClassName?:string;triggerLabel?:string;advertiser?: {id:string; phone:boolean; whatsapp:boolean; phoneEnquiry:boolean; whatsappEnquiry:boolean}; photoKind?: "properties" | "professionals" | "materials" | "projects";actionsClassName?:string;renderActions?:(actions:{enquire:()=>void;reveal:(channel:"phone"|"whatsapp")=>void;busy:boolean;canEnquire:boolean})=>ReactNode}) {
   const t = useTranslations("Site");
   const labels = useTranslations("PropertyContact");
   const formId = useId();
@@ -26,8 +27,13 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef("");
   const pending = useRef(false);
+  const inlineFormHeight=useRef(0);
+  const inlineDraft=useRef<Record<string,string>>({});
   const mobile = useMobilePrompt();
   const [open, setOpen] = useState(false);
+  const [contactOpen,setContactOpen]=useState(false);
+  const [contactChannel,setContactChannel]=useState<"phone"|"whatsapp">("phone");
+  const [disclosure,setDisclosure]=useState<ContactDisclosure>();
   const [phone, setPhone] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [checking, setChecking] = useState(false);
@@ -36,7 +42,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const {auth, signedIn, fullName, email, phone: profilePhone} = usePropertyContactProfile(inline || open);
+  const {auth, signedIn, fullName, email, phone: profilePhone} = usePropertyContactProfile(inline || open || contactOpen);
   const loading = auth?.state === "loading";
   const canEnquire = auth?.session?.role !== "ADMIN";
   const subject = {properties: "property", professionals: "portfolio", materials: "product", projects: "project"}[photoKind];
@@ -69,18 +75,25 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       setPhone("");
       setWhatsapp("");
       setSubmitted(false);
+      setContactOpen(false);setDisclosure(undefined);
       setNotice("");
     }
   }, [auth?.state]);
 
-  function openForm() {
+  function rememberInlineDraft(){
+    if(!inline||!formRef.current)return;
+    const values=new FormData(formRef.current);
+    inlineDraft.current={...Object.fromEntries(Array.from(values.entries()).flatMap(([key,value])=>typeof value==="string"?[[key,value]]:[])),phone:formPhone(values)};
+  }
+  function openForm(forceModal=false) {
     setError("");
     setFieldErrors({});
-    if (inline) {
+    if (inline&&!forceModal) {
       setNotice(t("contactNeedsEnquiry"));
       formRef.current?.scrollIntoView({block: "nearest"});
       formRef.current?.querySelector("input")?.focus({preventScroll: true});
     } else {
+      if(inline){inlineFormHeight.current=formRef.current?.getBoundingClientRect().height??0;rememberInlineDraft();}
       requestId.current = createRequestId();
       setOpen(true);
     }
@@ -88,25 +101,29 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
 
   async function loadNumber(channel: "phone" | "whatsapp" = "phone") {
     if (!signedIn) {openForm(); return;}
+    setContactChannel(channel);
+    if(disclosure?.[channel]){setContactOpen(true);return;}
+    setContactOpen(true);
     setChecking(true);
     setNotice("");
     const endpoint = advertiser ? "/public/listing-profiles/" + encodeURIComponent(advertiser.id) + "/contact/" + encodeURIComponent(id) : path + "/contact";
-    type Channels = {phone?:string; whatsapp?:string};
+    type Channels = ContactDisclosure;
     try {
-      const result = await apiRequest<Channels>(endpoint).catch((cause:unknown) => {
+      const result = await apiRequest<Channels>(endpoint+"?locale="+encodeURIComponent(locale),{method:"POST"}).catch((cause:unknown) => {
         if (cause instanceof ApiClientError && cause.status === 404) return {} as Channels;
         throw cause;
       });
       if (result[channel]) {
         setPhone(result.phone ?? "");
         setWhatsapp(result.whatsapp ?? "");
+        setDisclosure(result);
         return;
       }
-      if (canEnquire) openForm();
+      if (canEnquire) {setContactOpen(false);openForm();}
       else setNotice(t("contactLoadError"));
     } catch (cause) {
-      if (cause instanceof ApiClientError && cause.status === 401) openForm();
-      else setNotice(t("contactLoadError"));
+      if (cause instanceof ApiClientError && cause.status === 401) {setContactOpen(false);openForm();}
+      else setNotice(cause instanceof ApiClientError&&cause.code==="CALLBACK_PHONE_REQUIRED"?cause.message:t("contactLoadError"));
     } finally {
       setChecking(false);
     }
@@ -189,9 +206,9 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   }
 
   const revealed = phone;
-  const canViewContact = Boolean(masked || advertiser?.phone) && !revealed && (canEnquire || signedIn) && (!inline || !submitted);
+  const canViewContact = Boolean(masked || advertiser?.phone) && (!revealed||row) && (canEnquire || signedIn) && (!inline || !submitted);
   const number = revealed && <a className={advertiser ? styles.profilePhone : styles.contactNumber} href={"tel:" + revealed} aria-label={t("callListingContact") + " " + revealed}><Phone size={17} aria-hidden="true" /><bdi>{revealed}</bdi></a>;
-  const chat = advertiser && whatsapp && <a className={styles.profileWhatsapp} href={"https://wa.me/" + whatsapp.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} />Open WhatsApp</a>;
+  const chat = advertiser?.whatsapp && whatsapp && <a className={styles.profileWhatsapp} href={"https://wa.me/" + whatsapp.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} />Open WhatsApp</a>;
   const actions = <div className={advertiser ? styles.profileActions : styles.contactActions}>
     {canViewContact && <MuiButton type="button" className={`${styles.secondaryButton}${row ? ` ${styles.viewNumber}` : ""}`}
       aria-controls={inline && !loading ? formId : undefined} aria-haspopup={!inline ? "dialog" : undefined}
@@ -202,7 +219,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
     </MuiButton>}
     {advertiser?.whatsapp && !whatsapp && canEnquire && <MuiButton type="button" className={styles.whatsappButton}
       disabled={checking || loading || sending} onClick={() => void loadNumber("whatsapp")}><MessageCircle size={16} />WhatsApp</MuiButton>}
-    {!inline && canEnquire && <MuiButton type="button" className={`${styles.primaryButton} ${styles.contactListing}`} aria-haspopup="dialog" onClick={openForm}>
+    {!inline && canEnquire && <MuiButton type="button" className={`${styles.primaryButton} ${styles.contactListing}`} aria-haspopup="dialog" onClick={()=>openForm()}>
       <MessageCircle size={16} aria-hidden="true" />{(professionalTitle || advertiser) ? "Send enquiry" : t("contactListing")}
     </MuiButton>}
   </div>;
@@ -211,22 +228,22 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
     <label>
       <span>{t("fullName")}</span>
       <MaterialInput {...fieldAttributes(formId, "fullName", fieldErrors.fullName)} required autoComplete="name" maxLength={100}
-        defaultValue={fullName} disabled={sending} />
+        defaultValue={inlineDraft.current.fullName??fullName} disabled={sending} />
       {fieldError("fullName")}
     </label>
     <label><span>{t("email")}</span>
-      <MaterialInput {...fieldAttributes(formId, "email", fieldErrors.email)} type="email" autoComplete="email" defaultValue={email} disabled={sending} />
+      <MaterialInput {...fieldAttributes(formId, "email", fieldErrors.email)} type="email" autoComplete="email" defaultValue={inlineDraft.current.email??email} disabled={sending} />
       {fieldError("email")}
     </label>
     <div className={styles.enquiryPhone}>
       <label htmlFor={formId + "-phone-input"}>{t("enquiryMobileNumber")}</label>
       <PhoneInput {...fieldAttributes(formId, "phone", fieldErrors.phone)} name="phone" id={formId + "-phone-input"}
-        required defaultValue={profilePhone} disabled={sending} />
+        required defaultValue={inlineDraft.current.phone??profilePhone} disabled={sending} />
       {fieldError("phone")}
     </div>
     {!photos && !professionalTitle && <label><span>Message (optional)</span>
       <MaterialTextarea {...fieldAttributes(formId, "message", fieldErrors.message)} rows={3} maxLength={1000}
-        placeholder="Tell us what you would like to know" disabled={sending} />
+        placeholder="Tell us what you would like to know" defaultValue={inlineDraft.current.message} disabled={sending} />
       {fieldError("message")}
     </label>}
     {!signedIn && <label>
@@ -259,13 +276,14 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
     {number ? <><p>Please contact the {contactRole || "listing contact"} at this number{photos ? ` for ${subject} photos` : ""}.</p>{number}</>
       : <p>{professionalTitle ? `${professionalTitle} can reply using the contact details you provided.` : "The advertiser can reply using the contact details you provided."}</p>}
   </div>;
-  return <div className={photos ? styles.photoRequestArea : row ? styles.rowContact : styles.propertyContact}>
-    {inline ? <>
+  return <div className={renderActions?actionsClassName:iconOnly?styles.iconContact:photos ? styles.photoRequestArea : row ? styles.rowContact : styles.propertyContact}>
+    {renderActions?renderActions({enquire:()=>{setSubmitted(false);openForm(true);},reveal:channel=>void loadNumber(channel),busy:checking||loading||sending,canEnquire}):iconOnly?<button type="button" className={triggerClassName} aria-label={triggerLabel||"View advertiser contact details"} aria-haspopup="dialog" disabled={checking||loading} onClick={()=>void loadNumber()}>{checking?<LoaderCircle size={17} className={styles.contactSpinner}/>:<Phone size={18}/>}</button>:inline ? <>
       <section className={styles.surface+" "+styles.propertyContactAside}>{profileCard}<div className={styles.phoneSummary}>
         {number || (masked
           ? <p className={styles.contactNumber}><Phone size={17} aria-hidden="true" /><bdi>{masked.replaceAll("•", "*")}</bdi></p>
           : <p className={styles.noContactNumber}>{labels("noNumber")}</p>)}
         {canViewContact && actions}
+        {signedIn&&canViewContact&&!phone&&<small>Your name and mobile number will be shared with this contact.</small>}
       </div>
       {notice && <small role="status">{notice}</small>}
       </section>
@@ -273,18 +291,19 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
         <h3 id={formId + "-heading"}>{t("enquireAboutProperty")}</h3>
         {loading && !sending ? <p role="status">{t("checkingListingAccount")}</p>
           : submitted ? <p className={styles.enquirySuccess} role="status"><CheckCircle2 size={18} aria-hidden="true" />{t("propertyEnquirySent")}</p>
-            : form}
+            : open?<div aria-hidden="true" style={{height:inlineFormHeight.current}}/>:form}
       </section>}
-    </> : photos ? (canEnquire ? <button type="button" className={styles.photoRequestButton} aria-haspopup="dialog" onClick={openForm}>
+    </> : photos ? (canEnquire ? <button type="button" className={styles.photoRequestButton} aria-haspopup="dialog" onClick={()=>openForm()}>
       <Images size={20} aria-hidden="true" />Request photos
     </button> : <span>Photos unavailable</span>) : <>
-      {number}{chat}
+      {!row&&number}{chat}
 
       {actions}
+      {!row&&signedIn&&canViewContact&&!phone&&<small>Your name and mobile number will be shared with this contact.</small>}
       {!open && notice && <small role="status">{notice}</small>}
     </>}
     {open && <dialog ref={dialog} className={styles.enquiryDialog} aria-label={enquiryTitle}
-      onClose={() => setOpen(false)} onCancel={(event) => {if (sending) event.preventDefault();}}
+      onClose={() => {rememberInlineDraft();setOpen(false);}} onCancel={(event) => {if (sending) event.preventDefault();}}
       onClick={(event) => {if (!sending && event.target === event.currentTarget) dialog.current?.close();}}>
       <div className={styles.enquiryPanel}>
         <header className={styles.enquiryHeading}>
@@ -295,5 +314,6 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       </div>
     </dialog>}
     {mobile.dialog}
+    {contactOpen&&<AdvertiserContactDialog id={id} locale={locale} channel={contactChannel} details={disclosure} loading={checking} error={notice} onRetry={()=>void loadNumber(contactChannel)} onClose={()=>setContactOpen(false)} onFeedback={contactFeedback=>setDisclosure(current=>({...current,contactFeedback}))} onEnquire={canEnquire?()=>{setContactOpen(false);setSubmitted(false);openForm(true);}:undefined}/>}
   </div>;
 }

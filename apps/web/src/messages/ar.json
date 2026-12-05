@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "ابحث عن مواد أو فئات أو علامات تجارية",
+    "searchProfessionalsPlaceholder": "ابحث عن متخصصين أو خدمات أو موقع",
+    "searchDealersPlaceholder": "ابحث عن وسطاء أو وكالات أو موقع",
+    "searchJobsPlaceholder": "ابحث عن وظيفة أو شركة أو موقع",
+    "searchWorkersPlaceholder": "ابحث عن عمال أو حرف أو موقع",
+    "searchProjectsPlaceholder": "ابحث عن مشروع أو مطوّر أو موقع",
     "appBadge": "تطبيق الجوال",
     "appSearch": "البحث عن عقار",
     "appSearchHint": "اعثر على العقار المناسب بسرعة",

@@ -57,6 +57,12 @@
     "disclaimer": "ਲਿਸਟਿੰਗ ਅਤੇ RERA ਵੇਰਵੇ ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਜਾਂਚੋ।"
   },
   "Site": {
+    "searchMaterialsPlaceholder": "ਸਮੱਗਰੀ, ਸ਼੍ਰੇਣੀ ਜਾਂ ਬ੍ਰਾਂਡ ਖੋਜੋ",
+    "searchProfessionalsPlaceholder": "ਮਾਹਰ, ਸੇਵਾਵਾਂ ਜਾਂ ਸਥਾਨ ਖੋਜੋ",
+    "searchDealersPlaceholder": "ਡੀਲਰ, ਏਜੰਸੀ ਜਾਂ ਸਥਾਨ ਖੋਜੋ",
+    "searchJobsPlaceholder": "ਨੌਕਰੀ, ਕੰਪਨੀ ਜਾਂ ਸਥਾਨ ਖੋਜੋ",
+    "searchWorkersPlaceholder": "ਕਾਰੀਗਰ, ਕੰਮ ਜਾਂ ਸਥਾਨ ਖੋਜੋ",
+    "searchProjectsPlaceholder": "ਪ੍ਰੋਜੈਕਟ, ਬਿਲਡਰ ਜਾਂ ਸਥਾਨ ਖੋਜੋ",
     "appBadge": "ਮੋਬਾਈਲ ਐਪ",
     "appSearch": "ਜਾਇਦਾਦ ਲੱਭੋ",
     "appSearchHint": "ਆਪਣੀ ਪਸੰਦ ਦੀ ਜਾਇਦਾਦ ਲੱਭੋ",

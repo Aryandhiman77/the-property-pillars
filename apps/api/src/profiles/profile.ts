@@ -1,6 +1,8 @@
 import { Prisma, type ProfileVerification } from "@prisma/client";
 import {
   roleSections,
+  profileFieldRequired,
+  normalizeProfileUrl,
   listingCurrencyCodes,
   siteLocales,
   type ProfileField,
@@ -8,6 +10,8 @@ import {
 } from "@the-property-pillar/contracts";
 import { z } from "zod";
 import { prisma } from "../database/prisma.js";
+import {isGoogleMapsLink} from "@the-property-pillar/contracts";
+import {resolveMapLink} from "../workspace/map-location.js";
 import { ApiError } from "../utils/api-error.js";
 import { profileRelations, saveDetail } from "./details.js";
 import { activeMasters } from "./masters.js";
@@ -66,6 +70,7 @@ const attached = {
       fullName: true,
       email: true,
       phone: true,
+      phoneVerifiedAt: true,
       pendingRegistrationPhone: true,
       profileLogoUrl: true,
       profileLocation: true,
@@ -78,6 +83,7 @@ const attached = {
           id: true,
           kind: true,
           name: true,
+          code:true,
           parentId: true,
           active: true,
         },
@@ -104,6 +110,18 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
     throw new ApiError(404, "PROFILE_NOT_FOUND", "Profile not found.");
   const role = roleOf(p.role);
   const values: Record<string, unknown> = { ...p[profileRelations[role]] };
+  values.googleMapsUrl=p.googleMapsUrl;
+  values.useMobileForWhatsapp=p.useMobileForWhatsapp;
+  if (role === "DEALER" || role === "BUILDER" || role==="VENDOR") {
+    values.localityText ??= p.choices.find(c => c.field === "locality")?.master.name ?? null;
+  }
+  if (role === "DEALER") {
+    values.establishedMonth ??= values.establishedYear ? String(values.establishedYear) + "-01" : null;
+    if (!Array.isArray(values.locationsServed) || !values.locationsServed.length)
+      values.locationsServed = p.choices.filter(c => c.field === "citiesServed").map(c => ({
+        kind: "city", value: c.master.name, context: "", country: "", id: null,
+      }));
+  }
   delete values.profileId;
   for (const f of roleSections[role].flatMap((s) => s.fields)) {
     const choices = p.choices.filter((c) => c.field === f.key);
@@ -113,6 +131,18 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
       values[f.key] = p.files.find((file) => file.field === f.key)?.id ?? null;
   }
   const selected = p.choices.map(c => c.master);
+  // Older builder markets stored cities without the country/state chain.
+  if(role==="BUILDER"){
+    for(const [child,field,kind] of [["cities","states","STATE"],["states","countries","COUNTRY"]] as const){
+      const ids=Array.isArray(values[child])?values[child] as string[]:[];
+      const saved=Array.isArray(values[field])?values[field] as string[]:[];
+      const parents=[...new Set(ids.flatMap(id=>selected.find(o=>o.id===id)?.parentId??[]))];
+      if(!parents.length)continue;
+      const ancestors=await tx.masterItem.findMany({where:{tenantId,kind,id:{in:parents}},select:attached.choices.include.master.select});
+      values[field]=[...new Set([...saved,...ancestors.map(o=>o.id)])];
+      for(const ancestor of ancestors)if(!selected.some(o=>o.id===ancestor.id))selected.push(ancestor);
+    }
+  }
   // Older Worker profiles saved a canonical city or state without all its ancestors.
   if (role === "BLUE_COLLAR_WORKER") {
     for (const [child, field, kind] of [["city", "state", "STATE"], ["state", "country", "COUNTRY"]] as const) {
@@ -136,7 +166,7 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
     selected,
     files: p.files,
     history: p.history,
-    completion: completion(role, values, account),
+    completion: completion(role, values, account,selected),
   };
 }
 const present = (v: unknown) =>
@@ -148,6 +178,7 @@ export function completion(
   role: ProfileRole,
   values: Record<string, unknown>,
   user: { fullName: string; phone: string | null; email: string | null },
+  selected:readonly {id:string;name:string;code?:string}[]=[],
 ) {
   const sections = [
     {
@@ -160,15 +191,7 @@ export function completion(
     },
     ...roleSections[role]
       .map((s) => {
-        const required = s.fields.filter(
-          (f) =>
-            f.required ||
-            (s.title === "Registration" &&
-              values.reraRegistered === true &&
-              ["reraNumber", "reraAuthority", "reraCertificate"].includes(
-                f.key,
-              )),
-        );
+        const required = s.fields.filter(f=>profileFieldRequired(f,values,selected));
         return {
           key: s.title,
           required: required.length > 0,
@@ -234,12 +257,20 @@ export function fieldSchema(f: ProfileField): z.ZodTypeAny {
       return text.email();
     case "date":
       return z.string().date();
+    case "month":
+      return z.string().regex(/^(18|19|20)\d{2}-(0[1-9]|1[0-2])$/, "Choose a month and year.")
+        .refine(value => value <= new Date().toISOString().slice(0, 7), "Established date cannot be in the future.");
+    case "locations":
+      return z.array(z.object({
+        kind: z.enum(["state", "city", "locality", "project"]),
+        value: text, context: z.string().trim().max(240), country: z.string().max(3), id: z.string().max(180).nullable(),
+      }).strict()).max(100);
     case "url":
       return z
         .string()
-        .max(2048)
-        .url()
-        .regex(/^https?:\/\//i, "Use an HTTP or HTTPS link.");
+        .transform(normalizeProfileUrl)
+        .pipe(z.string().max(2048).url(`Enter a valid ${f.label.toLowerCase()}, for example https://example.com.`)
+          .regex(/^https?:\/\//i, "Use an HTTP or HTTPS link."));
     case "currency":
       return options(listingCurrencyCodes);
     case "language":
@@ -314,6 +345,7 @@ export async function saveSection(
     : sectionFields;
   if (!fields)
     throw invalid("section", "Choose a profile section for your role.");
+  const mapPin=values.googleMapsUrl&&isGoogleMapsLink(String(values.googleMapsUrl))?await resolveMapLink(String(values.googleMapsUrl)):null;
   return prisma.$transaction(async (tx) => {
     const current = await snapshot(tx, id, session.tenantId);
     if (current.role !== role || current.account.id !== session.userId)
@@ -321,10 +353,11 @@ export async function saveSection(
     if (current.revision !== revision) throw conflict();
     const parsed: Record<string, unknown> = {};
     for (const [k, input] of Object.entries(values)) {
+      if(k==="googleMapsUrl"&&input&&!isGoogleMapsLink(String(input)))throw invalid(k,"Enter a valid Google Maps place or share link.");
       const f = fields.find((f) => f.key === k && f.kind !== "file");
       if (!f) throw invalid(k, "This field cannot be changed here.");
-      if (input === null || input === "")
-        parsed[k] = ["many", "masters", "languages", "rows"].includes(f.kind)
+      if (input === null || input === "" || (f.kind === "url" && typeof input === "string" && !input.trim()))
+        parsed[k] = ["many", "masters", "languages", "rows", "locations"].includes(f.kind)
           ? []
           : null;
       else {
@@ -350,6 +383,20 @@ export async function saveSection(
       parsed.country ??= city.parent.parentId;
     }
     const merged = { ...current.values, ...parsed };
+    if(role==="VENDOR"&&section==="Supplies"){
+      const ids=[...new Set([merged.categories,merged.brands].flatMap(value=>Array.isArray(value)?value.map(String):[]))];
+      const selected=await tx.masterItem.findMany({where:{tenantId:session.tenantId,id:{in:ids}},select:{id:true,name:true,code:true}});
+      for(const field of fields.filter(field=>field.otherFor))if(profileFieldRequired(field,merged,selected)&&!present(merged[field.key]))
+        throw invalid(field.key,`Enter ${field.label.toLowerCase()} when you choose Other.`);
+    }
+    // Reusing a contact number requires the same mobile number verified on the account.
+    if(section==="Account"&&merged.useMobileForWhatsapp===true){
+      if(!current.account.phoneVerifiedAt)throw invalid("whatsapp","Verify your mobile number before using it for WhatsApp.");
+      if(!present(merged.whatsapp))throw invalid("whatsapp","WhatsApp number is required when you choose Yes.");
+      if(merged.whatsapp!==current.account.phone)throw invalid("whatsapp","Use your verified mobile number, or choose No to enter a different WhatsApp number.");
+    }
+    if(section==="Registration"&&merged.reraRegistered===true&&!present(merged.reraNumber))
+      throw invalid("reraNumber","Enter your RERA registration number.");
     for (const [a, b] of [
       ["budgetMin", "budgetMax"],
       ["issueDate", "expiryDate"],
@@ -415,6 +462,16 @@ export async function saveSection(
     const detail: Record<string, unknown> = {};
     for (const f of fields.filter((f) => Object.hasOwn(parsed, f.key))) {
       const v = parsed[f.key];
+      if(f.key==="useMobileForWhatsapp"){
+        await tx.domainProfile.update({where:{id},data:{useMobileForWhatsapp:typeof v==="boolean"?v:null}});
+        continue;
+      }
+      if(f.key==="googleMapsUrl"){
+        await tx.domainProfile.update({where:{id},data:{googleMapsUrl:v?String(v):null}});
+        detail.latitude=mapPin?.latitude??null;
+        detail.longitude=mapPin?.longitude??null;
+        continue;
+      }
       if (f.master) {
         await choices(
           f,
@@ -456,6 +513,7 @@ export async function saveSection(
             throw invalid(f.key, "Check the start and end dates.");
       }
       detail[f.key] = v;
+      if (f.key === "establishedMonth") detail.establishedYear = v ? Number(String(v).slice(0, 4)) : null;
     }
     await saveDetail(tx, role, id, detail);
     await bump(

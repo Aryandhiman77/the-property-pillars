@@ -2,7 +2,7 @@ import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import sharp from "sharp";
 import sanitizeHtml from "sanitize-html";
-import {blockedListingWords, listingContexts, listingIssueMessages, type ListingIssue} from "@the-property-pillar/contracts";
+import {blockedListingWords, listingContexts, listingIssueMessages, materialSpecificationFields, type ListingIssue} from "@the-property-pillar/contracts";
 import {contentModerationProvider} from "./moderation-provider.js";
 import {imageFields, uploadDirectory, uploadedImageName} from "../uploads/images.js";
 import {ApiError} from "../utils/api-error.js";
@@ -18,7 +18,10 @@ function rejectIssues(issues: ListingIssue[]) {
 
 export async function moderateListing(key: CollectionKey, status: string, title: string, description: string | null | undefined, data: Record<string, unknown>) {
   const config = collectionConfigs[key];
-  if (!config.publicAlias || ![...(config.publicStatuses ?? []), "PENDING_REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(status)) return;
+  // The material form creates a draft on its first save; that must not bypass
+  // the same text and image checks used for submission and publication.
+  const materialDraft=key==="materialProducts"&&status==="DRAFT";
+  if (!config.publicAlias || (!materialDraft&&![...(config.publicStatuses ?? []), "PENDING_REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(status))) return;
   const context = listingContexts[key] ?? config.label;
   const fields: Record<string, string> = {title, description: description ?? ""};
   const media = imageFields(key) ?? {};
@@ -27,6 +30,10 @@ export async function moderateListing(key: CollectionKey, status: string, title:
     const value = data[field];
     const text = Array.isArray(value) ? value.filter(v => typeof v === "string").join("\n") : typeof value === "string" ? value : key === "jobs" && typeof value === "number" ? String(value) : "";
     if (text) fields[field] = field.endsWith("Html") ? sanitizeHtml(text, {allowedTags: [], allowedAttributes: {}}) : text;
+  }
+  if(key==="materialProducts"){
+    Object.assign(fields,materialSpecificationFields(data.specifications));
+    if(typeof data.sku==="string")fields.sku=data.sku;
   }
   const attachments = Object.keys(media).flatMap(field => {
     const value = data[field];

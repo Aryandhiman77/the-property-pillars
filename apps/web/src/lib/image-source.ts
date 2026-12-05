@@ -9,5 +9,6 @@ export function safeHttpUrl(source: unknown): string {
 }
 
 export function imageSource(source: unknown): string {
-  return typeof source === "string" && /^\/api\/v1\/uploads\/[a-f0-9]{64}\.webp$/.test(source) ? source : safeHttpUrl(source);
+  return typeof source === "string" && (/^\/api\/v1\/uploads\/[a-f0-9]{64}\.webp$/.test(source) ||
+    /^\/api\/v1\/profiles\/files\/[a-zA-Z0-9_-]{1,180}$/.test(source)) ? source : safeHttpUrl(source);
 }

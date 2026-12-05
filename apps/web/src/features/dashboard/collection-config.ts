@@ -73,6 +73,7 @@ import {propertySpecificationFields} from "@the-property-pillar/contracts";
 const specificationFields:FieldDescriptor[] = Object.entries(propertySpecificationFields).filter(([key])=>key!=="listingReference").map(([key,[,label,kind]])=>({key,label,type:kind.includes("|")?"select":kind==="integer"||kind==="number"?"number":kind==="date"?"date":kind==="url"||kind==="web"?"url":"text",...(kind.includes("|")?{options:kind.split("|").map(value=>({label:value.replaceAll("_"," "),value}))}:{}),...(kind==="integer"?{step:1}:{})}));
 export const collectionDescriptors: Record<string, CollectionDescriptor> = {
   properties: make("properties", "Properties", "property", "Submit a listing for review or save a draft to finish later.", "Post property", [...USER_ROLES], [
+    {key:"listedByName",label:"Listed by",type:"text"},
     {key: "listingIntent", label: "Listing type", type: "select", options: [{label: "For sale", value: "SALE"}, {label: "For rent", value: "RENT"},{label:"For lease",value:"LEASE"}]},
     {key: "propertyCategory", label: "Category", type: "select", options: [{value: "RESIDENTIAL", label: "Residential"}, {value: "COMMERCIAL", label: "Commercial"}, {value: "PLOT_LAND", label: "Plot or land"}]},
     {key: "propertyType", label: "Property type", type: "select", wide: true},
@@ -132,7 +133,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "fullName", label: "Full name", type: "text"},
     {key: "phone", label: "Phone", type: "tel", required: true}, {key: "email", label: "Email", type: "email"}, {key: "message", label: "Message", type: "text", wide: true}, {key: "preferredVisitAt", label: "Preferred visit", type: "datetime"},
     {key: "consentAccepted", label: "I agree to share these details with the listing contact", type: "toggle", required: true, wide: true},
-  ], ["NEW", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING", "WON", "LOST", "SPAM", "ARCHIVED"]),
+  ], ["NEW","OPEN", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING", "WON", "LOST","SOLD","RENTED","CLOSED", "SPAM", "ARCHIVED"]),
 
   materialProducts: make("materialProducts", "Material products", "material product", "Discoverable construction material catalogue.", "Add product", ["VENDOR"], [
     {key:"category",label:"Material category",type:"text"},{key:"subcategoryId",label:"Subcategory",type:"text"},{key:"unit",label:"Selling unit",type:"text"},
@@ -149,7 +150,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "videoUrl", label: "Product video", type: "video", wide: true},
   ], ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "PAUSED", "OUT_OF_STOCK", "REJECTED", "SUSPENDED", "ARCHIVED"]),
 
-  materialRfqs: make("materialRfqs", "Material RFQs", "material RFQ", "Requirements routed to matching local vendors.", "Create RFQ", leadCreatorRoles, [
+  materialRfqs: make("materialRfqs", "Material inquiries", "material inquiry", "Requirements routed to matching local vendors.", "New material inquiry", leadCreatorRoles, [
     {key: "fullName", label: "Full name", type: "text"},
     {key:"contactPreference",label:"Contact preference",type:"select",options:["EMAIL","PHONE","DASHBOARD"].map(value=>({value,label:value.toLowerCase()}))},{key: "requesterType", label: "Requester type", type: "select", options: ["HOMEOWNER", "CONTRACTOR", "BUILDER", "OTHER"].map((value) => ({label: value, value}))}, {key: "projectName", label: "Project name", type: "text"},
     ...listingAddressFields("Delivery city", false).flatMap((field) => field.key === "city" ? [{...field, key: "cityId", type: "delivery-city" as const, wide: true}] : [field]),
@@ -178,7 +179,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "serviceProfileId", label: "Professional", type: "text", required: true}, {key: "serviceType", label: "Service needed", type: "text"}, {key: "city", label: "City", type: "text", options: cities},
     {key: "phone", label: "Phone", type: "tel", required: true}, {key: "message", label: "Requirement", type: "text", required: true, wide: true},
     {key: "consentAccepted", label: "I agree to share these details with the professional", type: "toggle", required: true, wide: true},
-  ], ["NEW", "CONTACTED", "QUALIFIED", "WON", "LOST", "SPAM", "CLOSED"]),
+  ], ["NEW","OPEN", "CONTACTED","NEGOTIATING", "QUALIFIED", "WON", "LOST","SOLD","RENTED", "SPAM", "CLOSED"]),
 
   jobs: make("jobs", "Jobs", "job", "Real-estate and construction career opportunities.", "Post job", ["ADMIN"], [
     {key: "employerName", label: "Employer name", type: "text"}, {key: "jobType", label: "Job title", type: "text"}, {key: "employmentType", label: "Employment type", type: "select", options: ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"].map((value) => ({label: value.replaceAll("_", " "), value}))},
@@ -216,7 +217,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "startsAt", label: "Starts at", type: "datetime"}, {key: "endsAt", label: "Ends at", type: "datetime"}, {key: "destinationUrl", label: "Destination URL", type: "url", wide: true},
   ], ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED", "ACTIVE", "PAUSED", "COMPLETED", "REJECTED", "SUSPENDED"]),
 
-  loanInquiries: make("loanInquiries", "Loan inquiries", "loan inquiry", "Track home-loan inquiries and follow-up status.", "Start loan inquiry", leadCreatorRoles, [
+  loanInquiries: make("loanInquiries", "Home loan inquiries", "home loan inquiry", "Track home-loan inquiries and follow-up status.", "New home loan inquiry", leadCreatorRoles, [
     {key: "fullName", label: "Full name", type: "text"},
     {key: "loanType", label: "Loan type", type: "select", required: true, options: loanTypeOptions}, {key: "city", label: "Property city", type: "text", required: true, options: cities},
     {key: "propertyValue", label: "Property value", type: "number"}, {key: "loanAmount", label: "Loan amount", type: "number", required: true}, {key: "monthlyIncome", label: "Monthly income", type: "number"}, {key: "currency", label: "Currency", type: "select", required: true, options: currencies},
@@ -224,7 +225,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "consentAccepted", label: "I agree to be contacted about this enquiry", type: "toggle", required: true, wide: true},
   ], ["NEW", "ROUTED", "CONTACTED", "QUALIFIED", "APPROVED", "REJECTED", "CLOSED"]),
 
-  grievances: make("grievances", "Grievances", "grievance", "Complaint and redressal records with reference history.", "Log grievance", nonAdmin, [
+  grievances: make("grievances", "Complaints", "complaint", "Complaint and redressal records with reference history.", "Submit complaint", nonAdmin, [
     {key: "category", label: "Category", type: "select", required: true, options: ["LISTING", "RERA", "PAYMENT", "PRIVACY", "ACCOUNT", "OTHER"].map((value) => ({label: value, value}))}, {key: "relatedItemId", label: "Related item ID", type: "text"},
     {key: "details", label: "Complaint details", type: "text", required: true, wide: true}, {key: "phone", label: "Phone", type: "tel"}, {key: "email", label: "Email", type: "email"}, {key: "resolutionNote", label: "Resolution note", type: "text", wide: true},
   ], ["OPEN", "ACKNOWLEDGED", "IN_PROGRESS", "WAITING_USER", "RESOLVED", "CLOSED", "REJECTED"]),

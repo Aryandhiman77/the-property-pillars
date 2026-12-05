@@ -62,7 +62,7 @@ export function PhoneInput({name, value, defaultValue, onChange, preferredCountr
       <span aria-hidden="true" className={`fi fi-${country.toLowerCase()}`} />
       <span aria-hidden="true">+{getCountryCallingCode(country)}</span>
       <ChevronDown size={12} aria-hidden="true" />
-      <MaterialSelect aria-label="Country calling code" name={`${name}Country`} value={country} disabled={attributes.disabled}
+      <MaterialSelect aria-label="Country calling code" name={`${name}Country`} value={country} disabled={attributes.disabled||attributes.readOnly}
         onChange={(event) => {
           const next = event.target.value as CountryCode;
           setSelected(next);

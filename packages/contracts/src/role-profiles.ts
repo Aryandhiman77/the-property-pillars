@@ -62,15 +62,31 @@ export type ProfileField = {
     | "languages"
     | "email"
     | "rows"
-    | "months";
+    | "months"
+    | "month"
+    | "locations";
   required?: boolean;
   options?: string[];
   master?: MasterKind;
   parent?: string;
   fields?: ProfileField[];
   use?: "IMAGE" | "PORTFOLIO" | "DOCUMENT" | "RESUME";
+  otherFor?: string;
 };
 export type ProfileSection = { title: string; fields: ProfileField[] };
+type SelectedProfileOption = {id:string;name:string;code?:string};
+export function profileOtherSelected(field:ProfileField,values:Record<string,unknown>,selected:readonly SelectedProfileOption[]) {
+  const ids=field.otherFor&&values[field.otherFor];
+  return Array.isArray(ids)&&selected.some(option=>ids.includes(option.id)&&(/^(OTHER|OTHER_MATERIALS)$/.test(option.code??"")||/^other(?: materials)?$/i.test(option.name)));
+}
+export function profileFieldVisible(field:ProfileField,values:Record<string,unknown>,selected:readonly SelectedProfileOption[]=[]) {
+  return !field.otherFor||profileOtherSelected(field,values,selected)||Boolean(String(values[field.key]??"").trim());
+}
+export function profileFieldRequired(field:ProfileField,values:Record<string,unknown>,selected:readonly SelectedProfileOption[]=[]) {
+  return Boolean(field.required || (field.key==="whatsapp"&&values.useMobileForWhatsapp===true) ||
+    (field.otherFor&&profileOtherSelected(field,values,selected)) ||
+    (values.reraRegistered===true&&["reraNumber","reraAuthority","reraCertificate"].includes(field.key)));
+}
 export const roleSections: Record<ProfileRole, ProfileSection[]> = {
   BUYER: [
     {
@@ -252,8 +268,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         },
         { key: "postalCode", label: "Postal code", kind: "text" },
         { key: "address", label: "Formatted address", kind: "text" },
-        { key: "latitude", label: "Latitude", kind: "latitude" },
-        { key: "longitude", label: "Longitude", kind: "longitude" },
+        { key: "googleMapsUrl", label: "Google Maps link", kind: "url" },
       ],
     },
     {
@@ -269,196 +284,51 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
     },
   ],
   DEALER: [
-    {
-      title: "Contact person",
-      fields: [
-        {
-          key: "designation",
-          label: "Designation",
-          kind: "text",
-          required: true,
-        },
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
-        {
-          key: "preferredLanguage",
-          label: "Preferred language",
-          kind: "language",
-        },
-      ],
-    },
-    {
-      title: "Agency",
-      fields: [
-        {
-          key: "agencyName",
-          label: "Agency name",
-          kind: "text",
-          required: true,
-        },
-        {
-          key: "businessType",
-          label: "Business type",
-          kind: "select",
-          required: true,
-          options: [
-            "Sole Proprietor",
-            "Partnership",
-            "LLP",
-            "Private Limited",
-            "Other",
-          ],
-        },
-        { key: "establishedYear", label: "Established year", kind: "year" },
-        { key: "yearsExperience", label: "Years of experience", kind: "years" },
-        { key: "teamSize", label: "Team size", kind: "integer" },
-        { key: "about", label: "About agency", kind: "long" },
-        { key: "website", label: "Agency website", kind: "url" },
-      ],
-    },
-    {
-      title: "Office",
-      fields: [
-        {
-          key: "country",
-          label: "Country",
-          kind: "master",
-          required: true,
-          master: "COUNTRY",
-        },
-        {
-          key: "state",
-          label: "State or province",
-          kind: "master",
-          required: true,
-          master: "STATE",
-          parent: "country",
-        },
-        {
-          key: "city",
-          label: "City",
-          kind: "master",
-          required: true,
-          master: "CITY",
-          parent: "state",
-        },
-        {
-          key: "locality",
-          label: "Locality",
-          kind: "master",
-          master: "LOCALITY",
-          parent: "city",
-        },
-        { key: "postalCode", label: "Postal code", kind: "text" },
-        { key: "address", label: "Formatted address", kind: "text" },
-        { key: "latitude", label: "Latitude", kind: "latitude" },
-        { key: "longitude", label: "Longitude", kind: "longitude" },
-      ],
-    },
-    {
-      title: "Registration",
-      fields: [
-        {
-          key: "reraRegistered",
-          label: "RERA registered",
-          kind: "boolean",
-          required: true,
-        },
-        { key: "reraNumber", label: "Registration number", kind: "text" },
-        { key: "reraAuthority", label: "Registration authority", kind: "text" },
-        { key: "issueDate", label: "Issue date", kind: "date" },
-        { key: "expiryDate", label: "Expiry date", kind: "date" },
-        {
-          key: "reraCertificate",
-          label: "RERA certificate",
-          kind: "file",
-          use: "DOCUMENT",
-        },
-      ],
-    },
-    {
-      title: "Specializations",
-      fields: [
-        {
-          key: "citiesServed",
-          label: "Cities served",
-          kind: "masters",
-          required: true,
-          master: "CITY",
-        },
-        {
-          key: "specializations",
-          label: "Specializations",
-          kind: "many",
-          required: true,
-          options: [
-            "Residential Sale",
-            "Residential Rent",
-            "Commercial Sale",
-            "Commercial Lease",
-            "Plots/Land",
-            "Luxury",
-            "New Projects",
-            "Resale",
-            "Industrial",
-            "Investment",
-          ],
-        },
-        {
-          key: "localitiesServed",
-          label: "Localities served",
-          kind: "masters",
-          master: "LOCALITY",
-          parent: "citiesServed",
-        },
-        {
-          key: "propertyTypes",
-          label: "Property types",
-          kind: "masters",
-          master: "PROPERTY_TYPE",
-        },
-      ],
-    },
-    {
-      title: "Communication",
-      fields: [
-        { key: "languages", label: "Languages", kind: "languages" },
-        {
-          key: "workingDays",
-          label: "Working days",
-          kind: "many",
-          options: [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-          ],
-        },
-        { key: "workingHours", label: "Working hours", kind: "text" },
-        {
-          key: "contactChannel",
-          label: "Preferred contact channel",
-          kind: "select",
-          options: ["Call", "WhatsApp", "Email", "Platform Enquiry"],
-        },
-        { key: "facebookUrl", label: "Facebook", kind: "url" },
-        { key: "instagramUrl", label: "Instagram", kind: "url" },
-        { key: "linkedinUrl", label: "LinkedIn", kind: "url" },
-        { key: "youtubeUrl", label: "YouTube", kind: "url" },
-        { key: "whatsappchannelUrl", label: "WhatsApp Channel", kind: "url" },
-      ],
-    },
-    {
-      title: "Media",
-      fields: [
-        { key: "logo", label: "Business logo", kind: "file", use: "IMAGE" },
-        { key: "cover", label: "Cover photo", kind: "file", use: "IMAGE" },
-      ],
-    },
+    {title: "Account", fields: [
+      {key:"useMobileForWhatsapp",label:"Use mobile number for WhatsApp",kind:"boolean"},
+      {key: "whatsapp", label: "WhatsApp number", kind: "phone"},
+      {key: "cover", label: "Cover photo", kind: "file", use: "IMAGE"},
+    ]},
+    {title: "Agency", fields: [
+      {key: "establishedMonth", label: "Established month and year", kind: "month"},
+      {key: "yearsExperience", label: "Years of experience", kind: "years"},
+      {key: "website", label: "Agency website", kind: "url"},
+    ]},
+    {title: "Office", fields: [
+      {key: "country", label: "Country", kind: "master", required: true, master: "COUNTRY"},
+      {key: "postalCode", label: "PIN / postal code", kind: "text"},
+      {key: "state", label: "State or province", kind: "master", required: true, master: "STATE", parent: "country"},
+      {key: "city", label: "City", kind: "master", required: true, master: "CITY", parent: "state"},
+      {key: "localityText", label: "Locality", kind: "text"},
+      {key: "googleMapsUrl", label: "Registered office Google Maps link", kind: "url"},
+    ]},
+    {title: "Registration", fields: [
+      {key: "reraRegistered", label: "RERA registered", kind: "boolean", required: true},
+      {key: "reraNumber", label: "Registration number", kind: "text"},
+      {key: "reraAuthority", label: "Registration authority", kind: "text"},
+      {key: "issueDate", label: "Issue date", kind: "date"},
+      {key: "expiryDate", label: "Expiry date", kind: "date"},
+      {key: "reraCertificate", label: "RERA certificate", kind: "file", use: "DOCUMENT"},
+    ]},
+    {title: "Specializations", fields: [
+      {key: "locationsServed", label: "Cities / areas served", kind: "locations", required: true},
+      {key: "specializations", label: "Specializations", kind: "many", required: true, options: [
+        "Residential Sale", "Residential Rent", "Commercial Sale", "Commercial Lease", "Plots/Land",
+        "Luxury", "New Projects", "Resale", "Industrial", "Investment",
+      ]},
+    ]},
+    {title: "Social media", fields: [
+      {key: "facebookUrl", label: "Facebook", kind: "url"},
+      {key: "instagramUrl", label: "Instagram", kind: "url"},
+      {key: "linkedinUrl", label: "LinkedIn", kind: "url"},
+      {key: "youtubeUrl", label: "YouTube", kind: "url"},
+    ]},
   ],
   BUILDER: [
+    {title:"Account",fields:[
+      {key:"useMobileForWhatsapp",label:"Use mobile number for WhatsApp",kind:"boolean"},
+      {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
+    ]},
     {
       title: "Company",
       fields: [
@@ -474,18 +344,6 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "text",
           required: true,
         },
-        {
-          key: "businessType",
-          label: "Business type",
-          kind: "select",
-          options: [
-            "Sole Proprietor",
-            "Partnership",
-            "LLP",
-            "Private Limited",
-            "Other",
-          ],
-        },
         { key: "establishedYear", label: "Established year", kind: "year" },
         { key: "about", label: "About company", kind: "long" },
         { key: "website", label: "Website", kind: "url" },
@@ -495,33 +353,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "integer",
         },
         { key: "ongoingProjects", label: "Ongoing projects", kind: "integer" },
-        { key: "logo", label: "Business logo", kind: "file", use: "IMAGE" },
         { key: "cover", label: "Cover photo", kind: "file", use: "IMAGE" },
-      ],
-    },
-    {
-      title: "Representative",
-      fields: [
-        {
-          key: "representative",
-          label: "Representative name",
-          kind: "text",
-          required: true,
-        },
-        {
-          key: "designation",
-          label: "Designation",
-          kind: "text",
-          required: true,
-        },
-        { key: "contactPhone", label: "Representative phone", kind: "phone" },
-        { key: "contactEmail", label: "Representative email", kind: "email" },
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
-        {
-          key: "preferredLanguage",
-          label: "Preferred language",
-          kind: "language",
-        },
       ],
     },
     {
@@ -551,16 +383,12 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           parent: "state",
         },
         {
-          key: "locality",
+          key: "localityText",
           label: "Locality",
-          kind: "master",
-          master: "LOCALITY",
-          parent: "city",
+          kind: "text",
         },
         { key: "postalCode", label: "Postal code", kind: "text" },
-        { key: "address", label: "Formatted address", kind: "text" },
-        { key: "latitude", label: "Latitude", kind: "latitude" },
-        { key: "longitude", label: "Longitude", kind: "longitude" },
+        { key: "googleMapsUrl", label: "Google Maps link", kind: "url" },
       ],
     },
     {
@@ -582,11 +410,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "file",
           use: "DOCUMENT",
         },
-        {
-          key: "companyReference",
-          label: "Company registration reference",
-          kind: "text",
-        },
+        { key:"companyReference",label:"Company registration number",kind:"text",required:true },
         { key: "taxReference", label: "GST or tax reference", kind: "text" },
         {
           key: "businessProof",
@@ -605,13 +429,14 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "masters",
           master: "COUNTRY",
         },
-        { key: "states", label: "States", kind: "masters", master: "STATE" },
+        { key: "states", label: "States", kind: "masters", master: "STATE", parent: "countries" },
         {
           key: "cities",
           label: "Cities",
           kind: "masters",
           required: true,
           master: "CITY",
+          parent: "states",
         },
         {
           key: "specializations",
@@ -638,11 +463,14 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         { key: "instagramUrl", label: "Instagram", kind: "url" },
         { key: "linkedinUrl", label: "LinkedIn", kind: "url" },
         { key: "youtubeUrl", label: "YouTube", kind: "url" },
-        { key: "whatsappchannelUrl", label: "WhatsApp Channel", kind: "url" },
       ],
     },
   ],
   VENDOR: [
+    {title:"Account",fields:[
+      {key:"useMobileForWhatsapp",label:"Use mobile number for WhatsApp",kind:"boolean"},
+      {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
+    ]},
     {
       title: "Business",
       fields: [
@@ -652,35 +480,13 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "text",
           required: true,
         },
-        {
-          key: "contactName",
-          label: "Contact person",
-          kind: "text",
-          required: true,
-        },
-        {
-          key: "businessType",
-          label: "Business type",
-          kind: "select",
-          options: [
-            "Sole Proprietor",
-            "Partnership",
-            "LLP",
-            "Private Limited",
-            "Other",
-          ],
-        },
         { key: "establishedYear", label: "Established year", kind: "year" },
-        { key: "about", label: "About business", kind: "long" },
         { key: "website", label: "Website", kind: "url" },
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
         {
           key: "preferredLanguage",
           label: "Preferred language",
           kind: "language",
         },
-        { key: "logo", label: "Business logo", kind: "file", use: "IMAGE" },
-        { key: "cover", label: "Cover photo", kind: "file", use: "IMAGE" },
       ],
     },
     {
@@ -710,16 +516,13 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           parent: "state",
         },
         {
-          key: "locality",
+          key: "localityText",
           label: "Locality",
-          kind: "master",
-          master: "LOCALITY",
-          parent: "city",
+          kind: "text",
         },
-        { key: "postalCode", label: "Postal code", kind: "text" },
-        { key: "address", label: "Formatted address", kind: "text" },
-        { key: "latitude", label: "Latitude", kind: "latitude" },
-        { key: "longitude", label: "Longitude", kind: "longitude" },
+        { key: "postalCode", label: "Postal code", kind: "text", required:true },
+        { key: "address", label: "Formatted address", kind: "text", required:true },
+        { key: "googleMapsUrl", label: "Google Maps link", kind: "url" },
       ],
     },
     {
@@ -732,12 +535,14 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           required: true,
           master: "MATERIAL_CATEGORY",
         },
+        {key:"otherCategories",label:"Other material categories",kind:"text",otherFor:"categories"},
         {
           key: "brands",
           label: "Brands supplied",
           kind: "masters",
           master: "BRAND",
         },
+        {key:"otherBrands",label:"Other brands",kind:"text",otherFor:"brands"},
       ],
     },
     {
@@ -756,8 +561,6 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           master: "CITY",
         },
         { key: "radius", label: "Delivery radius (km)", kind: "number" },
-        { key: "minimumOrder", label: "Minimum order", kind: "text" },
-        { key: "leadTime", label: "Typical lead time", kind: "text" },
       ],
     },
     {
@@ -937,7 +740,6 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         { key: "instagramUrl", label: "Instagram", kind: "url" },
         { key: "linkedinUrl", label: "LinkedIn", kind: "url" },
         { key: "youtubeUrl", label: "YouTube", kind: "url" },
-        { key: "whatsappchannelUrl", label: "WhatsApp Channel", kind: "url" },
       ],
     },
   ],
@@ -1266,3 +1068,13 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
     },
   ],
 };
+
+// Every marketplace role keeps its cover in the Account step. Logos belong to
+// the account itself, so a separate business-logo upload is never needed.
+for(const sections of Object.values(roleSections)){
+  let account=sections.find(section=>["Account","Personal","Contact person"].includes(section.title));
+  if(!account){account={title:"Account",fields:[]};sections.unshift(account);}
+  const cover=sections.flatMap(section=>section.fields).find(field=>field.key==="cover")??{key:"cover",label:"Cover photo",kind:"file" as const,use:"IMAGE" as const};
+  for(const section of sections)section.fields=section.fields.filter(field=>field.key!=="cover"&&field.key!=="logo");
+  account.fields.push(cover);
+}

@@ -8,21 +8,41 @@ import {
   getDeliveryCityCentre,
   findDeliveryCities,
   searchSuggestionCities,
+  nearestDeliveryCity,
 } from "../locations/delivery-cities.js";
 import { parseInput } from "../helpers/parse-input.js";
 import { sendSuccess } from "../helpers/api-response.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { ApiError } from "../utils/api-error.js";
 import { ensureCatalog, masterSeed, masterCode } from "./masters.js";
+import {canonicalState} from "../locations/service.js";
 
 const address = z.object({
   cityId: z.string(),
   formatted: z.string().max(500),
   locality: z.string().max(120).optional(),
+  postalCode: z.string().max(20).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
 });
 type Address = z.infer<typeof address>;
+async function materializeAddress(tenantId: string, a: Address) {
+  const c = getDeliveryCity(a.cityId);
+  if (!c) throw new ApiError(422, "UNKNOWN_CITY", "Select a catalog city.");
+  await ensureCatalog(tenantId);
+  const country = masterSeed(tenantId, "COUNTRY", c.countryCode, c.countryCode);
+  const state = masterSeed(tenantId, "STATE", c.countryCode + "-" + masterCode(c.region || c.name), c.region || c.name, country.id);
+  const city = masterSeed(tenantId, "CITY", c.id, c.name, state.id);
+  const hierarchy = [country, state, city];
+  if (a.locality) hierarchy.push(masterSeed(tenantId, "LOCALITY", c.id + "-" + masterCode(a.locality), a.locality, city.id));
+  const items = await prisma.$transaction(async tx => {
+    await tx.masterItem.createMany({data: hierarchy, skipDuplicates: true});
+    const rows = await tx.masterItem.findMany({where: {id: {in: hierarchy.map(item => item.id)}, active: true}, select: {id: true, name: true, kind: true, code: true, parentId: true}});
+    if (rows.length !== hierarchy.length) throw new ApiError(422, "INACTIVE_LOCATION", "This address has an inactive location.");
+    return rows;
+  });
+  return {items, address: a.formatted, latitude: a.latitude, longitude: a.longitude, postalCode: a.postalCode};
+}
 const secret = new TextEncoder().encode(env.JWT_SECRET);
 const context = z.object({
   name: z.string(),
@@ -38,6 +58,15 @@ const feature = z.object({
   geometry: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
 });
 export const profileLocations: ExpressRouter = Router();
+profileLocations.post("/resolve", asyncHandler(async (req, res) => {
+  const value = parseInput(z.object({countryCode: z.string().regex(/^[A-Z]{2}$/), state: z.string().trim().max(160), city: z.string().trim().min(1).max(160), locality: z.string().trim().max(120).optional(), postalCode: z.string().max(20).optional()}).strict(), req.body);
+  const matches = findDeliveryCities(value.city, value.countryCode, value.state);
+  if (matches.length !== 1) throw new ApiError(422, "ADDRESS_NOT_RESOLVED", "Choose the city manually to confirm this address.");
+  const c = matches[0]!;
+  if(value.state.trim()&&canonicalState(value.state).state.toLowerCase()!==canonicalState(c.region).state.toLowerCase())
+    throw new ApiError(422,"ADDRESS_NOT_RESOLVED","The city does not match this PIN code’s state. Choose the city manually to confirm the address.");
+  sendSuccess(res, await materializeAddress(req.session!.tenantId, {cityId: c.id, formatted: [value.locality, c.name, c.region, value.countryCode].filter(Boolean).join(", "), locality: value.locality, postalCode: value.postalCode, ...getDeliveryCityCentre(c.id)}));
+}));
 profileLocations.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -109,6 +138,10 @@ profileLocations.get(
         /* Local catalog stays usable on provider timeout or invalid responses. */
       }
     }
+    if (!suggestions.length && latitude != null && longitude != null) {
+      const city = nearestDeliveryCity(latitude, longitude);
+      if (city) suggestions.push({cityId: city.id, formatted: [city.name, city.region, city.countryCode].filter(Boolean).join(", "), latitude, longitude});
+    }
     if (!suggestions.length && q)
       suggestions = searchSuggestionCities(q, undefined)
         .slice(0, 8)
@@ -154,51 +187,6 @@ profileLocations.post(
         "Search for this address again.",
       );
     });
-    const a = parseInput(address, token.payload.address),
-      c = getDeliveryCity(a.cityId);
-    if (!c) throw new ApiError(422, "UNKNOWN_CITY", "Select a catalog city.");
-    await ensureCatalog(session.tenantId);
-    const hierarchy = [
-      masterSeed(session.tenantId, "COUNTRY", c.countryCode, c.countryCode),
-    ];
-    const state = masterSeed(
-      session.tenantId,
-      "STATE",
-      c.countryCode + "-" + masterCode(c.region || c.name),
-      c.region || c.name,
-      hierarchy[0]!.id,
-    );
-    const city = masterSeed(session.tenantId, "CITY", c.id, c.name, state.id);
-    hierarchy.push(state, city);
-    if (a.locality)
-      hierarchy.push(
-        masterSeed(
-          session.tenantId,
-          "LOCALITY",
-          c.id + "-" + masterCode(a.locality),
-          a.locality,
-          city.id,
-        ),
-      );
-    const rows = await prisma.$transaction(async (tx) => {
-      await tx.masterItem.createMany({ data: hierarchy, skipDuplicates: true });
-      const rows = await tx.masterItem.findMany({
-        where: { id: { in: hierarchy.map((i) => i.id) }, active: true },
-        select: { id: true, name: true, kind: true, code:true, parentId:true },
-      });
-      if (rows.length !== hierarchy.length)
-        throw new ApiError(
-          422,
-          "INACTIVE_LOCATION",
-          "This address has an inactive location.",
-        );
-      return rows;
-    });
-    sendSuccess(res, {
-      items: rows,
-      address: a.formatted,
-      latitude: a.latitude,
-      longitude: a.longitude,
-    });
+    sendSuccess(res, await materializeAddress(session.tenantId, parseInput(address, token.payload.address)));
   }),
 );

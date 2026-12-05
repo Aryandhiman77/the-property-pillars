@@ -6,6 +6,7 @@ import MuiButton from "@mui/material/Button";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 
 import {useEffect, useRef, useState} from "react";
+import {useLocale} from "next-intl";
 import {
   AlertTriangle,
   ArrowRight,
@@ -24,6 +25,7 @@ import {getCollectionDescriptor, prettifyKey} from "@/features/dashboard/collect
 import {PropertyAssets} from "../marketplace/property-assets";
 import {RecordDetails} from "@/features/dashboard/record-details";
 import {FeaturePlacement} from "@/features/dashboard/feature-placement";
+import {InquiryActivity} from "@/features/dashboard/inquiry-activity";
 import type {WorkspaceCollection, WorkspaceItem} from "@/features/dashboard/types";
 import {ApiClientError, apiRequest} from "@/lib/api/client";
 import {splitFieldErrors} from "@/lib/form-validation";
@@ -91,6 +93,7 @@ function formatDate(value: string, includeTime = false) {
 }
 
 export function AdminRecordReview({collection, item, onClose, onSave, onFeature, onReviewProperty}: AdminRecordReviewProps) {
+  const locale=useLocale();
   const propertyId = collection.key === "propertyInquiries" && typeof item.data.propertyId === "string" ? item.data.propertyId : null;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -269,6 +272,7 @@ export function AdminRecordReview({collection, item, onClose, onSave, onFeature,
             <div className={styles.sectionHeading}><h3>Submitted details</h3></div>
             {descriptor.key==="properties"&&item.data.sellerSource!=null&&<section><h3>Listing source</h3><p>{[item.data.listingContact,item.data.sellerSource,item.data.profileVerification].filter(Boolean).map(v=>String(v).replaceAll("_"," ")).join(" · ")}</p>{item.data.legacyMapping!=null&&<details><summary>Historical mapping</summary><p>{((item.data.legacyMapping as {issues:string[]}).issues??[]).join(", ")}</p><p>Retained fields: {((item.data.legacyMapping as {retainedKeys:string[]}).retainedKeys??[]).join(", ")}</p></details>}</section>}
             <RecordDetails data={item.data} descriptor={descriptor} errors={recordErrors} />
+            {["propertyInquiries","serviceInquiries","materialRfqs","loanInquiries"].includes(collection.key)&&<InquiryActivity id={item.id} locale={locale}/>}
             {descriptor.key === "properties" && <><PropertyAssets id={item.id} kind="plans"/><PropertyAssets id={item.id} kind="documents"/></>}
           </section>
 

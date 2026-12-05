@@ -2,7 +2,7 @@ export const listingSections = [
   {
     step: 1,
     stage: 0,
-    label: "Property & project",
+    label: "Property details",
     keys: [
       "listingKind",
       "listingIntent",

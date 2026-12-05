@@ -33,9 +33,10 @@
     "**/*.tsx",
     ".next-audit/types/**/*.ts",
     ".next-dev/types/**/*.ts",
+    ".next-seed-local/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-seed-local/types/**/*.ts"
+    ".next-dev-run-20261205/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

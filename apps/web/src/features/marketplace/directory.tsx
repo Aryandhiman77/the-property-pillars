@@ -3,8 +3,9 @@
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import Card from "@mui/material/Card";
 import MuiButton from "@mui/material/Button";
+import Pagination from "@mui/material/Pagination";
 
-import {ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Car, ChevronLeft, ChevronRight, CookingPot, Eye, Images, BriefcaseBusiness, House, Map, MapPin, Maximize, Phone, Play, Search, Sofa, Sparkles, Zap} from "lucide-react";
+import {ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Car, ChevronLeft, ChevronRight, CookingPot, Eye, Images, BriefcaseBusiness, House, Map, MapPin, Maximize, Play, Search, Sofa, Sparkles, Zap} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import {useTranslations} from "next-intl";
@@ -25,12 +26,12 @@ import {browserPropertyInterests, rememberPropertySearch} from "@/features/home/
 import {HomeRail} from "@/features/home/home-rail";
 import {useMarketplaceAuth} from "@/features/auth/marketplace-session";
 import {directories, type DirectoryKey} from "@/config/marketplace";
-import {propertyEnquiryHref, publicTaskHref} from "@/config/public-tasks";
 import {propertyAmenityFields} from "@/config/property-amenities";
 import {countryName, currencyForCountry, listingCurrencies} from "@/config/listing-geography";
 import {ListingActions} from "./listing-actions";
 import {PropertyGallery} from "./property-gallery";
 import {PropertyContact} from "./property-contact";
+import {AdvertiserReviews} from "./advertiser-reviews";
 import {PropertyResources, FeaturedAccounts} from "./property-resources";
 import {BuildingMaterials} from "@/features/home/building-materials";
 import {LoanCalculator} from "./loan-calculator";
@@ -204,12 +205,15 @@ function PropertyPoster({poster, locale, compact = false, contact = false, maske
 }
 
 function ListingPhoto({source, alt, detail, kind}: {source: string; alt: string; detail?: boolean; kind: DirectoryKey}) {
-  const [failed, setFailed] = useState(false);
+  const [imageState,setImageState]=useState({source,loaded:false,failed:false});
+  const failed=imageState.source===source&&imageState.failed;
+  const loaded=imageState.source===source&&imageState.loaded;
   const Icon = directories[kind].icon;
   return (
-    <div className={detail ? styles.detailPhoto : styles.photo}>
-      {failed ? <div className={styles.photoFallback} aria-hidden="true"><Icon size={32} /></div> : (
-        <Image src={source} alt={alt} fill unoptimized onError={() => setFailed(true)}
+    <div className={detail ? styles.detailPhoto : styles.photo} data-illustrated={kind==="properties"||undefined} data-loaded={loaded||undefined}>
+      {failed ? kind==="properties"?null:<div className={styles.photoFallback} aria-hidden="true"><Icon size={32} /></div> : (
+        <Image src={source} alt={alt} fill unoptimized onLoad={()=>setImageState({source,loaded:true,failed:false})} onError={() => setImageState({source,loaded:false,failed:true})}
+          style={{opacity:loaded?1:0}}
           sizes={detail ? "(max-width: 760px) 100vw, 1200px" : "(max-width: 540px) 100vw, (max-width: 1000px) 50vw, 33vw"} />
       )}
     </div>
@@ -260,7 +264,7 @@ export function CompactPropertyCard({item, locale, draftMedia}: {item: Listing; 
       {facts.length > 0 && <ul>{facts.map(({Icon,value,label}) => <li key={label}><Icon size={13}/>{value} {label}</li>)}</ul>}
     </div>
     <footer className={ui.seller} data-featured={Boolean(item.data.postedBy && typeof item.data.postedBy === "object" && "featured" in item.data.postedBy && item.data.postedBy.featured === true) || undefined}><PropertyPoster poster={item.data.postedBy} locale={locale} compact masked={display(item.data.contactPhoneMasked)}/>
-      <Link className={ui.call} href={draftMedia ? href : propertyEnquiryHref(locale, item.id)} aria-label={"Contact listing agent for " + item.title}><Phone size={16}/></Link>
+      {!draftMedia&&<PropertyContact id={item.id} locale={locale} iconOnly triggerClassName={ui.call} triggerLabel={"Contact listing agent for "+item.title}/>}
     </footer>
   </Card>;
 }
@@ -373,7 +377,7 @@ function PropertyDetail({item, locale}: {item: Listing; locale: string}) {
       <div className={styles.summaryBody}>
         <div className={styles.badges}><ListingBadges item={item} kind="properties" /></div>
         <h1>{item.title}</h1>
-        {location && <p className={styles.location}><MapPin size={16} aria-hidden="true" />{location}</p>}
+        {location && <p className={styles.location}><MapPin size={16} aria-hidden="true" /><Link href={`/${locale}/properties?${new URLSearchParams({...(item.data.city?{city:String(item.data.city)}:{}),...(item.data.locality?{locality:String(item.data.locality)}:{}),...(item.data.countryCode?{country:String(item.data.countryCode)}:{})})}`}>{location}</Link></p>}
         <div className={styles.summaryMeta}>
           {display(item.data.reraNumber) && <span>RERA · {display(item.data.reraNumber)}</span>}
           {listedAt && Number.isFinite(listedAt.getTime()) && <time dateTime={listedAt.toISOString()}>{t("postedOn", {date: new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeZone: "UTC"}).format(listedAt)})}</time>}
@@ -467,7 +471,7 @@ function PropertyDetail({item, locale}: {item: Listing; locale: string}) {
     {recommendations.length ? <CompactRecommendations title={similarTitle} items={recommendations} locale={locale}/> :
       <section className={styles.surface}><h2>{similarTitle}</h2><p role="status">{!related?"Loading similar properties…":related.failed?"Similar properties could not be loaded.":"No other matching listings in this area yet."}</p></section>}
     <PropertyResources locale={locale} id={item.id} city={display(item.data.city)} currency={currency}/>
-    <LoanCalculator locale={locale} initialRange={loanRangeLabels(locale,currency)} amount={canEstimate?String(value):undefined}/>
+    <LoanCalculator locale={locale} initialRange={loanRangeLabels(locale,currency)} amount={canEstimate?String(value):undefined} showBankOffers={false}/>
     <BuildingMaterials locale={locale}/>
     <FeaturedAccounts locale={locale}/>
   </article>;
@@ -496,7 +500,7 @@ function ListingDetails({item, kind, locale}: {item: Listing; kind: DirectoryKey
   const lists = job ? [["responsibilities", "Responsibilities"], ["qualifications", "Qualifications"], ["skills", "Skills"], ["benefits", "Benefits"]]
     : [["deliveryCities", "Delivery cities"], ["citiesServed", "Cities served"], ["serviceAreas", "Service areas"]];
   const socialLinks = kind === "dealers" && item.data.socialLinks && typeof item.data.socialLinks === "object" ? item.data.socialLinks as Record<string, unknown> : {};
-  const dealerLinks = [["instagramUrl", "Instagram"], ["facebookUrl", "Facebook"], ["youtubeUrl", "YouTube"], ["linkedinUrl", "LinkedIn"], ["whatsappChannelUrl", "WhatsApp channel"]]
+  const dealerLinks = [["instagramUrl", "Instagram"], ["facebookUrl", "Facebook"], ["youtubeUrl", "YouTube"], ["linkedinUrl", "LinkedIn"]]
     .map(([key, label]) => ({label, url: safeHttpUrl(socialLinks[key])})).filter(({url}) => url);
   const priceQualifier = kind === "workers" ? " / day" : kind === "materials" && item.data.unit ? " / " + materialLabel(materialUnits, item.data.unit) : "";
   return (
@@ -547,9 +551,14 @@ function ListingDetails({item, kind, locale}: {item: Listing; kind: DirectoryKey
         <aside className={styles.surface} aria-label="Listing actions" id="property-actions" ref={contact}>
           <h2>{job ? "Apply for this role" : price ? <>{price}{priceQualifier && <small>{priceQualifier}</small>}</> : "Listing actions"}</h2>
           <ListingActions kind={kind} id={item.id} title={item.title} locale={locale} phone={display(item.data.phone)} whatsapp={display(item.data.whatsappPhone)}
+            hasPhone={item.data.hasPhone===true}
             acceptingApplications={item.data.acceptingApplications !== false} />
         </aside>
       </div>
+      {["professionals","materials","workers"].includes(kind)&&typeof item.data.advertiserId==="string"&&<>
+        <Link className={styles.detailLink} href={`/${locale}/advertisers/${encodeURIComponent(item.data.advertiserId)}`}>Explore advertiser profile <ArrowUpRight size={15}/></Link>
+        <AdvertiserReviews key={item.data.advertiserId} id={item.data.advertiserId} locale={locale}/>
+      </>}
       {kind === "dealers" && <DealerProperties dealer={display(item.data.slug) || item.id} locale={locale} />}
     </article>
   );
@@ -579,7 +588,6 @@ export function ListingCard({item, kind, locale, row = false, draftMedia}: {item
   const highlights = (featuredFacts
     ? featuredFacts.flatMap(label => cardFacts.filter(([name]) => name === label))
     : cardFacts).filter(([,value]) => value).slice(0, 5);
-  const details = <Link className={styles.detailLink} href={href} aria-label={`View details for ${item.title}`}>View details <ArrowUpRight size={17} aria-hidden="true" /></Link>;
   if (row && kind === "professionals") {
     const portfolio = images.filter(url => !isVideo(url));
     const experience = item.data.yearsExperience;
@@ -616,9 +624,8 @@ export function ListingCard({item, kind, locale, row = false, draftMedia}: {item
         <footer>
           <div className={ui.seller} data-featured={Boolean(item.data.postedBy && typeof item.data.postedBy === "object" && "featured" in item.data.postedBy && item.data.postedBy.featured === true) || undefined}>
             <PropertyPoster poster={item.data.postedBy} locale={locale} compact masked={display(item.data.contactPhoneMasked)} />
-            <Link className={ui.call} href={draftMedia ? href : propertyEnquiryHref(locale, item.id)} aria-label={"Contact listing agent for " + item.title}><Phone size={18}/></Link>
+            {!draftMedia&&<PropertyContact id={item.id} locale={locale} iconOnly triggerClassName={ui.call} triggerLabel={"Contact listing agent for "+item.title}/>}
           </div>
-          <div>{details}{!draftMedia && <PropertyContact id={item.id} locale={locale} masked={display(item.data.contactPhoneMasked)} row/>}</div>
         </footer>
       </div></article>;
   }
@@ -651,10 +658,9 @@ export function ListingCard({item, kind, locale, row = false, draftMedia}: {item
           {property && typeof item.data.viewCount === "number" && <li><PropertyViewCount count={item.data.viewCount} locale={locale} /></li>}
         </ul>}
         {property && !row && <PropertyPoster poster={item.data.postedBy} locale={locale} compact />}
-        <footer className={`${styles.cardFooter}${row ? ` ${styles.rowFooter}` : ""}`}>
-            {price && <strong>{price}{kind === "workers" && <small> / day</small>}</strong>}
-            {details}
-        </footer>
+        {price && <footer className={`${styles.cardFooter}${row ? ` ${styles.rowFooter}` : ""}`}>
+            <strong>{price}{kind === "workers" && <small> / day</small>}</strong>
+        </footer>}
       </div>
     </Card>
   );
@@ -1028,7 +1034,9 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   return (
     <>
       {propertyResults && <header className={design.heading}><div><h1>{applied.get("landmark") ? "Properties near "+applied.get("landmark") : [t(intent==="SALE"?"homesForSale":intent==="RENT"?"homesForRent":"properties"), city && "in "+city].filter(Boolean).join(" ")}</h1>
-        <p>Find your next property by location, budget and lifestyle.</p></div></header>}
+        <p>Find your next property by location, budget and lifestyle.</p></div>
+        <label className={design.resultsSearch}><Search size={19} aria-hidden="true"/><input type="search" aria-label="Search these properties" placeholder="Search locality, project or property" maxLength={120} value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label>
+      </header>}
       {propertyResults && applied.has("landmark") && <div className={styles.resultChips}><MuiButton type="button" onClick={()=>{
         const next=new URLSearchParams(extraFilters);
         for(const key of ["landmark","landmarkKind","landmarkFrom"]) next.delete(key);
@@ -1038,7 +1046,8 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
         current={matches[0]?.title ?? t("listingDetails")} />}
       <div id={!selected && kind === "materials" ? "material-catalogue" : undefined} className={!selected ? `${styles.resultsLayout} ${design.layout}` : undefined}>
       {!selected && <aside aria-label="Refine listings"><AdvancedResultFilters kind={kind} value={extraFilters} onChange={setAdvanced}
-        facetQuery={new URLSearchParams({...searchedCity && {city:searchedCity}, ...intent && {intent}}).toString()}
+        facetQuery={new URLSearchParams({...searchedCity && {city:searchedCity}, ...intent && {intent}, ...country && {country}}).toString()}
+        intent={intent} onIntentChange={value=>{setIntent(value);setPage(1);}}
         defaultCurrency={sortCurrency} clearAll={clearFilters}
         locationFilter={facets => <>
           <label>{t("keyword")}<MaterialInput type="search" maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} /></label>
@@ -1088,9 +1097,8 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
         </div>
       )}
       {!selected && paging && (page > 1 || paging.total > paging.pageSize) && <nav className={styles.pagination} aria-label="Listing result pages">
-        <MuiButton type="button" disabled={page <= 1} onClick={() => goToPage(page - 1)}>Previous</MuiButton>
-        <span aria-current="page">Page {page}{page <= Math.ceil(paging.total / paging.pageSize) && ` of ${Math.ceil(paging.total / paging.pageSize)}`}</span>
-        <MuiButton type="button" disabled={page * paging.pageSize >= paging.total} onClick={() => goToPage(page + 1)}>Next</MuiButton>
+        <Pagination count={Math.max(1,Math.ceil(paging.total/paging.pageSize))} page={page}
+          onChange={(_,value)=>goToPage(value)} color="primary" variant="outlined" shape="rounded" showFirstButton showLastButton />
       </nav>}
       {propertyResults && records && !failure && paging && <PropertyResultsDiscovery page={paging} locale={locale} />}
       </div></div>

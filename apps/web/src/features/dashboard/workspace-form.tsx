@@ -4,6 +4,7 @@ import {requestId as createRequestId} from "@/lib/request-id";
 import {listingStepErrors,requiredListingFields} from "./listing-validation";
 import {FieldHelp} from "@/components/ui/field-help";
 import {SearchDropdown} from "@/components/ui/search-dropdown";
+import {LocationCurrency} from "@/components/ui/location-currency";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
@@ -31,8 +32,9 @@ import {PhoneInput} from "@/components/ui/phone-input";
 import {PlaceField} from "./place-field";
 import {PropertyEditor} from "./property-editor";
 import {FeaturePlacement} from "./feature-placement";
+import {InquiryActivity} from "./inquiry-activity";
 import {ChipListField, useChipList} from "./chip-list-field";
-import {blockedListingWords, listingContexts, listingIssueMessages, type ListingIssue} from "@the-property-pillar/contracts";
+import {blockedListingWords, listingContexts, listingIssueMessages, materialSpecificationFields, type ListingIssue} from "@the-property-pillar/contracts";
 import {removeFlaggedText} from "./remove-flagged-text";
 import {ApiClientError, apiRequest} from "@/lib/api/client";
 import {fieldAttributes, invalidControls, isFormControl, splitFieldErrors} from "@/lib/form-validation";
@@ -192,7 +194,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   });
   const [fieldValues, setFieldValues] = useState<Record<string, string | number | boolean>>(() =>
     Object.fromEntries(descriptor.fields.filter(({key}) => !isChipList(key)).map((field) => [field.key, field.key === "addressVisibility" && !initial ? "LOCALITY_ONLY" : field.key === "countryCode" ? initialCountry
-      : field.type === "media" ? propertyGalleryUrls(initial?.data ?? {}).join(", ") : initialFieldValue(initial, field.key, field.type)])),
+      : propertyAddress&&field.key==="listingKind" ? "Individual property" : field.key==="listedByName" ? String(initial?.data?.listedByName||publicTask?.contactDefaults?.fullName||"") : field.type === "media" ? propertyGalleryUrls(initial?.data ?? {}).join(", ") : initialFieldValue(initial, field.key, field.type)])),
   );
   const dashboardLead = !publicTask && !item && ["propertyInquiries", "materialRfqs", "serviceInquiries", "loanInquiries"].includes(descriptor.key);
   const [profileContact, setProfileContact] = useState<{fullName: string; email: string | null; phone: string | null}>();
@@ -292,7 +294,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     setStep(number);
     formRef.current?.closest("section")?.scrollIntoView({block: "start"});
   }
-  const posterLabel = posterRole === "DEALER" ? "propertyPosterDealer" : posterRole === "BUILDER" ? "propertyPosterBuilder" : posterRole ? "propertyPosterOwner" : null;
   function validateListingStage(currentStage?:number) {
     const errors=listingStepErrors(title,description,{...fieldValues,customAmenities:savedAmenities,mediaUrls:galleryEntries},currentStage);
     if(Object.keys(errors).length){focusInvalid.current=true;setInvalidFields(errors);return false;}
@@ -419,6 +420,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   }
 
   function includeField(key: string) {
+    if(propertyAddress&&key==="listingKind")return false;
     if (guidedListing && key==="constructionStatus" && fieldValues.listingKind==="Project") return true;
     if (guidedListing && key === "availableFrom" && fieldValues.listingKind === "Project") return false;
     if (guidedListing && key === "possessionDate" && fieldValues.constructionStatus !== "UNDER_CONSTRUCTION" && !(fieldValues.listingKind === "Project" && fieldValues.constructionStatus === "NEW_LAUNCH")) return false;
@@ -484,6 +486,15 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
         if (removed.length) messages[field] = `Removed ${removed.length} flagged ${removed.length === 1 ? "file" : "files"}. ${messages[field]}`;
       } else if (field === "title") setTitle(clean);
       else if (field === "description") setDescription(clean);
+      else if(materialProduct&&field.startsWith("specifications.")){
+        const id=field.slice("specifications.".length);
+        setProductSpecs(current=>{
+          const next={...current},value=current[id];
+          const cleaned=typeof value==="string"?clean(value):Array.isArray(value)?value.map(clean).filter(Boolean):value;
+          if(cleaned===""||Array.isArray(cleaned)&&!cleaned.length)delete next[id];else if(cleaned!==undefined)next[id]=cleaned;
+          return next;
+        });
+      }
       else if (field === "highlights" || field === "customAmenities") {
         const list = field === "highlights" ? highlights : customAmenities;
         list.setItems(current => current.map(clean).filter(Boolean));
@@ -586,7 +597,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       return;
     }
     if (canEdit && Object.hasOwn(listingContexts, descriptor.key)) {
-      const values = {...fieldValues, title, description, highlights: savedHighlights.join("\n"), customAmenities: savedAmenities.join("\n")};
+      const values = {...fieldValues, title, description, highlights: savedHighlights.join("\n"), customAmenities: savedAmenities.join("\n"),...(materialProduct?materialSpecificationFields(productSpecs):{})};
       const issues = Object.entries(values).flatMap(([field, value]) =>
         typeof value === "string" ? blockedListingWords(field, value) : []);
       if (issues.length) {applyContentIssues(issues); return;}
@@ -624,7 +635,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     if(guidedListing && fieldValues.googleMapsUrl && !isGoogleMapsLink(String(fieldValues.googleMapsUrl))) errors.googleMapsUrl="Enter a Google Maps place or share link.";
     if(guidedListing && !propertyDraft) {
       if(fieldValues.hasBasement==="Yes" && includeField("basementLevel") && !fieldValues.basementLevel) errors.basementLevel="Choose the property base floor.";
-      for(const k of ["openParkingArea","coveredParkingArea"])if(includeField(k) && !(Number(fieldValues[k])>0))errors[k]="Enter the area of the selected parking.";
     }
     if(!propertyDraft&&isProperty && fieldValues.listingIntent && fieldValues.listingIntent!=="SALE"&&!fieldValues.priceFrequency)errors.priceFrequency="Select a payment frequency.";
     if(!propertyDraft&&isProperty&&fieldValues.constructionStatus==="UNDER_CONSTRUCTION"&&!fieldValues.possessionDate)errors.possessionDate="Enter expected possession.";
@@ -731,6 +741,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       for(const field of descriptor.fields)if(!includeField(field.key) && item?.data[field.key]!=null)data[field.key]=null;
       if(!item && !Object.keys(canonical).length)delete data.canonicalLocation;
     }
+    if(propertyAddress)data.listingKind="Individual property";
     if (propertyAddress && (mapPin || item?.data.mapLocation)) data.mapLocation = mapPin;
     if (materialRfq && changedDeliveryCities && !deliveryCities.length) data.city = "";
     if (hasLines && (lines.length || Array.isArray(item?.data.items))) {
@@ -814,7 +825,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       const label=fieldLabel(field);
       return <div key={key} className={styles.field}><ListingQuantity label={fieldCaption(field)}
         input={<MaterialInput {...fieldProps(key)} aria-label={label} type="number" min={0} step="any" value={String(fieldValues[key] ?? "")} onChange={e=>updateField(key,e.target.value)} />}
-        unit={<MaterialSelect {...((key==="price"||key==="areaValue")?fieldProps(unitKey):{})} aria-label={label+(money?" currency":" unit")} name={ownUnit ? key+"Unit" : key==="areaValue" || key==="price" ? unitKey : undefined}
+        unit={money?<LocationCurrency countryCode={country||undefined} name={key==="price"?"currency":undefined} value={String(fieldValues.currency||"")} onChange={value=>updateField("currency",value)} label={label+" currency"}/>:<MaterialSelect {...((key==="price"||key==="areaValue")?fieldProps(unitKey):{})} aria-label={label+(money?" currency":" unit")} name={ownUnit ? key+"Unit" : key==="areaValue" || key==="price" ? unitKey : undefined}
           value={String((ownUnit && measurementUnits[key]) || fieldValues[unitKey] || "")} onChange={e=>ownUnit ? setMeasurementUnits(m=>({...m,[key]:e.target.value})) : updateField(unitKey,e.target.value)}>
           <option value="">Select</option>{(area?AREA_UNITS.map(value=>({value,label:value})):unitField?.options ?? []).map(o=><option key={o.value} value={o.value}>{o.value}</option>)}</MaterialSelect>}/>
         {fieldError(key)}{(key==="areaValue" || key==="price") && fieldError(unitKey)}</div>;
@@ -1014,7 +1025,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
         <span>{fieldCaption(field)}</span>
         {isRecordReference(field.key) ? (
           <RecordReference {...fieldProps(field.key)} field={field.key} publicProject={projectEnquiry} value={String(value ?? "")} required={field.required} locked={Boolean(item && (projectEnquiry || isImmutableRecordReference(field.key)))} onChange={setValue} />
-        ) : field.type === "select" && (options?.length??0)>12 ? <SearchDropdown label={label} name={field.key} value={String(value??"")}
+        ) : field.key==="currency" ? <LocationCurrency countryCode={country||undefined} name="currency" value={String(value||"")} onChange={setValue} label={label}/> : field.type === "select" && (options?.length??0)>12 ? <SearchDropdown label={label} name={field.key} value={String(value??"")}
           invalid={Boolean(invalidFields[field.key])} describedBy={fieldProps(field.key)["aria-describedby"]} disabled={pickCategoryFirst}
           options={(options??[]).map(o=>({value:o.value,label:o.label}))} onChange={setValue}/> : field.type === "select" ? (
           <MaterialSelect {...fieldProps(field.key)} disabled={pickCategoryFirst} onChange={(event) => setValue(event.target.value)} required={field.required} value={String(value ?? "")}>
@@ -1067,12 +1078,12 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
             {fieldError("description")}
           </label>);
 
-  const posterField = posterLabel && (<label className={styles.field}>
+  const posterField = isProperty && (<label className={styles.field}>
             <span>{t("listedBy")}</span>
-            <MaterialInput readOnly value={t(posterLabel)} />
+            <MaterialInput {...fieldProps("listedByName")} maxLength={120} value={String(fieldValues.listedByName||"")} placeholder="Owner or listing contact name" onChange={event=>updateField("listedByName",event.target.value)} />
           </label>);
 
-  const chargesField = (<PropertyCharges value={charges} change={setCharges} currency={String(fieldValues.currency||"")}/>);
+  const chargesField = (<PropertyCharges value={charges} change={setCharges} currency={String(fieldValues.currency||"")} countryCode={country||undefined}/>);
 
     const nearbyField = (<details className={styles.moreDetails}><summary>Add nearby places <small>(optional)</small></summary><NearbyEditor value={places} change={setPlaces}/></details>);
 
@@ -1119,6 +1130,10 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
           ) : null}
 
           {catalogError&&<p role="alert">{catalogError} <MuiButton type="button" onClick={()=>retryCatalog(n=>n+1)}>Retry</MuiButton></p>}
+          {guidedListing&&posterRole==="DEALER"&&<aside className={styles.reviewFeedback}><ClipboardCheck size={17} aria-hidden="true"/><div>
+            <strong>Dealer posting requirements</strong><p>Listings use credits from your paid posting package. For a unit in a commercial project, add your RERA agent registration number to your Dealer profile.</p>
+            <Link href={`/${locale}/dashboard?view=profile`}>Open Dealer profile</Link>{" · "}<Link href={`/${locale}/dashboard?view=billing`}>View posting plans</Link>
+          </div></aside>}
           {localError && <p role="alert">{localError}</p>}
           {guidedListing && listingSections.filter(group => group.stage === stage).map(section => <section className={styles.listingGroup} key={section.step}>
             <div className={styles.sectionHeading}><h2>{section.label}</h2>
@@ -1143,7 +1158,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
               customAmenities:hasCustomAmenities ? savedAmenities.join(", ") : ""}}
             fieldInfo={Object.fromEntries(descriptor.fields.map(field => [field.key, {label:fieldLabel(field), options:field.options}]))}
             amenityNames={Object.fromEntries((catalog?.AMENITY ?? []).map(entry => [entry.code, entry.name]))}
-            units={measurementUnits} places={places} charges={charges} publication={publication} poster={posterLabel ? t(posterLabel) : ""}
+            units={measurementUnits} places={places} charges={charges} publication={publication} poster={String(fieldValues.listedByName||publicTask?.contactDefaults?.fullName||"")}
             media={galleryEntries} metadata={galleryMeta}
             isVideo={url=>Boolean(media.file(url)?.type.startsWith("video/") || isUploadedVideoUrl(url))} />}
           </section>)}
@@ -1222,6 +1237,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
             </section>
           )}
           {item && <FeaturePlacement key={item.id} collection={descriptor.key} item={item} onNavigate={onClose} />}
+          {item&&["propertyInquiries","serviceInquiries","materialRfqs","loanInquiries"].includes(descriptor.key)&&<InquiryActivity id={item.id} locale={locale}/>}
 
           {publishJob && reviewAttempt && <section className={styles.reviewFeedback} aria-label="Manual job publication">
             <div><strong>Automated content check is currently unavailable.</strong>

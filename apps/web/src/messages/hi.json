@@ -77,6 +77,12 @@
     "disclaimer": "लिस्टिंग और RERA विवरण स्वतंत्र रूप से सत्यापित करें।"
   },
   "Site": {
+    "searchMaterialsPlaceholder": "सामग्री, श्रेणी या ब्रांड खोजें",
+    "searchProfessionalsPlaceholder": "पेशेवर, सेवाएँ या स्थान खोजें",
+    "searchDealersPlaceholder": "डीलर, एजेंसी या स्थान खोजें",
+    "searchJobsPlaceholder": "नौकरी, कंपनी या स्थान खोजें",
+    "searchWorkersPlaceholder": "कारीगर, काम या स्थान खोजें",
+    "searchProjectsPlaceholder": "प्रोजेक्ट, बिल्डर या स्थान खोजें",
     "appBadge": "मोबाइल ऐप",
     "appSearch": "प्रॉपर्टी खोजें",
     "appSearchHint": "अपनी पसंद की प्रॉपर्टी ढूँढें",

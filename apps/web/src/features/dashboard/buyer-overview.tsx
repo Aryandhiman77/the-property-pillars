@@ -17,7 +17,7 @@ import styles from "./buyer-overview.module.css";
 export function buyerSummary(collections: WorkspaceCollection[], now: Date) {
   const items = (key: string) => collections.find(c => c.key === key)?.items ?? [];
   const saved = items("savedProperties").filter(item => item.status === "ACTIVE");
-  const enquiries = items("propertyInquiries").filter(item => ["NEW", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING"].includes(item.status));
+  const enquiries = items("propertyInquiries").filter(item => ["NEW","OPEN", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING"].includes(item.status));
   const visits = enquiries.filter(item => {
     const scheduled = item.status === "SITE_VISIT_SCHEDULED";
     if (!scheduled && item.data.inquiryType !== "SITE_VISIT") return false;

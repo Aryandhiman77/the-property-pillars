@@ -17,7 +17,7 @@
   width: 100%;
   align-self: stretch;
   min-height: 9rem;
-  background: linear-gradient(135deg, #f4f7f5, #e7eeec);
+  background: #f1f7f6 url("/images/property-placeholder.svg") center/cover no-repeat;
 }
 .photoRequestButton {
   position: relative;
@@ -203,6 +203,9 @@
 .photo, .detailPhoto { position: relative; overflow: hidden; background: var(--directory-wash); }
 .photo { aspect-ratio: 1.78; }
 .photo img, .detailPhoto img { object-fit: cover; }
+.photo[data-illustrated],.detailPhoto[data-illustrated] {background:#f1f7f6 url("/images/property-placeholder.svg") center/cover no-repeat}
+.photo[data-illustrated][data-loaded],.detailPhoto[data-illustrated][data-loaded] {background:#f1f7f6}
+.photo[data-illustrated] img,.detailPhoto[data-illustrated] img {transition:opacity .2s ease}
 .photoFallback { display: grid; position: absolute; inset: 0; place-items: center; color: var(--directory-accent); }
 .photo img { transition: transform .35s; }
 .cardMedia {
@@ -316,6 +319,7 @@
 .propertyPoster small, .propertyContact small { color: var(--directory-muted, #52675f); font-size: 12px; }
 .propertyContact { display: grid; gap: 8px; }
 .contactActions, .rowContact { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.iconContact{display:flex;align-items:center;flex:none}.iconContact>button{display:grid;place-items:center;cursor:pointer;color:var(--market-accent-ink,#164759)}.iconContact>button:disabled{opacity:.6;cursor:wait}.contactSpinner{animation:contactSpin .8s linear infinite}@keyframes contactSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.contactSpinner{animation:none}}
 .rowContact .viewNumber { border-color: #b5d9c6; background: #f5fcf7; color: #195847; }
 .rowContact .viewNumber:hover:not(:disabled) { border-color: #72a895; background: #e7f5eb; }
 .rowContact .contactListing, .card .enquiryForm .primaryButton { background: var(--market-accent, #226455); color: var(--market-on-accent, #fff); }
@@ -675,7 +679,7 @@ body:has(.enquiryDialog[open]) { overflow: hidden; }
 .rowCard.propertyCard .cardFacts li {padding:0;background:white;color:#53636b}
 .rowCard.propertyCard .rowFooter {border-color:#e5e9ec}
 .rowCard.propertyCard .cardDescription {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-@media(min-width:901px){.resultsLayout > aside {position:sticky;top:calc(var(--market-header-height, 125px) + 12px);max-height:calc(100dvh - var(--market-header-height, 125px) - 24px);overflow:auto;scrollbar-width:thin}}
+@media(min-width:901px){.resultsLayout > aside {position:sticky;top:calc(var(--market-header-height, 125px) + 12px);min-height:0;overflow:visible}}
 
 .advanced .filterSection {padding-bottom:12px;margin:0 0 4px;border-bottom:1px solid var(--directory-line);gap:7px}
 .filterSection legend:not([aria-hidden="true"] > legend) {margin-bottom:7px}

@@ -3,13 +3,14 @@
 import MuiButton from "@mui/material/Button";
 
 import Link from "next/link";
-import {Copy, Phone, Send} from "lucide-react";
+import {Copy, Send} from "lucide-react";
 import {apiRequest} from "@/lib/api/client";
 import {useSession} from "@/features/auth/use-session";
 import {useEffect,useState} from "react";
 import type {DirectoryKey} from "@/config/marketplace";
 import {publicTaskHref, type PublicTaskPath} from "@/config/public-tasks";
 import {PropertyContact} from "./property-contact";
+import {TrackedPhone} from "./tracked-phone";
 import styles from "./directory.module.css";
 
 const actions: Partial<Record<DirectoryKey, {path: PublicTaskPath; label: string}>> = {
@@ -35,8 +36,8 @@ function SaveJob({id}:{id:string}) {
   }}>{saved?"Remove saved job":"Save job"}</MuiButton>{error&&<small role="alert">{error}</small>}</>;
 }
 
-export function ListingActions({kind, id, title, locale, phone, whatsapp, acceptingApplications}: {
-  kind: DirectoryKey; id: string; title: string; locale: string; phone?: string; whatsapp?: string; acceptingApplications?: boolean;
+export function ListingActions({kind, id, title, locale, phone, whatsapp, acceptingApplications,hasPhone}: {
+  kind: DirectoryKey; id: string; title: string; locale: string; phone?: string; whatsapp?: string; acceptingApplications?: boolean;hasPhone?:boolean;
 }) {
   const [feedback, setFeedback] = useState("");
   const applicationsClosed = kind === "jobs" && acceptingApplications === false;
@@ -64,7 +65,7 @@ export function ListingActions({kind, id, title, locale, phone, whatsapp, accept
       {action && <Link className={styles.primaryButton} href={publicTaskHref(locale, action.path, params)}>
         <Send size={16} aria-hidden="true" />{action.label}
       </Link>}
-      {directPhone && <a href={"tel:" + directPhone} className={styles.secondaryButton}><Phone size={16} aria-hidden="true" />Call</a>}
+      {(directPhone||hasPhone)&&<TrackedPhone kind={kind} id={id} locale={locale} masked={directPhone||undefined}/>}
       {whatsAppNumber && <a href={"https://wa.me/" + whatsAppNumber} target="_blank" rel="noopener noreferrer" className={styles.secondaryButton}>WhatsApp</a>}
       {kind === "dealers" && !directPhone && !whatsAppNumber && <a href="#dealer-properties" className={styles.secondaryButton}><Send size={16} aria-hidden="true" /> Enquire about a listing</a>}
       <MuiButton onClick={() => void copyLink()} type="button" className={styles.clearButton}><Copy size={16} aria-hidden="true" />Copy page link</MuiButton>

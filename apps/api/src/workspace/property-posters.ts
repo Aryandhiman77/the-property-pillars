@@ -26,7 +26,7 @@ export async function publicPropertyPosters(tenantId: string, ownerIds: string[]
     const profile = profilesByOwner.get(id);
     const value = profile?.data;
     const data = value && typeof value === "object" && !Array.isArray(value) ? value : {};
-    const logo = (status === "ACTIVE" && profileLogoUrl) || (role === "DEALER" && text(data.logoUrl));
+    const logo = status === "ACTIVE" && profileLogoUrl;
     const bio = includeBio && role === "DEALER" && status === "ACTIVE" ? aboutMe?.trim() || profile?.description?.trim() : undefined;
     return [id, {...(status === "ACTIVE" ? {profileId:id} : {}), name: fullName, verified:status==="ACTIVE" && domainProfiles.some(p=>p.role===role && p.verification==="VERIFIED"), featured: status==="ACTIVE" && (Boolean(featuredAt) || featured.has(id)), role: propertyListingSource(role),
       ...(logo ? {logoUrl: logo} : {}), ...(bio ? {aboutMe: bio} : {}),

@@ -54,7 +54,7 @@ test(
       users: Record<string, string> = {};
     async function account(key: string, role: AppRole, tenantId = tenant.id) {
       const u = await prisma.user.create({
-        data: { tenantId, role, fullName: key, passwordHash: "disabled" },
+        data: { tenantId, role, fullName: key, passwordHash: "disabled", email: randomUUID() + "@example.invalid", emailVerifiedAt: new Date() },
       });
       users[key] = u.id;
       const s = await sessionService.issue({
@@ -166,7 +166,7 @@ test(
               })
             ).id,
           },
-          data: { whatsapp: "+447700900456" },
+          data: { whatsapp: "+447700900456", companyReference:"UAT-COMPANY-012" },
         });
         const fields = {
           category: "Residential",

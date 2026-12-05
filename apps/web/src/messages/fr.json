@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "Rechercher matériaux, catégories ou marques",
+    "searchProfessionalsPlaceholder": "Rechercher professionnels, services ou lieu",
+    "searchDealersPlaceholder": "Rechercher agents, agences ou lieu",
+    "searchJobsPlaceholder": "Rechercher poste, entreprise ou lieu",
+    "searchWorkersPlaceholder": "Rechercher artisans, métiers ou lieu",
+    "searchProjectsPlaceholder": "Rechercher projet, promoteur ou lieu",
     "appBadge": "Application mobile",
     "appSearch": "Recherche de biens",
     "appSearchHint": "Trouvez le bien qui vous convient",

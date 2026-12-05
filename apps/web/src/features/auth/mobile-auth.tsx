@@ -85,7 +85,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
       else close(register ? profile as MobileIdentity : true);
     });
   }
-  if (onboarding) return <AccountCompletionDialog page={page} requireEmail={requireEmail} info={onboarding} roles={roles} onDismiss={() => close(null)} finish={() => close(true)} restart={() => {
+  if (onboarding) return <AccountCompletionDialog page={page} requireEmail={requireEmail} info={{...onboarding,fullName:onboarding.fullName||profile.fullName}} roles={roles} onDismiss={() => close(null)} finish={() => close(true)} restart={() => {
     setChallenge(undefined);
     setOnboarding(undefined);
     setErrors({});

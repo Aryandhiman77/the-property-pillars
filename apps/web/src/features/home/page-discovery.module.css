@@ -1,0 +1,13 @@
+.discovery { min-height:1px; }
+.discovery:has(section) { margin-block:20px; }
+.section { margin-block:28px; min-width:0; }
+.section > header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.section h2 { margin:0; font-size:clamp(1.3rem,3vw,1.8rem); }
+.section header a { display:flex; align-items:center; gap:5px; color:var(--market-accent-ink); white-space:nowrap; font-size:13px; }
+.rail { display:flex; gap:16px; overflow:auto; scrollbar-width:none; }
+.card { flex:0 0 min(320px,84vw); border:1px solid var(--market-line); border-radius:14px; overflow:hidden; background:white; color:var(--market-ink); }
+.card > img { display:block; width:100%; height:180px; object-fit:cover; }
+.card > div { padding:14px; }
+.card h3 { margin:6px 0; font-size:17px; }
+.card small { color:var(--market-accent-ink); }
+.card p { display:flex; align-items:center; gap:5px; margin:0; color:var(--market-muted); font-size:13px; }

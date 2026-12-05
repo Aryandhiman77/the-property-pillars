@@ -1,4 +1,5 @@
 import {bump} from "../profiles/profile.js";
+import {publicBuilderCardDetails, publicDealerCardDetails} from "../profiles/dealer-cards.js";
 import {Router, type Router as ExpressRouter} from "express";
 import {isValidPhoneNumber} from "libphonenumber-js/max";
 import {propertyPricePerSqft} from "./search-filters.js";
@@ -74,11 +75,15 @@ accountTools.get("/public/featured-accounts",asyncHandler(async(req,res) => {
     orderBy:[{featuredAt:"desc"},{id:"asc"}],take:12,select:{id:true,role:true,fullName:true,profileLogoUrl:true,profileLocation:true,domainProfiles:{select:{role:true,verification:true}},
       ownedItems:{where:{tenantId,publicAt:{not:null},OR:[{collection:"PROPERTIES",status:"PUBLISHED"},{collection:"DEALER_PROFILES",status:"VERIFIED"},
       {collection:"SERVICE_PROFILES",status:"PUBLISHED"},{collection:"WORKER_PROFILES",status:{in:["AVAILABLE","BUSY"]}}]},distinct:["collection"],select:{id:true,collection:true}}}})));
+  const [dealerCards,builderCards]=await Promise.all([
+    publicDealerCardDetails(tenantId,groups.flat().filter(person=>person.role==="DEALER").map(person=>person.id)),
+    publicBuilderCardDetails(tenantId,groups.flat().filter(person=>person.role==="BUILDER").map(person=>person.id)),
+  ]);
   sendSuccess(res,groups.flat().map(({id,ownedItems,role,domainProfiles,...identity})=>{
     const directory = ownedItems.find(i=>i.collection===({DEALER:"DEALER_PROFILES",PROFESSIONAL:"SERVICE_PROFILES",BLUE_COLLAR_WORKER:"WORKER_PROFILES"} as Record<string,string>)[role]);
     const segment = ({DEALER:"dealer",PROFESSIONAL:"professionals",BLUE_COLLAR_WORKER:"workers"} as Record<string,string>)[role];
-    const path = directory ? segment+"/"+encodeURIComponent(directory.id) : ownedItems.some(i=>i.collection==="PROPERTIES") ? "advertisers/"+encodeURIComponent(id) : null;
-    return {id,role,...identity,path,verified:domainProfiles.some(p=>p.role===role && p.verification==="VERIFIED")};
+    const path = directory&&["PROFESSIONAL","BLUE_COLLAR_WORKER"].includes(role)?"advertisers/"+encodeURIComponent(id):directory ? segment+"/"+encodeURIComponent(directory.id) : ownedItems.some(i=>i.collection==="PROPERTIES") ? "advertisers/"+encodeURIComponent(id) : null;
+    return {id,role,...identity,...(role==="DEALER"?dealerCards.get(id):role==="BUILDER"?builderCards.get(id):{}),path,verified:domainProfiles.some(p=>p.role===role && p.verification==="VERIFIED")};
   }));
 }));
 accountTools.patch("/admin/properties/:id",admin,asyncHandler(async(req,res) => {

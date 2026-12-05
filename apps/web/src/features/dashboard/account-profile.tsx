@@ -1,9 +1,11 @@
 "use client";
 
 import {MaterialInput, MaterialTextarea} from "@/components/ui/material-fields";
+import {useAccountStep} from "@/features/profiles/account-step";
+import {WhatsappPreference} from "@/features/profiles/whatsapp-preference";
 import MuiButton from "@mui/material/Button";
 
-import {CircleAlert, KeyRound, LoaderCircle, LocateFixed, Save} from "lucide-react";
+import {CircleAlert, KeyRound, LoaderCircle, LocateFixed, Save, ShieldCheck, Smartphone} from "lucide-react";
 import {useEffect, useId, useState, type FormEvent} from "react";
 import {useTranslations} from "next-intl";
 import toast from "react-hot-toast";
@@ -18,8 +20,9 @@ import {UploadProgress} from "./upload-progress";
 import {PhoneInput} from "@/components/ui/phone-input";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 import {useMobilePrompt} from "@/features/auth/mobile-auth";
-import {MobileCodeInput} from "@/features/auth/mobile-code-input";
+import {EmailVerificationDialog} from "@/features/auth/email-verification-dialog";
 import styles from "./dashboard.module.css";
+import profileStyles from "@/features/profiles/profiles.module.css";
 
 type Profile = {
   fullName: string;
@@ -57,32 +60,13 @@ function failure(error: unknown, names: string[]) {
 }
 
 function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps, "onSessionExpired"> & {profile: Profile; onSaved: (profile: Profile) => void}) {
+  const step=useAccountStep();
   const [draft, setDraft] = useState(() => profileDraft(profile));
   const [saving, setSaving] = useState(false);
   const mobile = useMobilePrompt();
   const [emailAddress,setEmailAddress]=useState(profile.email??"");
-  const [emailCode, setEmailCode] = useState("");
-  const [emailCodeSent, setEmailCodeSent] = useState(false);
-  const [developmentCode,setDevelopmentCode]=useState<string>();
+  const [emailVerificationOpen, setEmailVerificationOpen] = useState(false);
   const [needsReverification, setNeedsReverification] = useState(false);
-  async function verifyEmail(send: boolean) {
-    setSaving(true);
-    setError("");
-    try {
-      if (send) {
-        const result=await apiRequest<{developmentCode?:string}>("/account/email/code", {method: "POST", body: {email:emailAddress.trim()}});
-        setDevelopmentCode(result.developmentCode);
-        setEmailCodeSent(true);
-        toast.success("Email verification code sent.");
-      } else {
-        await apiRequest("/account/email/verify", {method: "POST", body: {code: emailCode}});
-        onSaved(await apiRequest<Profile>("/account/profile"));
-        setEmailCode("");
-        toast.success("Email verified.");
-      }
-    } catch (cause) {setError(cause instanceof Error ? cause.message : "Could not verify your email.");}
-    finally {setSaving(false);}
-  }
   const media = useMediaDrafts();
   const [useDetected, setUseDetected] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -108,15 +92,17 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
       const saved = await apiRequest<Profile>("/account/profile");
       setDraft((current) => ({...current, phone: saved.phone ?? ""}));
       setErrors((current) => ({...current, phone: ""}));
+      if(step?.whatsapp?.sameAsMobile&&saved.phone)step.whatsapp.change(saved.phone);
       onSaved(saved);
       toast.success("Mobile number verified.");
+      requestAnimationFrame(()=>document.getElementById("account-whatsapp-preference")?.scrollIntoView({block:"center",behavior:"smooth"}));
     } catch (failure) {setError(failure instanceof Error ? failure.message : "Could not refresh your profile.");}
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (saving || !Object.keys(changes).length) return;
+    if (saving) return;
     setError("");
     if (values.fullName.length < 2) {
       setErrors({fullName: "Enter at least 2 characters."});
@@ -128,16 +114,23 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
       focusInvalidControl(form);
       return;
     }
+    if(step?.whatsapp?.sameAsMobile&&!step.whatsapp.number){
+      setError("Enter a WhatsApp number or choose No.");
+      document.getElementById("profile-field-whatsapp")?.scrollIntoView({block:"center"});return;
+    }
     setErrors({});
     setSaving(true);
+    step?.setBusy(true);
     try {
-      const saved = await media.save(changes, (body) => apiRequest<Profile>("/account/profile", {method: "PATCH", body}));
+      if(step)await step.save();
+      const saved = Object.keys(changes).length ? await media.save(changes, (body) => apiRequest<Profile>("/account/profile", {method: "PATCH", body})) : profile;
       if (changes.phone !== undefined && profile.phoneVerifiedAt) setNeedsReverification(true);
       media.reset();
       setDraft(profileDraft(saved));
       setUseDetected(false);
       onSaved(saved);
       toast.success("Profile saved.");
+      if((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="continue")step?.continued();
     } catch (requestError) {
       if (requestError instanceof ApiClientError && requestError.status === 401) {
         await onSessionExpired();
@@ -149,6 +142,7 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
       focusInvalidControl(form);
     } finally {
       setSaving(false);
+      step?.setBusy(false);
     }
   }
 
@@ -158,38 +152,40 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
       <fieldset className={styles.profileForm} disabled={saving}>
         {error && <p className={`${styles.formError} ${styles.wideField}`} role="alert">{error}</p>}
         <div className={`${styles.field} ${styles.wideField}`}>
-          <span>Account photo</span>
-          <div className={styles.profileLogoRow}>
-            <ImageUpload {...inputState(errors, id, "logoUrl")} purpose="account:logoUrl" label="Upload account photo" logoPicker maxFiles={1}
+          <div className={styles.accountMediaHeader} data-cover={step?.media?true:undefined}>
+            {step?.media&&<div className={styles.accountCoverSlot}>{step.media}</div>}
+            <div className={styles.accountMediaIdentity}>
+            <div className={styles.accountLogoSlot}>
+            <ImageUpload {...inputState(errors, id, "logoUrl")} purpose="account:logoUrl" label="Upload account photo" logoPicker maxFiles={1} placeholderSrc="/images/account-avatar-placeholder.svg"
               value={draft.logoUrl} onChange={(value) => update("logoUrl", value)} drafts={media} disabled={saving} />
+            </div><div className={styles.accountMediaName}><strong>{draft.fullName||"Your name"}</strong><span>{profile.role.replaceAll("_"," ").toLowerCase()}</span><small>Drop or tap the cover and account logo to upload.</small></div>
+            </div>
           </div>
+          {step?.media&&<small>Cover: 1200 × 400 px recommended · Account logo: square image.</small>}
           <FieldError id={`${id}-logoUrl`} message={errors.logoUrl} />
         </div>
         <label className={styles.field} id="account-field-name">
-          <span>Full name</span><MaterialInput {...inputState(errors, id, "fullName")} autoComplete="name" maxLength={100} required value={draft.fullName} onChange={(event) => update("fullName", event.target.value)} />
+          <span>Full name</span><MaterialInput {...inputState(errors, id, "fullName")} placeholder="Enter your full name" autoComplete="name" maxLength={100} required value={draft.fullName} onChange={(event) => update("fullName", event.target.value)} />
           <FieldError id={`${id}-fullName`} message={errors.fullName} />
         </label>
-        <div className={styles.field} id="account-field-email"><label>Email address<MaterialInput name="email" type="email" value={emailAddress} placeholder="Enter your email" readOnly={Boolean(profile.emailVerifiedAt) || emailCodeSent} onChange={event=>setEmailAddress(event.target.value)} /></label>
+        <div className={styles.field} id="account-field-email"><label>Email address<MaterialInput name="email" type="email" value={emailAddress} placeholder="Enter your email" readOnly={Boolean(profile.emailVerifiedAt)} onChange={event=>setEmailAddress(event.target.value)} /></label>
           {profile.emailVerifiedAt ? <small>Verified email address</small> : <>
-            {emailCodeSent && developmentCode && <p role="status">Development code <strong>{developmentCode}</strong></p>}
-            {emailCodeSent && <label>Email verification code<MobileCodeInput value={emailCode} onChange={setEmailCode}/></label>}
-            <MuiButton type="button" onClick={() => void verifyEmail(!emailCodeSent)}>{emailCodeSent ? "Confirm email code" : "Verify email address"}</MuiButton>
-            {emailCodeSent && <><MuiButton type="button" onClick={() => void verifyEmail(true)}>Resend code</MuiButton><MuiButton type="button" onClick={()=>{setEmailCodeSent(false);setEmailCode("");}}>Edit email</MuiButton></>}
+            <MuiButton className={styles.profileActionButton} disabled={saving} type="button" onClick={() => setEmailVerificationOpen(true)}><ShieldCheck size={15} aria-hidden="true"/>Verify email address</MuiButton>
           </>}
         </div>
         <div className={styles.field} id="account-field-phone"><label htmlFor={`${id}-phone-input`}>Mobile number</label>
           <PhoneInput {...inputState(errors, id, "phone")} name="phone" id={`${id}-phone-input`} value={draft.phone} placeholder="Mobile number" onChange={(value) => update("phone", value)} />
           <FieldError id={`${id}-phone`} message={errors.phone} />
           {(!profile.phoneVerifiedAt || draft.phone !== profile.phone) &&
-            <MuiButton type="button" className={styles.profileTextButton} onClick={() => void verifyNumber()}>{needsReverification || (profile.phone && draft.phone !== profile.phone) ? "Reverify mobile number" : "Verify mobile number"}</MuiButton>}
+            <MuiButton type="button" className={styles.profileActionButton} onClick={() => void verifyNumber()}><Smartphone size={15} aria-hidden="true"/>{needsReverification || (profile.phone && draft.phone !== profile.phone) ? "Reverify mobile number" : "Verify mobile number"}</MuiButton>}
           {profile.phoneVerifiedAt && draft.phone === profile.phone && <small>Verified mobile number</small>}
         </div>
-        <div className={styles.field}>
+        {!step?.hideLocation&&<div className={styles.field}>
           <label htmlFor={`${id}-location-input`} className={styles.profileFieldLabel}>Location</label>
           <MaterialInput {...inputState(errors, id, "location")} id={`${id}-location-input`} maxLength={160} placeholder="City, country" value={location}
             onChange={(event) => {setUseDetected(false); update("location", event.target.value);}} />
           <FieldError id={`${id}-location`} message={errors.location} />
-          <MuiButton className={styles.profileTextButton} disabled={locationStatus === "loading"} type="button" onClick={() => {
+          <MuiButton className={styles.profileActionButton} disabled={locationStatus === "loading"} type="button" onClick={() => {
             setUseDetected(true);
             setErrors((current) => ({...current, location: ""}));
             if (!detected) locate();
@@ -197,20 +193,33 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
           {(detected || (useDetected && (locationStatus === "denied" || locationStatus === "unavailable"))) && (
             <small role="status">{detected ? `Detected location · ${detected}` : "Location unavailable. Enter your city and country above."}</small>
           )}
-        </div>
+        </div>}
+        {step?.whatsapp&&<div className={styles.wideField}><WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone}/></div>}
         <label className={`${styles.field} ${styles.wideField}`}>
-          <span>About me</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
+          <span>{profile.role==="VENDOR"?"About business":"About me"}</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} placeholder={profile.role==="VENDOR"?"Describe your business, materials supplied and experience":"Introduce yourself, your experience and the services you offer"} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
           <FieldError id={`${id}-aboutMe`} message={errors.aboutMe} />
         </label>
-        <div className={`${styles.wideField} ${styles.profileActions}`}>
+        {step && <div className={styles.wideField}>{step.afterAbout}</div>}
+        <div className={`${styles.wideField} ${styles.profileActions} ${step ? profileStyles.actions : ""}`}>
           <UploadProgress progress={media.progress} />
-          <MuiButton variant="contained" className={styles.primaryButton} type="submit" disabled={saving || !Object.keys(changes).length}>
-            {saving ? <LoaderCircle className={styles.spin} size={17} aria-hidden="true" /> : <Save size={17} aria-hidden="true" />}Save profile
+          <MuiButton variant="contained" className={step ? profileStyles.primary : styles.primaryButton} type="submit" disabled={saving || (!Object.keys(changes).length && !step?.dirty)}>
+            {saving ? <LoaderCircle className={styles.spin} size={17} aria-hidden="true" /> : !step && <Save size={17} aria-hidden="true" />}{step ? "Save" : "Save profile"}
           </MuiButton>
+          {step && <MuiButton variant="contained" type="submit" value="continue" disabled={saving}>Save &amp; Continue</MuiButton>}
         </div>
       </fieldset>
     </form>
     {mobile.dialog}
+    {emailVerificationOpen && (
+      <EmailVerificationDialog email={emailAddress} onEmailChange={setEmailAddress}
+        onDismiss={() => setEmailVerificationOpen(false)} onSessionExpired={onSessionExpired}
+        onVerified={async () => {
+          const saved = await apiRequest<Profile>("/account/profile");
+          onSaved(saved);
+          setEmailVerificationOpen(false);
+          toast.success("Email verified.");
+        }}/>
+    )}
   </section>;
 }
 

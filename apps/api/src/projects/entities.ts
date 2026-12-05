@@ -128,17 +128,24 @@ export async function saveChild(
         throw invalid("carpetArea", "Enter a measured area.");
       if (
         v.priceMode !== "ON_REQUEST" &&
-        (!v.currency || v.startingPrice == null)
+          (!v.currency || v.startingPrice == null || v.startingPrice <= 0)
       )
         throw invalid(
           "startingPrice",
-          "Enter the starting price and currency.",
+            "Enter a positive starting price and currency.",
         );
       if (
         v.priceMode === "RANGE" &&
         (v.maximumPrice == null || v.maximumPrice < (v.startingPrice ?? 0))
       )
         throw invalid("maximumPrice", "Enter a valid upper price.");
+        if (v.priceMode === "ON_REQUEST") {
+          v.startingPrice = null;
+          v.maximumPrice = null;
+          v.currency = null;
+        } else if (v.priceMode === "EXACT") {
+          v.maximumPrice = null;
+        }
       if (
         id &&
         !v.active &&
@@ -207,7 +214,11 @@ export async function saveChild(
           "classification",
           "Select " + classification + " for this image category.",
         );
-      await file(v.url, "mediaUrls");
+        const previous = id ? await tx.projectMedia.findFirst({ where }) : null;
+        if (id && !previous) throw missing();
+        // Imported legacy URLs may remain attached to their owned project.
+        // Changing/adding a URL still requires an authorised project upload.
+        if (!previous || previous.url !== v.url) await file(v.url, "mediaUrls");
       if (v.category === "Cover")
         await tx.projectMedia.updateMany({
           where: { projectId, category: "Cover", id: { not: id } },

@@ -26,46 +26,40 @@ export function MapFrame({pin}: {pin: MapPinValue}) {
 
 export function MapPinInput({value, error, onChange}: {value: MapPinValue | null; error?: string; onChange: (pin: MapPinValue | null) => void}) {
   const [link, setLink] = useState(value?.sourceUrl ?? "");
-  const [latitude, setLatitude] = useState(value?.latitude.toString() ?? "");
-  const [longitude, setLongitude] = useState(value?.longitude.toString() ?? "");
   const [preview, setPreview] = useState<MapPinValue | null>(value);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const latitude=value?.latitude, longitude=value?.longitude, sourceUrl=value?.sourceUrl;
+  useEffect(()=>{
+    const pin=latitude!=null&&longitude!=null?{latitude,longitude,sourceUrl}:null;
+    setPreview(pin);
+    setLink(sourceUrl||(pin?"https://maps.google.com/?q="+pin.latitude+","+pin.longitude:""));
+  },[latitude,longitude,sourceUrl]);
   async function resolve() {
     setLoading(true);
     setMessage("");
     try {
       const pin = await apiRequest<MapPinValue>("/workspace/property-map/resolve", {method: "POST", body: {url: link}});
-      setLatitude(String(pin.latitude)); setLongitude(String(pin.longitude)); setPreview(pin);
+      setPreview(pin);
     } catch (failure) {setMessage(failure instanceof Error ? failure.message : "Could not read the map link.");}
     finally {setLoading(false);}
   }
   function confirm() {
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-    if (!latitude.trim() || !longitude.trim() || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      setMessage("Enter a valid latitude and longitude.");
-      return;
-    }
-    const pin = {latitude: lat, longitude: lng, sourceUrl: preview?.latitude === lat && preview.longitude === lng ? preview.sourceUrl : undefined};
-    setPreview(pin); onChange(pin); setMessage("");
+    if(!preview){setMessage("Preview a valid Maps link first.");return;}
+    onChange(preview); setMessage("");
   }
   return <fieldset className={styles.pinInput}>
     <legend>Property map</legend>
     <small>A saved map pin helps locate nearby places for this listing.</small>
     <label>Map link<MaterialInput type="url" value={link} placeholder="Google Maps or OpenStreetMap pin link" onChange={(event) => {setLink(event.target.value); setPreview(null);}} /></label>
     <Button type="button" variant="outline" disabled={!link.trim() || loading} onClick={() => void resolve()}>{loading ? "Finding pin…" : "Preview link pin"}</Button>
-    <div className={styles.coords}>
-      <label>Latitude<MaterialInput inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label>
-      <label>Longitude<MaterialInput inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label>
-    </div>
     <div className={styles.actions}>
-      <Button type="button" variant="outline" disabled={loading} onClick={confirm}>Use this pin</Button>
-      {value && <Button type="button" variant="outline" onClick={() => {onChange(null); setPreview(null); setLink(""); setLatitude(""); setLongitude("");}}>Remove pin</Button>}
+      <Button type="button" variant="outline" disabled={loading||!preview} onClick={confirm}>Use this pin</Button>
+      {value && <Button type="button" variant="outline" onClick={() => {onChange(null); setPreview(null); setLink("");}}>Remove pin</Button>}
     </div>
     {(message || error) && <small className={styles.error} role="alert">{message || error}</small>}
     {preview && <MapFrame pin={preview} />}
-    {value && <small>Saved pin for this form: {value.latitude}, {value.longitude}</small>}
+    {value && <small>Map location saved.</small>}
   </fieldset>;
 }
 

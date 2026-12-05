@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "Buscar materiales, categorías o marcas",
+    "searchProfessionalsPlaceholder": "Buscar profesionales, servicios o ubicación",
+    "searchDealersPlaceholder": "Buscar agentes, agencias o ubicación",
+    "searchJobsPlaceholder": "Buscar puesto, empresa o ubicación",
+    "searchWorkersPlaceholder": "Buscar trabajadores, oficios o ubicación",
+    "searchProjectsPlaceholder": "Buscar proyecto, promotor o ubicación",
     "appBadge": "App móvil",
     "appSearch": "Buscar inmuebles",
     "appSearchHint": "Encuentra tu propiedad ideal",

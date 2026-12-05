@@ -27,6 +27,7 @@ import { saveChild, removeChild } from "./entities.js";
 import { saveUnits, createListing, refreshLinked } from "./inventory.js";
 import { mirrorProjectMedia } from "./workspace-bridge.js";
 import { availability } from "./validation.js";
+import { validateWizardSubmission } from "./wizard-submission.js";
 
 export const projectsRouter: ExpressRouter = Router();
 const r = projectsRouter;
@@ -48,7 +49,7 @@ r.get(
       ...(s.role === "BUILDER"
         ? { builderProfile: { profile: { userId: s.userId } } }
         : {}),
-      moderation: q.moderation,
+      moderation: q.moderation || {not: "ARCHIVED"},
       ...(q.search
         ? { name: { contains: q.search, mode: "insensitive" } }
         : {}),
@@ -68,6 +69,9 @@ r.get(
           publication: true,
           constructionStatus: true,
           revision: true,
+          createdAt: true,
+          workspace: {select: {updatedAt: true, events: {orderBy: {createdAt: "desc"}, take: 1, select: {createdAt: true}}}},
+          media: {where: {category: "Cover"}, take: 1, orderBy: {sortOrder: "asc"}, select: {url: true}},
           step: true,
           cityName: true,
           builderProfile: { select: { brandName: true } },
@@ -75,7 +79,10 @@ r.get(
         },
       }),
     ]);
-    sendSuccess(res, { items, total, page: q.page });
+    sendSuccess(res, { items: items.map(item => {
+      const lastChange=item.workspace.events[0]?.createdAt;
+      return {...item, updatedAt: lastChange && lastChange > item.workspace.updatedAt ? lastChange : item.workspace.updatedAt};
+    }), total, page: q.page });
   }),
 );
 r.get(
@@ -172,7 +179,7 @@ r.post(
   asyncHandler(async (req, res) => {
     const s = req.session!,
       v = parseInput(
-        z.object({ name, builderUserId: name.optional() }).strict(),
+        z.object({ name, builderUserId: name.optional(), requestId: z.string().uuid().optional() }).strict(),
         req.body,
       );
     let owner = s.userId,
@@ -203,6 +210,22 @@ r.post(
       profileId = profile.profileId;
     }
     const p = await prisma.$transaction(async (tx) => {
+      // An account-scoped retry key lets the posting wizard recover a lost
+      // response without creating a second project. Older clients need no key.
+      const requestKey = v.requestId
+        ? `builder-project:${s.userId}:${owner}:${v.requestId}`
+        : null;
+      if (requestKey) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestKey},0))::text`;
+        const previous = await tx.workspaceItem.findUnique({
+          where: { tenantId_enquiryRequestKey: { tenantId: s.tenantId, enquiryRequestKey: requestKey } },
+          select: { id: true },
+        });
+        if (previous) {
+          await access(tx, s, previous.id);
+          return tx.builderProject.findUniqueOrThrow({ where: { id: previous.id } });
+        }
+      }
       const item = await tx.workspaceItem.create({
         data: {
           tenantId: s.tenantId,
@@ -211,6 +234,7 @@ r.post(
           title: v.name,
           status: "DRAFT",
           data: { projectName: v.name },
+          enquiryRequestKey: requestKey,
         },
       });
       const project = await tx.builderProject.create({
@@ -248,7 +272,7 @@ r.get(
           towers: { orderBy: { sortOrder: "asc" } },
           configurations: {
             orderBy: { sortOrder: "asc" },
-            include: { category: true, type: true, areaUnit: true },
+            include: { category: true, type: true, areaUnit: true, _count: { select: { units: true, plans: true } } },
           },
           amenities: { include: { master: true } },
           specifications: { orderBy: { sortOrder: "asc" } },
@@ -474,10 +498,29 @@ r.post(
           ]),
           reason: z.string().trim().max(2000).optional(),
           verifyRegistration: z.boolean().optional(),
+          wizardSubmission: z.boolean().optional(),
+          declaration: z.boolean().optional(),
+          submissionId: z.string().uuid().optional(),
         })
         .strict(),
       req.body,
     );
+    if (s.role !== "ADMIN" && v.verifyRegistration !== undefined)
+      throw new ApiError(403, "ADMIN_REQUIRED", "Admin review is required.");
+    const replay = async () => {
+      const project = await access(prisma, s, id);
+      if (!v.submissionId || !v.wizardSubmission) return null;
+      const previous = await prisma.workspaceEvent.findFirst({
+        where: { itemId: id, tenantId: s.tenantId, actorId: s.userId,
+          action: "PROJECT_PENDING_REVIEW", metadata: { path: ["submissionId"], equals: v.submissionId } },
+        select: { id: true },
+      });
+      return previous ? { revision: project.revision, result: { status: project.workspace.status }, replayed: true } : null;
+    };
+    if (v.wizardSubmission && (v.status !== "PENDING_REVIEW" || !v.declaration || !v.submissionId))
+      throw invalid("declaration", "Confirm that the information is accurate and you are authorised to list this project.");
+    const previous = await replay();
+    if (previous) { sendSuccess(res, previous); return; }
     const response = await mutate(
       s,
       id,
@@ -517,20 +560,21 @@ r.post(
           CHANGES_REQUESTED: ["PENDING_REVIEW", "ARCHIVED"],
           REJECTED: ["PENDING_REVIEW", "ARCHIVED"],
           PENDING_REVIEW: [
+            "ARCHIVED",
             "APPROVED",
             "PUBLISHED",
             "REJECTED",
             "CHANGES_REQUESTED",
             "SUSPENDED",
           ],
-          APPROVED: ["PUBLISHED", "SUSPENDED"],
+          APPROVED: ["PUBLISHED", "SUSPENDED", "ARCHIVED"],
           PUBLISHED: ["SUSPENDED", "ARCHIVED"],
           SUSPENDED: ["PENDING_REVIEW", "ARCHIVED"],
         };
         if (
           s.role !== "ADMIN" &&
           (!["PENDING_REVIEW", "ARCHIVED"].includes(v.status) ||
-            current === "SUSPENDED" ||
+            (current === "SUSPENDED" && v.status !== "ARCHIVED") ||
             v.verifyRegistration !== undefined)
         )
           throw new ApiError(
@@ -557,6 +601,9 @@ r.post(
               "completion",
               "Complete " + checks.missingSections.join(", ") + ".",
             );
+          if (v.wizardSubmission) {
+            await validateWizardSubmission(tx, p);
+          }
         }
         if (
           v.verifyRegistration &&
@@ -593,10 +640,17 @@ r.post(
         await event(tx, p, s.userId, "PROJECT_" + v.status, current, v.status, {
           reason: v.reason ?? "",
           registrationVerified: v.verifyRegistration ?? p.regulatoryVerified,
+          ...(v.wizardSubmission ? { declaration: true, submissionId: v.submissionId!, source: "five-step-wizard" } : {}),
         });
         return { status: v.status };
       },
-    );
+    ).catch(async (error: unknown) => {
+      if (error instanceof ApiError && error.code === "PROJECT_CHANGED") {
+        const recovered = await replay();
+        if (recovered) return recovered;
+      }
+      throw error;
+    });
     sendSuccess(res, response);
   }),
 );

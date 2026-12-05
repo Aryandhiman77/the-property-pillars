@@ -1,6 +1,6 @@
 "use client";
 
-import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
+import {MaterialInput} from "@/components/ui/material-fields";
 import Slider from "@mui/material/Slider";
 import MuiButton from "@mui/material/Button";
 import Table from "@mui/material/Table";
@@ -12,7 +12,7 @@ import TableRow from "@mui/material/TableRow";
 import {ArrowUpRight, Calculator, ChevronDown, Table2} from "lucide-react";
 import {useTranslations} from "next-intl";
 import {useId, useMemo, useState, type CSSProperties} from "react";
-import {listingCurrencies} from "@/config/listing-geography";
+import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
 import {fieldAttributes} from "@/lib/form-validation";
 import {calculateLoanSchedule, defaultLoanTerms, loanRangeLabels, principalRange} from "./loan-schedule";
 import styles from "./loan-calculator.module.css";
@@ -57,14 +57,14 @@ function readValue(name: LoanField, text: string) {
   return pattern.test(normalized) && value >= min && value <= max ? value : null;
 }
 
-export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initialRange, homepage = false}: {
-  locale: string; headingAs?: "h2" | "h3"; amount?: string; initialRange: ReturnType<typeof loanRangeLabels>; homepage?: boolean;
+export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initialRange, homepage = false, showBankOffers=true}: {
+  locale: string; headingAs?: "h2" | "h3"; amount?: string; initialRange: ReturnType<typeof loanRangeLabels>; homepage?: boolean;showBankOffers?:boolean;
 }) {
   const t = useTranslations("Site");
   const id = useId();
   const [loan, setLoan] = useState(() => ({...initialLoan, principalAmount: readValue("principalAmount", amount ?? "") ?? initialLoan.principalAmount}));
   const [drafts, setDrafts] = useState<Partial<Record<LoanField, string>>>({});
-  const [currency, setCurrency] = useState(initialRange.currency);
+  const {currency}=useLocationCurrency();
   const [showSchedule, setShowSchedule] = useState(false);
   const [period, setPeriod] = useState<"yearly" | "monthly">("yearly");
 
@@ -120,9 +120,7 @@ export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initi
             <label className={styles.currency}>
               {t("currency")}
               <span>
-                <MaterialSelect name="currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
-                  {listingCurrencies.map(({value, label}) => <option key={value} value={value} title={label}>{value}</option>)}
-                </MaterialSelect>
+                <LocationCurrency name="currency"/>
               </span>
             </label>
           </div>
@@ -242,6 +240,6 @@ export function LoanCalculator({locale, headingAs: Heading = "h2", amount, initi
       </div>
       {!homepage && <HomeLoanMarquee />}
     </div>
-    {!homepage && <BankOfferComparison principal={currency === "INR" ? loan.principalAmount : undefined} />}
+    {!homepage && showBankOffers && <BankOfferComparison principal={currency === "INR" ? loan.principalAmount : undefined} />}
   </>);
 }

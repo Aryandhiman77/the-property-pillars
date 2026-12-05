@@ -680,9 +680,15 @@ export function BillingView({role, memberName, collections, onSessionExpired}: B
       </header>
 
       {isAdmin && <PlanAdmin/>}
-      {catalog?.balance && <section className={styles.plansPanel}>
-        <h2>Property posting credits</h2><p><strong>{catalog.balance.remaining} available</strong> &middot; {catalog.balance.freeRemaining} free remaining &middot; {catalog.balance.posted} properties submitted</p>
-        {catalog.balance.active.map(grant=><p key={grant.orderId}><strong>{grant.name}</strong> &middot; Expires {dateTime(grant.endsAt)}{grant.type==="POSTING_CREDITS" && ` / ${grant.remaining} credits left`}</p>)}
+      {catalog?.balance && <section className={styles.creditsPanel} aria-labelledby="posting-credits-title">
+        <div className={styles.creditsIntro}><span><WalletCards size={24} aria-hidden="true"/></span><div><h2 id="posting-credits-title">Property posting credits</h2><p>Ready for your next property listing.</p></div></div>
+        <dl className={styles.creditsStats}>
+          <div><dt>Available credits</dt><dd>{catalog.balance.remaining}</dd></div>
+          <div><dt>Free remaining</dt><dd>{catalog.balance.freeRemaining}</dd></div>
+          <div><dt>Properties submitted</dt><dd>{catalog.balance.posted}</dd></div>
+        </dl>
+        <Link className={styles.postProperty} href={pathname.replace(/\/dashboard\/?$/,"/post-property")}>Post property <span aria-hidden="true">↗</span></Link>
+        {catalog.balance.active.length>0&&<ul className={styles.creditGrants}>{catalog.balance.active.map(grant=><li key={grant.orderId}><strong>{grant.name}</strong><span>Expires {dateTime(grant.endsAt)}{grant.type==="POSTING_CREDITS" && ` / ${grant.remaining} credits left`}</span></li>)}</ul>}
       </section>}
       {ordersState === "loading" ? <SkeletonStatus className={styles.metrics} label="Loading billing summary">
         {[0, 1, 2, 3].map((index) => <div className={styles.metricSkeleton} aria-hidden="true" key={index}><Skeleton /><Skeleton /></div>)}
@@ -702,7 +708,7 @@ export function BillingView({role, memberName, collections, onSessionExpired}: B
       ) : null}
 
       {!isAdmin ? (
-        <div className={styles.purchaseGrid}>
+        <div className={styles.purchaseGrid} data-empty={catalog?.plans.length===0||undefined}>
           <section className={styles.plansPanel} aria-labelledby="plans-title">
             <div className={styles.sectionHeading}>
               <div><p>Available for your role</p><h2 id="plans-title">Plans</h2></div>
@@ -731,12 +737,12 @@ export function BillingView({role, memberName, collections, onSessionExpired}: B
               </div>
             )}
             {fieldErrors.priceId && <small className={styles.fieldError} id="billing-plan-error" role="alert">{fieldErrors.priceId}</small>}
-            {catalog && !catalog.checkoutAvailable ? (
+            {catalog && catalog.plans.length>0 && !catalog.checkoutAvailable ? (
               <div className={styles.checkoutUnavailable}><CircleAlert size={17} /><span><strong>Checkout unavailable</strong> Payment settings are not configured. No payment can be started right now.</span></div>
             ) : null}
           </section>
 
-          <section className={styles.checkoutPanel} aria-labelledby="checkout-title">
+          {(!catalog||catalog.plans.length>0||featureInvoiceId)&&<section className={styles.checkoutPanel} aria-labelledby="checkout-title">
             <div className={styles.sectionHeading}>
               <div><p>Secure order</p><h2 id="checkout-title">Billing details</h2></div>
               <CreditCard size={20} aria-hidden="true" />
@@ -851,7 +857,7 @@ export function BillingView({role, memberName, collections, onSessionExpired}: B
             ) : (
               <div className={styles.emptyCompact}><CreditCard size={24} /><strong>Select an available plan</strong><p>Its exact amount and billing form will appear here.</p></div>
             )}
-          </section>
+          </section>}
         </div>
       ) : null}
 

@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "সামগ্রী, বিভাগ বা ব্র্যান্ড খুঁজুন",
+    "searchProfessionalsPlaceholder": "পেশাদার, পরিষেবা বা স্থান খুঁজুন",
+    "searchDealersPlaceholder": "ডিলার, এজেন্সি বা স্থান খুঁজুন",
+    "searchJobsPlaceholder": "চাকরি, কোম্পানি বা স্থান খুঁজুন",
+    "searchWorkersPlaceholder": "কর্মী, কাজের ধরন বা স্থান খুঁজুন",
+    "searchProjectsPlaceholder": "প্রকল্প, নির্মাতা বা স্থান খুঁজুন",
     "appBadge": "মোবাইল অ্যাপ",
     "appSearch": "সম্পত্তি খুঁজুন",
     "appSearchHint": "দ্রুত পছন্দের সম্পত্তি খুঁজুন",

@@ -20,10 +20,18 @@ export function SidebarAccount({locale, close}: {locale: string; close: () => vo
   const session = useMarketplaceSession();
   const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace>();
+  const [profileCover,setProfileCover]=useState<{session:typeof session;url:string}>();
+  const [failedCover,setFailedCover]=useState("");
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
     apiRequest<Workspace>("/workspace", {signal: controller.signal}).then(setWorkspace).catch(() => {});
+    if(session.role!=="ADMIN")apiRequest<{files:{id:string;field:string;visibility:string}[]}>("/profiles/me",{signal:controller.signal})
+      .then(profile=>{
+        if(controller.signal.aborted)return;
+        const cover=profile.files.find(file=>file.field==="cover"&&file.visibility==="PUBLIC");
+        setProfileCover({session,url:cover?imageSource("/api/v1/profiles/files/"+cover.id):""});
+      }).catch(()=>{});
     return () => controller.abort();
   }, [session]);
   if (!session) return <Link className={ui.accountBanner} href={loginHref(locale)} onClick={close}>
@@ -32,7 +40,9 @@ export function SidebarAccount({locale, close}: {locale: string; close: () => vo
     <span className={ui.accountArrow}><ArrowRight aria-hidden="true"/></span>
   </Link>;
   const logo = imageSource(session.logoUrl);
-  return <div className={ui.accountCard}>
+  const cover=profileCover?.session===session&&profileCover.url!==failedCover?profileCover.url:"";
+  return <div className={ui.accountCard} data-cover={cover?true:undefined}>
+    {cover&&<Image className={ui.accountCover} src={cover} alt="" fill sizes="(max-width:700px) 90vw,600px" unoptimized onError={()=>setFailedCover(cover)}/>}
     <BuyerIdentity name={session.name} roleLabel={roleConfigs[session.role].label}
       avatar={logo ? <Image src={logo} alt="" fill sizes="36px" unoptimized /> : session.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
       summary={buyerSummary(workspace?.collections ?? [], new Date())} ready={Boolean(workspace)} close={null}

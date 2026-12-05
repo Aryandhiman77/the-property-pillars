@@ -1,6 +1,7 @@
 "use client";
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
+import {LocationCurrency} from "@/components/ui/location-currency";
 import MuiButton from "@mui/material/Button";
 import { useId } from "react";
 import { MasterSelect, type Option } from "@/features/profiles/controls";
@@ -48,7 +49,9 @@ export function ProjectFields({
           if (cat && cat.code !== "RESIDENTIAL") return null;
         }
         let input;
-        if (f.master) {
+        if (f.key==="currency") {
+          input=<LocationCurrency name={f.key} id={id} value={str} onChange={set} label={f.label} countryCode={known.find(option=>option.id===(values.countryId||project.countryId))?.code||undefined}/>;
+        } else if (f.master) {
           const parent = String(
             (f.parent && values[f.parent]) ||
               (f.key === "cityId" ? values.countryId : "") ||

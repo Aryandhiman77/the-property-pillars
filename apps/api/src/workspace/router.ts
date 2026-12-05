@@ -1,6 +1,8 @@
 import {lockFeaturedOrder,shiftFeaturedOrder} from './featured-order.js';
 import {propertyCompletion} from "@the-property-pillar/contracts";
 import {publicBusinessProfiles} from "../profiles/public.js";
+import {publicBuilderCardDetails, publicDealerCardDetails, type DealerCardDetails} from "../profiles/dealer-cards.js";
+import {recordMobileReveal,propertyContactDetails} from "./contact-reveals.js";
 import {Prisma, WorkspaceCollection, type EntitlementType} from "@prisma/client";
 import {Router, type NextFunction, type Response} from "express";
 import {z} from "zod";
@@ -33,9 +35,11 @@ import {prepareMaterialData, quotingRfqStatuses, vendorRfqIds} from "./material-
 import {applyCatalogLocation, defaultListingCountry, listingCountry, listingCurrency, validateListingPostalCode} from "./listing-geography.js";
 import {areaContainsLandmark, nearbyLandmarks, propertyNearbyArea} from "./property-nearby.js";
 import {propertySuggestions} from "./property-suggestions.js";
+import {propertyAmenityOptions,propertyFacetOptions,propertyFacetQuery} from "./property-facets.js";
 import {propertyViewCounts} from "./property-views.js";
 import {listingProfile, sharedBusinessContact, listingContactChannels} from "./listing-profile.js";
 import {publicPropertyPosters} from "./property-posters.js";
+import {serviceAdvertiserProfile} from "./service-advertiser-profile.js";
 import {normalizePropertyKitchen} from "./property-content.js";
 import {mapLocationSchema} from "./map-location.js";
 import {squareFeet,directoryFacets, placeFilter, placeQuery, propertyBudgetFilter, propertyPricePerSqft, propertyTypeFilter} from "./search-filters.js";
@@ -300,7 +304,7 @@ export function toDto(item: {
     ...(item.collection==="PROPERTIES" && canEditContent!==undefined?{completion:propertyCompletion(item.title,item.description,asJsonObject(item.data))}:{}),
     ...(item.collection === "PROPERTIES" ? {featured: item.featuredOrder !== null, featuredOrder: item.featuredOrder} : {}),
     ...(allowedNextStatuses ? {allowedNextStatuses} : {}),
-    ...(canEditContent !== undefined ? {canEditContent} : {}),
+    ...(canEditContent !== undefined ? {canEditContent:canEditContent&&asJsonObject(item.data).source!=="CONTACT_REVEAL"} : {}),
     ...(latestReview ? {latestReview} : {}),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString()
@@ -357,6 +361,7 @@ function workspaceDataFor(
   config: CollectionConfig
 ) {
   const data = asJsonObject(item.data);
+  if(config.key==="jobApplications"&&session.role==="ADMIN")return {...data,contactAccountId:item.ownerId};
   if (session.role === "ADMIN" || item.ownerId === session.userId || item.targetUserId === session.userId) {
     if (config.key === "materialProducts" || config.key === "materialRfqs") {
       const ids = Array.isArray(data.deliveryCityIds) ? data.deliveryCityIds : [data.cityId];
@@ -531,6 +536,27 @@ router.get("/workspace/propertyInquiries/:id", asyncRoute(async (req, res) => {
   if (!item) throw new WorkspaceHttpError(404, "Property enquiry not found.");
   sendSuccess(res, toDto(item, workspaceDataFor(item, session, config), allowedNextStatuses(config, item, session),
     item.ownerId === session.userId && canEditStatus(config.key, item.status)));
+}));
+
+router.get("/workspace/archived", asyncRoute(async (req, res) => {
+  const session = getSession(req);
+  assertTenantSession(session);
+  const query = z.object({page: z.coerce.number().int().positive().default(1), search: z.string().trim().max(160).default("")}).parse(req.query);
+  const configs = Object.values(collectionConfigs).filter(config => config.visibleRoles.includes(session.role));
+  const where: Prisma.WorkspaceItemWhereInput = {
+    tenantId: session.tenantId, status: "ARCHIVED",
+    collection: {in: configs.map(config => config.dbCollection as WorkspaceCollection)},
+    ...(session.role === "ADMIN" ? {} : {OR: [{ownerId: session.userId}, {targetUserId: session.userId}]}),
+    ...(query.search ? {title: {contains: query.search, mode: "insensitive"}} : {}),
+  };
+  const [total, items] = await workspacePrisma.$transaction([
+    workspacePrisma.workspaceItem.count({where}),
+    workspacePrisma.workspaceItem.findMany({where, orderBy: [{updatedAt: "desc"}, {id: "asc"}], take: 20, skip: (query.page - 1) * 20,
+      select: {id: true, title: true, collection: true, status: true, createdAt: true, updatedAt: true,
+        events: {where: {toStatus: "ARCHIVED"}, orderBy: {createdAt: "desc"}, take: 1, select: {createdAt: true}}}}),
+  ]);
+  res.json({data: {total, page: query.page, items: items.map(({events,...item}) => ({...item, archivedAt: events?.[0]?.createdAt ?? item.updatedAt,
+    collectionLabel: configs.find(config => config.dbCollection === item.collection)?.label ?? "Record"}))}});
 }));
 
 router.get(
@@ -758,6 +784,7 @@ router.patch(
     const galleryOnly = isOwner && config.key === "properties" && item.status === "PUBLISHED" &&
       (!body.status || body.status === item.status) && dataOnly && Array.isArray(clientPatchData.mediaUrls);
     const updatesContent = body.title !== undefined || body.description !== undefined || body.data !== undefined;
+    if(updatesContent&&asJsonObject(item.data).source==="CONTACT_REVEAL")throw new WorkspaceHttpError(409,"Contact-view inquiry details are read-only. Use status updates and internal notes instead.");
     const requiresReview = (isOwner || isAdmin) && (config.key === "builderProjects" || (isOwner && ["properties","materialProducts"].includes(config.key))) && updatesContent && !galleryOnly && !privacyOnlyPatch &&
       (!body.status || body.status === item.status) && ["PUBLISHED", "APPROVED"].includes(item.status);
     const nextStatus = requiresReview ? "PENDING_REVIEW" : body.status ?? item.status;
@@ -1068,7 +1095,7 @@ router.get(
     if (!item) throw new WorkspaceHttpError(404, "Account item not found");
 
     const events = await workspacePrisma.workspaceEvent.findMany({
-      where: {tenantId: session.tenantId, itemId: item.id},
+      where: {tenantId: session.tenantId, itemId: item.id,action:{not:"INTERNAL_NOTE"}},
       orderBy: {createdAt: "desc"},
       take: 50,
       select: {
@@ -1100,7 +1127,7 @@ router.get(
   })
 );
 
-router.get(
+router.post(
   "/public/properties/:id/contact",
   requireSessionMiddleware,
   asyncRoute(async (req, res) => {
@@ -1111,7 +1138,7 @@ router.get(
         id: routeParam(req.params.id, "id"), tenantId: session.tenantId,
         collection: "PROPERTIES", status: "PUBLISHED", publicAt: {not: null},
       },
-      select: {ownerId:true, data:true}
+      select: {ownerId:true, data:true,title:true}
     });
     const data = property && asJsonObject(property.data);
     const channels = property && data && listingContactChannels(property.ownerId ?? "", data, asJsonObject(data.sourceListing as Prisma.JsonValue).relatedBusinessContacts, true);
@@ -1119,8 +1146,10 @@ router.get(
       ? await sharedBusinessContact(session.tenantId,property.ownerId) : undefined;
     const phone = channels?.phone || business?.phone;
     if (!phone) throw new WorkspaceHttpError(404, "Contact details are unavailable. Send an enquiry to request access.");
+    const inquiry=property?.ownerId?await recordMobileReveal(session,property.ownerId,routeParam(req.params.id,"id"),property.title,String(req.query.locale||"en")):undefined;
+    const details=await propertyContactDetails(session.tenantId,routeParam(req.params.id,"id"));
     res.set("Cache-Control", "private, no-store");
-    sendSuccess(res, {phone});
+    sendSuccess(res, {phone,...details,inquiryId:inquiry?.id,contactFeedback:inquiry?asJsonObject(inquiry.data).contactFeedback:undefined});
   })
 );
 
@@ -1138,7 +1167,7 @@ async function publicTenantId(req: WorkspaceRequest) {
 router.get("/public/top-builders", asyncRoute(async (req,res) => {
   const tenantId = await publicTenantId(req);
   if (!tenantId) {sendSuccess(res, []); return;}
-  const rows = await workspacePrisma.$queryRaw`
+  const rows = await workspacePrisma.$queryRaw<{id:string}[]>`
     SELECT u.id, u."fullName" AS name, u."profileLogoUrl" AS logo, count(*)::int AS count,
       (array_agg(w.data->'mediaUrls'->>0 ORDER BY w."publicAt" DESC)
         FILTER (WHERE NULLIF(w.data->'mediaUrls'->>0,'') IS NOT NULL))[1] AS cover,
@@ -1153,24 +1182,26 @@ router.get("/public/top-builders", asyncRoute(async (req,res) => {
     WHERE w."tenantId" = ${tenantId} AND w.collection = 'PROPERTIES' AND w.status = 'PUBLISHED'
       AND w."publicAt" IS NOT NULL AND u.role = 'BUILDER' AND u.status = 'ACTIVE'
     GROUP BY u.id ORDER BY count(*) DESC, u."fullName", u.id LIMIT 12`;
-  sendSuccess(res, rows);
+  const cards=await publicBuilderCardDetails(tenantId,rows.map(row=>row.id));
+  sendSuccess(res, rows.map(row=>({...row,...cards.get(row.id)})));
 }));
 
 router.get("/public/listing-profiles/:owner", asyncRoute(async (req,res) => {
   const tenantId = await publicTenantId(req);
-  const profile = tenantId && await listingProfile(tenantId,routeParam(req.params.owner,"owner"));
+  const owner=routeParam(req.params.owner,"owner");
+  const profile = tenantId && (await serviceAdvertiserProfile(tenantId,owner)??await listingProfile(tenantId,owner));
   if (!profile) throw new WorkspaceHttpError(404,"This advertiser has no published properties.");
   sendSuccess(res,profile);
 }));
 
-router.get("/public/listing-profiles/:owner/contact/:listing",requireSessionMiddleware,asyncRoute(async (req,res) => {
+router.post("/public/listing-profiles/:owner/contact/:listing",requireSessionMiddleware,asyncRoute(async (req,res) => {
   const session = getSession(req);
   assertTenantSession(session);
   res.set("Cache-Control","private, no-store");
   const ownerId = routeParam(req.params.owner,"owner");
   const listing = await workspacePrisma.workspaceItem.findFirst({where:{id:routeParam(req.params.listing,"listing"),
     ownerId,owner:{status:"ACTIVE"},tenantId:session.tenantId,collection:"PROPERTIES",status:"PUBLISHED",publicAt:{not:null}},
-    select:{data:true}});
+    select:{data:true,title:true}});
   if (!listing) throw new WorkspaceHttpError(404,"Listing unavailable.");
   const data = asJsonObject(listing.data);
   const channels = listingContactChannels(ownerId,data,asJsonObject(data.sourceListing as Prisma.JsonValue).relatedBusinessContacts,true);
@@ -1178,7 +1209,9 @@ router.get("/public/listing-profiles/:owner/contact/:listing",requireSessionMidd
   const phone = business.phone || channels.phone;
   const whatsapp = business.whatsapp || channels.whatsapp;
   if (!phone && !whatsapp) throw new WorkspaceHttpError(404,"Send an enquiry to request contact.");
-  sendSuccess(res,{phone,whatsapp});
+  const inquiry=await recordMobileReveal(session,ownerId,routeParam(req.params.listing,"listing"),listing.title,String(req.query.locale||"en"));
+  const details=await propertyContactDetails(session.tenantId,routeParam(req.params.listing,"listing"));
+  sendSuccess(res,{phone,whatsapp,...details,inquiryId:inquiry?.id,contactFeedback:inquiry?asJsonObject(inquiry.data).contactFeedback:undefined});
 }));
 
 router.get("/public/properties/suggestions", asyncRoute(async (req, res) => {
@@ -1202,6 +1235,19 @@ router.get("/public/properties/categories", asyncRoute(async (req, res) => {
   sendSuccess(res, Object.fromEntries(counts));
 }));
 
+router.get("/public/properties/facet-options", asyncRoute(async (req,res)=>{
+  const query=propertyFacetQuery.parse(req.query);
+  const tenantId=await publicTenantId(req);
+  sendSuccess(res,tenantId?await propertyFacetOptions(tenantId,query):{items:[],counts:{},next:null});
+}));
+
+router.get("/public/properties/amenities",asyncRoute(async(req,res)=>{
+  const tenantId=await publicTenantId(req);
+  const scope=propertyFacetQuery.parse({...req.query,field:"localityName"});
+  const entries=tenantId?await propertyAmenityOptions(tenantId,scope):[];
+  sendSuccess(res,entries);
+}));
+
 router.get("/public/:collection/facets", asyncRoute(async (req, res) => {
   const alias = routeParam(req.params.collection, "collection");
   const config = publicAliasToCollection[alias];
@@ -1216,7 +1262,9 @@ router.get("/public/:collection/facets", asyncRoute(async (req, res) => {
       CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(loc.value)='array' THEN loc.value ELSE '[]'::jsonb END) place
       WHERE loc.key IN ('deliveryCities','citiesServed','serviceAreas') AND lower(place.value)=lower(${city})))
     ` : Prisma.empty;
-  const facets = directoryFacets[alias] ?? {};
+  const facets = {...directoryFacets[alias]};
+  // Long option lists use the paged endpoint, rather than downloading the entire catalog.
+  if(alias==="properties"){delete facets.localityName;delete facets.projectName;}
   const values: Record<string,string[]> = {};
   if (Object.keys(facets).length) {
     const rows = await workspacePrisma.$queryRaw<{key:string; value:string}[]>`
@@ -1236,11 +1284,9 @@ router.get("/public/:collection/facets", asyncRoute(async (req, res) => {
     values.postedBy = sources.flatMap(row => row.source ? [row.source] : []);
     const amenities = await workspacePrisma.propertyAmenity.findMany({where:{property:published}, distinct:["masterId"], select:{master:{select:{code:true}}}});
     values.amenity = amenities.map(row => row.master.code);
-    const builders = await workspacePrisma.builderProfile.findMany({
-      where: {brandName: {not: null}, properties: {some: published}},
-      select: {brandName: true}, distinct: ["brandName"], orderBy: {brandName: "asc"}, take: 60,
-    });
-    values.builderName = builders.flatMap(builder => builder.brandName ? [builder.brandName] : []);
+    const pages=await Promise.all((["localityName","projectName","builderName"] as const).map(field=>
+      propertyFacetOptions(tenantId,propertyFacetQuery.parse({...req.query,field}))));
+    for(const [index,field] of ["localityName","projectName","builderName"].entries())values[field]=pages[index]!.items;
   }
   sendSuccess(res, values);
 }));
@@ -1267,7 +1313,7 @@ router.get(
       return code === defaultListingCountry ? {OR: [match, {data: {path: ["countryCode"], equals: Prisma.AnyNull}}]} : match;
     }
     const propertyFilters: Prisma.WorkspaceItemWhereInput[] = [];
-    if (config.key === "properties" && query.advertiser) propertyFilters.push({ownerId:query.advertiser,owner:{status:"ACTIVE"}});
+    if (query.advertiser) propertyFilters.push({ownerId:query.advertiser,owner:{status:"ACTIVE"}});
     if (!query.item && query.place.length) propertyFilters.push({OR: query.place.map((place) => placeFilter(place, config.key))});
     if (!query.item && config.key !== "properties") {
       const filtersByCollection: Partial<Record<CollectionKey, Record<string, string | undefined>>> = {
@@ -1360,8 +1406,12 @@ router.get(
       if (query.budget) propertyFilters.push(propertyBudgetFilter(query.budget));
       if (query.minPrice !== undefined) propertyFilters.push({property:{OR:[{price:{gte:query.minPrice}},{priceMode:"RANGE",maxPrice:{gte:query.minPrice}}]}});
       if (query.maxPrice !== undefined) propertyFilters.push({property:{price:{lte:query.maxPrice}}});
-      if (query.projectName) propertyFilters.push({OR: query.projectName.map(name=>({data:{path:["projectOrSociety"],equals:name}}))});
-      if (query.localityName) propertyFilters.push({OR: query.localityName.map(name=>({data:{path:["locality"],equals:name}}))});
+      if (query.projectName) propertyFilters.push({OR: query.projectName.flatMap(name=>[
+        {data:{path:["projectOrSociety"],equals:name}},{data:{path:["projectName"],equals:name}},{property:{project:{name}}},
+      ])});
+      if (query.localityName) propertyFilters.push({OR: query.localityName.flatMap(name=>[
+        {data:{path:["locality"],equals:name}},{data:{path:["localityName"],equals:name}},{property:{localityName:name}},
+      ])});
       if (query.builderName) propertyFilters.push({property: {builderProfile: {brandName: {in: query.builderName}}}});
       if (query.bedrooms !== undefined) propertyFilters.push({OR: query.bedrooms.map(choice=>({data:{path:["bedrooms"], ...(choice==="5+"?{gte:5}:{equals:Number(choice)})}}))});
       if (query.construction) propertyFilters.push({data: {path: ["constructionStatus"], equals: query.construction}});
@@ -1374,7 +1424,10 @@ router.get(
           : exact);
       }
       if(query.postedBy)propertyFilters.push({property:{source:query.postedBy}});
-      for(const code of new Set(query.amenity?.split(",").filter(Boolean)))propertyFilters.push({property:{amenities:{some:{master:{code}}}}});
+      for(const code of new Set(query.amenity?.split(",").filter(Boolean)))propertyFilters.push({OR:[
+        {property:{amenities:{some:{master:{code}}}}},
+        {data:{path:["amenities"],array_contains:[code]}},
+      ]});
       if(query.floor!==undefined)propertyFilters.push({data:{path:["floorNumber"],equals:query.floor}});
       if(query.possessionBy)propertyFilters.push({property:{possessionDate:{lte:query.possessionBy}}});
       if(query.verifiedSeller)propertyFilters.push({property:{OR:[{ownerProfile:{profile:{verification:"VERIFIED"}}},{dealerProfile:{profile:{verification:"VERIFIED"}}},{builderProfile:{profile:{verification:"VERIFIED"}}}]}});
@@ -1641,27 +1694,23 @@ router.get(
       propertyViewCounts(displayed.map(({id}) => id)),
       publicPropertyPosters(tenantId, displayed.flatMap(({ownerId}) => ownerId ? [ownerId] : []), Boolean(query.item)),
     ]) : [null, null];
-    const dealerIds = featuredDealersOnly ? [...new Set(visible.flatMap(({ownerId}) => ownerId ? [ownerId] : []))] : [];
-    const [dealers, dealerListings, dealerEnquiries] = dealerIds.length ? await Promise.all([
+    const dealerIds = isDealer ? [...new Set(visible.flatMap(({ownerId}) => ownerId ? [ownerId] : []))] : [];
+    const [dealers, dealerCards, dealerEnquiries] = dealerIds.length ? await Promise.all([
       workspacePrisma.user.findMany({
-        where: {tenantId, id: {in: dealerIds}}, select: {id: true, fullName: true, createdAt: true, profileLogoUrl: true},
+        where: {tenantId, id: {in: dealerIds},status:"ACTIVE"}, select: {id: true, fullName: true, createdAt: true, profileLogoUrl: true},
       }),
-      workspacePrisma.workspaceItem.groupBy({
-        by: ["ownerId"], where: {tenantId, collection: "PROPERTIES", status: "PUBLISHED", publicAt: {not: null}, ownerId: {in: dealerIds}},
-        _count: true,
-      }),
+      publicDealerCardDetails(tenantId,dealerIds),
       workspacePrisma.workspaceItem.groupBy({
         by: ["targetUserId"], where: {tenantId, collection: "PROPERTY_INQUIRIES", targetUserId: {in: dealerIds},
           status: {notIn: ["SPAM", "REJECTED"]}, createdAt: {gte: new Date(now.getTime() - 7 * 86_400_000)}},
         _count: true,
       }),
-    ]) : [[], [], []];
+    ]) : [[], new Map<string,DealerCardDetails>(), []];
     const productDetails = query.item && config.key==="materialProducts" ? await workspacePrisma.materialProduct.findMany({
       where:{tenantId,id:{in:visible.map(i=>i.id)}},select:{id:true,subcategory:{select:{name:true}},category:{select:{name:true}},unit:{select:{name:true}},
       specifications:{select:{value:true,definition:{select:{name:true,unit:true}}},orderBy:{definition:{sortOrder:"asc"}}}}}):[];
     const businessCards=await publicBusinessProfiles(tenantId,config.key,query.item || isDealer ? visible.flatMap(i=>i.ownerId?[i.ownerId]:[]):[]);
     const dealerById = new Map(dealers.map((dealer) => [dealer.id, dealer]));
-    const listingCount = new Map(dealerListings.map(({ownerId, _count}) => [ownerId, _count]));
     const enquiryCount = new Map(dealerEnquiries.map(({targetUserId, _count}) => [targetUserId, _count]));
     const selectedPropertyOwner = query.item && config.key==="properties" ? visible[0]?.ownerId : null;
     const selectedContact = selectedPropertyOwner ? await sharedBusinessContact(tenantId,selectedPropertyOwner) : undefined;
@@ -1678,16 +1727,31 @@ router.get(
         safeData.technicalSpecs=product.specifications.map(s=>({name:s.definition.name,unit:s.definition.unit,value:s.value}));}
       const business=businessCards.get(item.ownerId??"");
       if(business)safeData.businessProfile=business;
+      if(["serviceProfiles","workerProfiles","materialProducts"].includes(config.key))safeData.advertiserId=item.ownerId;
       if (isDealer) safeData.pro = proIds.has(item.ownerId ?? "");
       if (directoryFeatures.has(config.key)) safeData.featured = hasPlacement(item);
       if (isDealer) safeData.profileId=item.ownerId;
       const dealer = dealerById.get(item.ownerId ?? "");
+        if(business?.hasPhone && asJsonObject(item.data).publicContactConsent!==false)safeData.hasPhone=true;
+      if(isDealer)safeData.logoUrl=dealer?.profileLogoUrl??null;
       if (dealer) {
         safeData.dealerName = dealer.fullName;
         safeData.memberSince = dealer.createdAt.toISOString();
-        safeData.propertyCount = listingCount.get(dealer.id) ?? 0;
+        const card=dealerCards.get(dealer.id);
+        safeData.propertyCount = card?.propertyCount ?? 0;
+        safeData.saleCount = card?.saleCount ?? 0;
+        safeData.rentCount = card?.rentCount ?? 0;
+        safeData.locations = card?.locations ?? [];
+        safeData.yearsExperience = card?.yearsExperience ?? business?.yearsExperience;
+        if(card?.coverUrl)safeData.coverUrl=card.coverUrl;
+        if(card?.coverSource)safeData.coverSource=card.coverSource;
+        if(card?.coverFallbackUrl)safeData.coverFallbackUrl=card.coverFallbackUrl;
+        if(card?.whatsappHref)safeData.whatsappHref=card.whatsappHref;
+        if(card?.contact)safeData.contact=card.contact;
+        if(card?.rating!==undefined)safeData.rating=card.rating;
+        if(card?.reviewCount!==undefined)safeData.reviewCount=card.reviewCount;
+        if(card?.agencyName)safeData.agencyName=card.agencyName;
         safeData.weeklyEnquiries = enquiryCount.get(dealer.id) ?? 0;
-        if (!safeData.logoUrl && dealer.profileLogoUrl && (listingCount.get(dealer.id) ?? 0) > 0) safeData.logoUrl = dealer.profileLogoUrl;
       }
       if (config.key === "jobs") {
         safeData.acceptingApplications = jobAcceptsApplications(safeData);

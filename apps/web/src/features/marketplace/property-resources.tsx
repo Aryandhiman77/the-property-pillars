@@ -8,6 +8,7 @@ import {apiRequest} from "@/lib/api/client";
 import {imageSource} from "@/lib/image-source";
 import {FeaturedProfileSection} from "@/features/home/featured-profile-section";
 import {FeaturedDealers} from "@/features/home/home-discovery-sections";
+import type {FeaturedDealerIdentity} from "@/features/home/featured-profile-types";
 import styles from "./property-resources.module.css";
 
 function useFeed<T>(path:string) {
@@ -21,7 +22,7 @@ function useFeed<T>(path:string) {
   return response?.path===path?response:undefined;
 }
 
-type Featured = {id:string;role:string;verified:boolean;fullName:string;profileLogoUrl:string|null;profileLocation:string|null;path:string|null};
+type Featured = FeaturedDealerIdentity & {role:string};
 const audiences = [
   ["DEALER","Featured dealers"],["BUILDER","Featured builders"],["PROFESSIONAL","Featured professionals"],
   ["BLUE_COLLAR_WORKER","Featured skilled workers"],["WHITE_COLLAR_SEEKER","Featured job seekers"],
@@ -32,8 +33,12 @@ export function FeaturedAccounts({locale}:{locale:string}) {
     const choices=response?.items?.filter(person=>person.role===role)??[];
     if(role==="DEALER")return null;
     if(role==="BUILDER" || role==="PROFESSIONAL"){
-      const cards=choices.map(person=>({name:person.fullName,verified:person.verified,logo:imageSource(person.profileLogoUrl),
-        location:person.profileLocation??undefined,href:person.path?`/${locale}/${person.path}`:undefined}));
+      const cards=choices.map(person=>({name:person.fullName,contact:person.contact,verified:person.verified,logo:imageSource(person.profileLogoUrl),
+        cover:imageSource(person.coverUrl),locations:person.locations,specialty:person.agencyName,saleCount:person.saleCount,rentCount:person.rentCount,
+        coverSource:person.coverSource,coverFallback:imageSource(person.coverFallbackUrl),whatsappHref:person.whatsappHref,rating:person.rating,reviewCount:person.reviewCount,
+        yearsExperience:person.yearsExperience,propertyCount:person.propertyCount,
+        location:person.profileLocation??undefined,href:person.path?`/${locale}/${person.path}`:undefined,
+        contactHref:person.path?`/${locale}/${person.path}#property-actions`:undefined}));
       return <FeaturedProfileSection key={role} group={role==="BUILDER"?"builders":"professionals"} cards={cards} locale={locale}/>;
     }
     if(!choices.length && (role==="WHITE_COLLAR_SEEKER" || role==="BLUE_COLLAR_WORKER")) return null;

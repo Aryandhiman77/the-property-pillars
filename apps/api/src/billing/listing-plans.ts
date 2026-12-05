@@ -74,7 +74,7 @@ export async function postingBalance(
   db: Prisma.TransactionClient = prisma,
 ) {
   const now = new Date();
-  const [usage, grants] = await Promise.all([
+  const [usage, grants, user] = await Promise.all([
     db.propertyPost.groupBy({
       by: ["sourceOrderId"],
       where: { tenantId, userId },
@@ -95,9 +95,10 @@ export async function postingBalance(
       },
       orderBy: [{ endsAt: "asc" }, { id: "asc" }],
     }),
+    db.user.findFirst({where:{id:userId,tenantId},select:{role:true}}),
   ]);
   const used = new Map(usage.map((row) => [row.sourceOrderId, row._count]));
-  const freeRemaining = Math.max(0, 2 - (used.get(null) ?? 0));
+  const freeRemaining = user?.role==="DEALER"?0:Math.max(0, 2 - (used.get(null) ?? 0));
   const active = grants.map((g) => ({
     orderId: g.sourceOrderId,
     name: g.sourceOrder.planName,

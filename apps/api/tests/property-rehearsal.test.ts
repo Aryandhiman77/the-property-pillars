@@ -53,6 +53,8 @@ test(
         data: {
           tenantId: tenant.id,
           fullName: role + " tester",
+          email: randomUUID() + "@example.invalid",
+          emailVerifiedAt: new Date(),
           role,
           passwordHash: "disabled",
         },
@@ -66,6 +68,14 @@ test(
       });
       cookies[role] = env.SESSION_COOKIE_NAME + "=" + session.token;
     }
+    // Current posting policy requires paid Dealer credits; the rehearsal uses
+    // a captured test order rather than bypassing that production check.
+    const order = await prisma.billingOrder.create({ data: {
+      tenantId: tenant.id, userId: users.DEALER!, priceId: "test", planName: "Rehearsal posting credits", postingCredits: 3,
+      status: "CAPTURED", entitlementType: "POSTING_CREDITS", entitlementDays: 30, idempotencyKey: randomUUID(), requestHash: "rehearsal", receipt: randomUUID(),
+      basePaise: 10000, taxRateBps: 0, taxPaise: 0, totalPaise: 10000, billingSnapshot: {}, supplierSnapshot: {}, termsAcceptedAt: new Date(),
+    } });
+    await prisma.billingEntitlement.create({ data: { tenantId: tenant.id, userId: users.DEALER!, sourceOrderId: order.id, type: "POSTING_CREDITS", startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86400000) } });
     const prefix = "/api/v1/workspace/properties";
     const post = (role: string, body: object) =>
       request(app).post(prefix).set("Cookie", cookies[role]!).send(body);

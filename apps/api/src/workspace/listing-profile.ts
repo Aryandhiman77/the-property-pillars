@@ -1,10 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import {
   normalizeContactPhone,
-  propertyListingSource,
 } from "@the-property-pillar/contracts";
 import { publicBusinessProfiles } from "../profiles/public.js";
 import { workspacePrisma } from "./db.js";
+import {reviewableAdvertiserRoles,successfulInquiryStatuses} from "./advertiser-ratings.js";
 
 type Contact = { phone?: string; whatsapp?: string };
 type ListingFields = {
@@ -18,6 +18,7 @@ type ListingFields = {
   contacts: unknown;
   office: {address?:string; registered?:boolean; mapUrl?:string; embed?:string; coordinates?:number[]; website?:string; email?:string; images?:{url:string;source?:string}[]} | null;
   cover: string | null;
+  media?:unknown;
   title: string;
 };
 const phone = (v: unknown) =>
@@ -83,10 +84,14 @@ export async function sharedBusinessContact(
     select: { data: true },
   });
   const data = dealer?.data;
-  if (!data || Array.isArray(data) || typeof data !== "object") return {};
+  const profile=await db.domainProfile.findFirst({where:{userId:ownerId,role:{in:["DEALER","BUILDER"]},verification:{not:"SUSPENDED"},user:{tenantId,status:"ACTIVE"}},
+    select:{user:{select:{phone:true}},builderProfile:{select:{contactPhone:true,whatsapp:true}},dealerProfile:{select:{whatsapp:true}}}});
+  const savedPhone=phone(profile?.builderProfile?.contactPhone)||phone(profile?.user.phone);
+  const savedWhatsapp=international(profile?.dealerProfile?.whatsapp||profile?.builderProfile?.whatsapp);
+  if (!data || Array.isArray(data) || typeof data !== "object") return {phone:savedPhone,whatsapp:savedWhatsapp};
   return {
-    phone: phone(data.phone),
-    whatsapp: international(data.whatsappPhone),
+    phone: phone(data.phone)||savedPhone,
+    whatsapp: international(data.whatsappPhone)||savedWhatsapp,
   };
 }
 
@@ -96,14 +101,14 @@ export async function listingProfile(tenantId: string, ownerId: string) {
       tenantId,
       id: ownerId,
       status: "ACTIVE",
-      ownedItems: {
+      OR:[{ownedItems: {
         some: {
           tenantId,
           collection: "PROPERTIES",
           status: "PUBLISHED",
           publicAt: { not: null },
         },
-      },
+      }},{role:{in:reviewableAdvertiserRoles},targetedItems:{some:{tenantId,collection:{in:["PROPERTY_INQUIRIES","SERVICE_INQUIRIES"]},status:{in:successfulInquiryStatuses}}}}],
     },
     select: {
       fullName: true,
@@ -115,9 +120,9 @@ export async function listingProfile(tenantId: string, ownerId: string) {
     },
   });
   if (!owner) return null;
-  const [rows, businesses, businessContact] = await Promise.all([
+  const [rows, businesses, businessContact, profileLinks] = await Promise.all([
     workspacePrisma.$queryRaw<ListingFields[]>`
-      SELECT id, title, data->'mediaUrls'->>0 AS cover, data->>'city' AS city, data->>'locality' AS locality, data->>'listingIntent' AS intent,
+      SELECT id, title, data->'mediaUrls'->>0 AS cover, data->'mediaUrls' AS media, data->>'city' AS city, data->>'locality' AS locality, data->>'listingIntent' AS intent,
         data->'contactPhone' AS "contactPhone", data->'whatsappPhone' AS "whatsappPhone", data->'shareContactWithEnquirers' AS "shareContactWithEnquirers",
         data#>'{sourceListing,relatedBusinessContacts}' AS contacts, data#>'{sourceListing,publisherOffice}' AS office
       FROM "WorkspaceItem" WHERE "tenantId" = ${tenantId} AND "ownerId" = ${ownerId}
@@ -129,9 +134,17 @@ export async function listingProfile(tenantId: string, ownerId: string) {
       [ownerId],
     ),
     sharedBusinessContact(tenantId, ownerId),
+    workspacePrisma.domainProfile.findFirst({where:{userId:ownerId,role:owner.role,verification:{not:"SUSPENDED"},user:{tenantId}},select:{
+      googleMapsUrl:true,verification:true,
+      choices:{where:{field:{in:["country","state","city","countries","states","cities","citiesServed"]}},select:{field:true,master:{select:{name:true}}}},
+      files:{where:{field:"cover",visibility:"PUBLIC"},orderBy:{createdAt:"desc"},take:1,select:{id:true}},
+      dealerProfile:{select:{agencyName:true,about:true,whatsapp:true,website:true,localityText:true,postalCode:true,address:true,latitude:true,longitude:true,locationsServed:true,specializations:true,
+        establishedYear:true,establishedMonth:true,yearsExperience:true,reraRegistered:true,reraNumber:true,reraAuthority:true,issueDate:true,expiryDate:true,facebookUrl:true,instagramUrl:true,linkedinUrl:true,youtubeUrl:true}},
+      builderProfile:{select:{brandName:true,legalName:true,about:true,whatsapp:true,website:true,contactEmail:true,localityText:true,postalCode:true,address:true,latitude:true,longitude:true,specializations:true,
+        establishedYear:true,completedProjects:true,ongoingProjects:true,companyReference:true,reraRegistered:true,reraNumber:true,reraAuthority:true,issueDate:true,expiryDate:true,facebookUrl:true,instagramUrl:true,linkedinUrl:true,youtubeUrl:true}},
+    }}),
   ]);
   const first = rows[0];
-  if (!first) return null;
   const choices = rows.map((row) => {
     const channels = listingContactChannels(ownerId, row, row.contacts, true);
     const direct = listingContactChannels(ownerId, row, row.contacts, false);
@@ -151,28 +164,53 @@ export async function listingProfile(tenantId: string, ownerId: string) {
   const contact =
     choices.find((c) => c.phone && c.whatsapp) ??
     choices.find((c) => c.phone || c.whatsapp) ??
-    choices[0]!;
+    choices[0]??{id:"",masked:undefined,phone:false,whatsapp:false,phoneEnquiry:false,whatsappEnquiry:false};
   const business = businesses.get(ownerId);
+  const dealer=profileLinks?.dealerProfile,builder=profileLinks?.builderProfile,details=dealer||builder;
+  const sourceOffice=rows.map(row=>row.office).find(office=>office?.address||office?.mapUrl||office?.images?.length)||first?.office;
+  const publicWhatsapp=international(profileLinks?.dealerProfile?.whatsapp||profileLinks?.builderProfile?.whatsapp)||international(business?.whatsapp)||businessContact.whatsapp||rows.map(row=>listingContactChannels(ownerId,row,row.contacts,false).whatsapp).find(Boolean);
   const unique = (values: (string | null)[]) => [
     ...new Set(values.filter((v): v is string => Boolean(v?.trim()))),
   ];
+  const address=details?.address||[details?.localityText,...["city","state","country"].flatMap(field=>profileLinks?.choices.filter(c=>c.field===field).map(c=>c.master.name)??[]),details?.postalCode].filter(Boolean).join(", ");
+  const savedOffice = {
+    ...(profileLinks?.googleMapsUrl?{mapUrl:profileLinks.googleMapsUrl}:{}),
+    ...(address?{address,registered:true}:{}),
+    ...(details?.latitude!=null&&details.longitude!=null?{coordinates:[details.latitude,details.longitude]}:{}),
+  };
+  const coverImage=profileLinks?.files[0] ? [{url:"/api/v1/profiles/files/"+profileLinks.files[0].id}] : [];
+  const served=Array.isArray(profileLinks?.dealerProfile?.locationsServed)
+    ? profileLinks.dealerProfile.locationsServed.flatMap(entry=>entry&&typeof entry==="object"&&!Array.isArray(entry)&&typeof entry.value==="string"&&typeof entry.kind==="string"?[{kind:entry.kind,value:entry.value}]:[]) : [];
   return {
     verified: Boolean(business),
     featured:Boolean(owner.featuredAt),
-    name: business?.name || owner.fullName,
+    name: dealer?.agencyName||builder?.brandName||business?.name || owner.fullName,
     representative: owner.fullName,
-    role: propertyListingSource(owner.role),
-    logo: business?.logo || owner.profileLogoUrl,
-    about: business?.about || owner.aboutMe,
-    website: business?.website || first.office?.website,
-    office: business?.office?.address && business.office.address !== first.office?.address
-      ? business.office : first.office || business?.office,
-    businessEmail: first.office?.email,
-    gallery: rows.flatMap(row => row.cover ? [{url:row.cover,title:row.title}] : []).slice(0,8),
+    cover:coverImage[0]?.url,
+    role: owner.role,
+    logo: owner.profileLogoUrl,
+    about: details?.about||business?.about || owner.aboutMe,
+    aboutMe:owner.aboutMe,
+    website: details?.website||business?.website || sourceOffice?.website,
+    whatsappUrl:publicWhatsapp?"https://wa.me/"+publicWhatsapp.replace(/\D/g,""):undefined,
+    office: {...sourceOffice,...business?.office,...savedOffice,
+      images:[...new Map([...coverImage,...(business?.office?.images??[]),...rows.flatMap(row=>row.office?.images??[])].map(image=>[image.url,image])).values()]},
+    businessEmail: builder?.contactEmail||sourceOffice?.email,
+    gallery: [...new Map(rows.flatMap(row=>(Array.isArray(row.media)?row.media:[row.cover]).flatMap(url=>typeof url==="string"&&url&&!/\.(mp4|mov|webm)(?:[?#]|$)/i.test(url)?[{url,title:row.title}]:[])).map(photo=>[photo.url,photo])).values()],
     memberSince: owner.createdAt,
-    cities: unique(rows.map((r) => r.city)),
-    localities: unique(rows.map((r) => r.locality)),
-    specializations: business?.specializations ?? [],
+    cities: unique([...rows.map((r) => r.city),...served.filter(entry=>entry.kind!=="locality").map(entry=>entry.value),...(profileLinks?.choices.filter(c=>["cities","citiesServed"].includes(c.field)).map(c=>c.master.name)??[])]),
+    localities: unique([...rows.map((r) => r.locality),...served.filter(entry=>entry.kind==="locality").map(entry=>entry.value)]),
+    markets:unique(profileLinks?.choices.filter(c=>["countries","states"].includes(c.field)).map(c=>c.master.name)??[]),
+    specializations: details?.specializations??business?.specializations??[],
+    establishedYear:details?.establishedYear,
+    establishedMonth:dealer?.establishedMonth,
+    yearsExperience:dealer?.yearsExperience??(details?.establishedYear?Math.max(0,new Date().getUTCFullYear()-details.establishedYear):undefined),
+    legalName:builder?.legalName,
+    completedProjects:builder?.completedProjects,
+    ongoingProjects:builder?.ongoingProjects,
+    companyRegistration:builder?.companyReference,
+    registration:details?.reraRegistered||details?.reraNumber?{number:details.reraNumber,authority:details.reraAuthority,issued:details.issueDate,expires:details.expiryDate}:undefined,
+    social:details?{facebook:details.facebookUrl,instagram:details.instagramUrl,linkedin:details.linkedinUrl,youtube:details.youtubeUrl}:undefined,
     total: rows.length,
     sale: rows.filter((r) => r.intent === "SALE").length,
     rent: rows.filter((r) => r.intent === "RENT" || r.intent === "LEASE")

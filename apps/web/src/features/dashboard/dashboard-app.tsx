@@ -12,6 +12,7 @@ import TableRow from "@mui/material/TableRow";
 
 import {ProjectMetrics} from "@/features/projects/project-metrics";
 import {ProjectWorkbench} from "@/features/projects/workbench";
+import {ArchivedRecords} from "./archived-records";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import Link from "next/link";
 import {MarketplaceBreadcrumbs} from "@/components/layout/marketplace-breadcrumbs";
@@ -29,6 +30,7 @@ import {BuyerIdentity, BuyerOverview, buyerSummary} from "./buyer-overview";
 import {SkeletonStatus} from "@/components/ui/loading-skeleton";
 import {
   ArrowUpRight,
+  Archive,
   Bell,
   BellRing,
   Building2,
@@ -90,7 +92,7 @@ import {PropertyCommentModeration} from "./property-comment-moderation";
 import {WorkspaceCharts} from "./workspace-charts";
 import {ProfileOverview,RoleEditor} from "../profiles/editor";
 import {MasterAdmin,ProfileReviews} from "../profiles/admin";
-import {profileMenu} from "../profiles/navigation";
+import {profileMenu,inquiryLabels} from "../profiles/navigation";
 import {SavedJobs} from "../profiles/saved-jobs";
 import {AccountProfile} from "./account-profile";
 import styles from "./dashboard.module.css";
@@ -107,6 +109,7 @@ type DashboardTheme = "light" | "dark";
 const dashboardThemeKey = "tpp-dashboard-theme";
 
 const collectionIcons: Record<string, LucideIcon> = {
+  billing: CreditCard,
   properties: Building2,
   dealerProfiles: UsersRound,
   savedProperties: Heart,
@@ -143,7 +146,7 @@ function countMetric(metric: MetricDefinition, collections: WorkspaceCollection[
 
 function statusClass(status: string) {
   const normalized = status.toUpperCase();
-  if (["ACTIVE", "PUBLISHED", "VERIFIED", "APPROVED", "AVAILABLE", "ACCEPTED", "HIRED", "WON", "RESOLVED"].includes(normalized)) return styles.statusGood;
+  if (["ACTIVE", "PUBLISHED", "VERIFIED", "APPROVED", "AVAILABLE", "ACCEPTED", "HIRED", "WON", "SOLD","RENTED", "RESOLVED"].includes(normalized)) return styles.statusGood;
   if (["PENDING", "PENDING_REVIEW", "NEW", "OPEN", "SUBMITTED", "QUOTING", "SCHEDULED", "IN_REVIEW"].includes(normalized)) return styles.statusWarm;
   if (["REJECTED", "SUSPENDED", "FAILED", "LOST", "CANCELLED", "INELIGIBLE"].includes(normalized)) return styles.statusDanger;
   return styles.statusNeutral;
@@ -250,7 +253,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
   const [profileTarget, setProfileTarget] = useState<{group:string; label:string}>();
   const [accountVersion, setAccountVersion] = useState(0);
   const [openedProject, setOpenedProject]=useState<string>();
-  useEffect(()=>{if(initialView==="project-inventory")setOpenedProject(new URLSearchParams(window.location.search).get("project")||undefined);},[initialView]);
+  useEffect(()=>{if(initialView==="project-inventory"||initialView==="builderProjects")setOpenedProject(new URLSearchParams(window.location.search).get("project")||undefined);},[initialView]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -270,7 +273,9 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
     try {
       const result = await apiRequest<Workspace>("/workspace");
       if (result.role !== session.role) {await onSessionExpired();return;}
-      setWorkspace(result);
+      setWorkspace({...result,collections:result.collections.map(collection=>({
+        ...collection,label:session.role==="ADMIN"?collection.label:inquiryLabels[collection.key]??collection.label,
+      }))});
     } catch (requestError) {
       if (requestError instanceof ApiClientError && requestError.status === 401) {
         await onSessionExpired();
@@ -346,7 +351,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
   const summary = useMemo(() => buyerSummary(buyerAccount ? collections : [], now), [buyerAccount, collections, now]);
 
   useEffect(() => {
-    if (!workspace || ["overview", "notifications", "billing", "profile"].includes(activeView)) return;
+    if (!workspace || ["overview", "notifications", "billing", "profile", "archived"].includes(activeView)) return;
     if (session.role!=="ADMIN" && profileMenu[session.role].some(([key])=>key===activeView)) return;
     if ((isAdmin && ["builderProjects","project-inventory","profile-reviews","master-data","material-specifications","role-reviews", "homepage-slides", "property-comments", "articles", "website-theme","site-pages"].includes(activeView)) || (canViewLeads && activeView === "property-map-leads")) return;
     if (isAdmin && isAdminSection(activeView)) return;
@@ -377,7 +382,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
     ? getAdminSection(adminCollectionSection ? adminCollectionSection.id : activeView)
     : null;
   const menuLabel=session.role==="ADMIN"?({"material-specifications":"Product specifications","master-data":"Master data","profile-reviews":"Profile verification","role-reviews":"Account role reviews"} as Record<string,string>)[activeView]:profileMenu[session.role].find(([k])=>k===activeView)?.[1];
-  const viewLabel = menuLabel ?? (activeView === "site-pages" && isAdmin ? "Website pages" : activeView === "website-theme" && isAdmin ? "Website theme" : activeView === "homepage-slides" && isAdmin ? "Homepage Carousel"
+  const viewLabel = menuLabel ?? (activeView === "archived" ? "Archived" : activeView === "site-pages" && isAdmin ? "Website pages" : activeView === "website-theme" && isAdmin ? "Website theme" : activeView === "homepage-slides" && isAdmin ? "Homepage Carousel"
     : activeView === "articles" && isAdmin ? "Articles"
     : activeView === "property-comments" && isAdmin ? "Property Comments"
     : activeView === "property-map-leads" && canViewLeads ? "Map Leads" : activeView === "billing" ? t("billing")
@@ -511,7 +516,9 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
             <UserRound size={17} /><span>Map leads</span>
           </MuiButton>}
           {buyerAccount && <Link className={styles.buyerNavLink} href={`/${locale}/finance-services#eligibility`}><Landmark size={17} />Home loans &amp; eligibility</Link>}
+          <MuiButton type="button" aria-current={activeView==="archived"?"page":undefined} className={activeView==="archived"?styles.navActive:""} onClick={()=>setActiveView("archived")}><Archive size={17}/><span>Archived</span></MuiButton>
           {!buyerAccount && <p>{t("account")}</p>}
+          {!isAdmin&&!memberMenu.some(([key])=>key==="billing")&&<MuiButton type="button" aria-current={activeView==="billing"?"page":undefined} className={activeView==="billing"?styles.navActive:""} onClick={()=>setActiveView("billing")}><CreditCard size={17}/><span>Plans &amp; Billing</span></MuiButton>}
           <MuiButton aria-current={activeView === "profile" ? "page" : undefined} className={activeView === "profile" ? styles.navActive : ""} onClick={() => setActiveView("profile")} type="button">
             <UserRound size={17} /><span>{session.role==="WHITE_COLLAR_SEEKER"?"Resume / Profile":t("profile")}</span>
           </MuiButton>
@@ -522,8 +529,8 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
             <Bell size={17} /><span>{t("notifications")}</span>
           </MuiButton>
           {!isAdmin && workspace && <details className={styles.buyerMore}>
-            <summary>More account tools</summary>
-            {collections.filter(c => (buyerAccount || websiteSubmissions.has(c.key)) && !memberMenu.some(([key]) => key === c.key)).map(c =>
+            <summary>My inquiries</summary>
+            {collections.filter(c => Object.hasOwn(inquiryLabels,c.key) && !memberMenu.some(([key]) => key === c.key)).map(c =>
               <MuiButton key={c.key} onClick={() => setActiveView(c.key)} aria-current={activeView === c.key ? "page" : undefined}><FileText size={16} />{c.label}</MuiButton>)}
           </details>}
         </nav>
@@ -553,7 +560,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
             </section>
           ) : workspace ? (
             <>
-              {(activeView==="builderProjects"||activeView==="project-inventory")&&(isAdmin||session.role==="BUILDER") ? <ProjectWorkbench key={activeView+String(openedProject)} initialId={openedProject} locale={locale} admin={isAdmin} inventory={activeView==="project-inventory"}/> : activeView==="master-data" && isAdmin ? <MasterAdmin/> : activeView==="profile-reviews" && isAdmin ? <ProfileReviews/> : activeView==="saved-jobs" && session.role==="WHITE_COLLAR_SEEKER"?<SavedJobs locale={locale}/> : activeView === "billing" ? (
+              {activeView==="archived" ? <ArchivedRecords locale={locale}/> : (activeView==="builderProjects"||activeView==="project-inventory")&&(isAdmin||session.role==="BUILDER") ? <ProjectWorkbench key={activeView+String(openedProject)} initialId={openedProject} locale={locale} admin={isAdmin} inventory={activeView==="project-inventory"}/> : activeView==="master-data" && isAdmin ? <MasterAdmin/> : activeView==="profile-reviews" && isAdmin ? <ProfileReviews/> : activeView==="saved-jobs" && session.role==="WHITE_COLLAR_SEEKER"?<SavedJobs locale={locale}/> : activeView === "billing" ? (
                 <BillingView collections={collections} memberName={session.name} onSessionExpired={onSessionExpired} role={session.role} />
               ) : activeView === "material-specifications" && isAdmin ? <SpecificationManager/> : activeView === "role-reviews" && isAdmin ? <RoleReviews /> : activeView === "website-theme" && isAdmin ? <WebsiteThemePanel /> : activeView === "homepage-slides" && isAdmin ? <HomepageSlidesPanel />
                 : activeView === "site-pages" && isAdmin ? <SitePagesPanel locale={locale}/>

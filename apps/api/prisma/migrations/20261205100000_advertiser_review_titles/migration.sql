@@ -1,0 +1,1 @@
+ALTER TABLE "AdvertiserReview" ADD COLUMN "title" TEXT NOT NULL DEFAULT '';

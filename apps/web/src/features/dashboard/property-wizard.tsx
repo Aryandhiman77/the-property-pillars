@@ -1,13 +1,13 @@
 "use client";
 
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
+import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
 import MuiButton from "@mui/material/Button";
 import Image from "next/image";
 import { useState } from "react";
 import {
   AREA_UNITS,
   additionalChargeFrequencies,
-  listingCurrencyCodes,
   propertySpecificationFields,
 } from "@the-property-pillar/contracts";
 import {ListingQuantity} from "./listing-quantity";
@@ -262,19 +262,19 @@ export type VideoTour = {
 export function PropertyCharges({
   value,
   change,
-  currency,
+  countryCode,
 }: {
   value: Charge[];
   change: (charges: Charge[]) => void;
   currency: string;
+  countryCode?:string;
 }) {
   const [name, setName] = useState(""),
     [amount, setAmount] = useState(""),
-    [unit, setUnit] = useState(""),
     [frequency, setFrequency] = useState("One time"),
     [included, setIncluded] = useState(false),
     [error, setError] = useState("");
-  const selectedCurrency = unit || currency || "INR";
+  const {currency:selectedCurrency}=useLocationCurrency(countryCode);
   return (
     <section className={styles.charges}>
       <h3>Additional charges</h3>
@@ -294,14 +294,7 @@ export function PropertyCharges({
             step="any"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-          />} unit={<MaterialSelect aria-label="Amount currency"
-            value={selectedCurrency}
-            onChange={(e) => setUnit(e.target.value)}
-          >
-            {listingCurrencyCodes.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </MaterialSelect>} />
+          />} unit={<LocationCurrency countryCode={countryCode} label="Amount currency"/>} />
         <label>
           Frequency
           <MaterialSelect

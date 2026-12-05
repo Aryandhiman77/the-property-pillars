@@ -6,6 +6,14 @@ import {workspacePrisma} from "./db.js";
 
 const retryMinutes = [1, 5, 30, 120, 720];
 
+export function mobileViewedEmail(fullName:string,phone:string|undefined,title:string,leadHref:string){
+  const callback=phone&&/^\+[1-9]\d{6,14}$/.test(phone)?phone:undefined;
+  const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
+  const subject=`${fullName} viewed your mobile number.`;
+  return {subject,text:`${subject}\nRegarding: ${title}\n${callback?"Contact that user: tel:"+callback+"\n":""}View inquiry: ${leadHref}`,
+    html:`<p>${escape(subject)}</p><p>Regarding: ${escape(title)}</p>${callback?`<p><a style="display:inline-block;padding:12px 20px;background:#164759;color:white;border-radius:8px;text-decoration:none" href="tel:${callback}">Contact that user</a></p>`:""}<p><a href="${escape(leadHref)}">View inquiry</a></p>`};
+}
+
 export async function deliverPropertyEnquiryEmails() {
   const smtp = configuredSmtp();
   if (!smtp) return;
@@ -30,17 +38,19 @@ export async function deliverPropertyEnquiryEmails() {
         return;
       }
       if (!enquiry.targetUser?.email || enquiry.targetUser.status !== "ACTIVE") throw new Error("Recipient unavailable");
-      const {fullName, phone, isDealer, visitorType, projectId, message} = enquiry.data as {fullName?: string; phone?: string; isDealer?: boolean; visitorType?: LeadVisitorType; projectId?: string; message?: string};
+      const {fullName, phone, isDealer, visitorType, projectId, message,source} = enquiry.data as {fullName?: string; phone?: string; isDealer?: boolean; visitorType?: LeadVisitorType; projectId?: string; message?: string;source?:string};
       const visitor = (visitorType && leadVisitorLabels[visitorType]) || (isDealer ? leadVisitorLabels.DEALER : "Unspecified");
       const lead = new URL(`/${locale}/dashboard`, origin);
       const service = enquiry.collection === "SERVICE_INQUIRIES";
       const photos = service && (message === "Please share portfolio photos." || message === "Please share product photos.");
       lead.searchParams.set("view", service ? "serviceInquiries" : "propertyInquiries");
       lead.searchParams.set("lead", enquiryId);
+      const viewed=source==="CONTACT_REVEAL";
       await smtp.transport.sendMail({
         from: smtp.from, to: enquiry.targetUser.email, messageId: `<property-enquiry-${enquiryId}@${origin.hostname}>`,
-        subject: photos ? "New photo request" : service ? "New professional enquiry" : projectId ? "New project enquiry" : "New property enquiry",
-        text: `You received an enquiry about ${enquiry.title}.\n\nName: ${fullName ?? "Not provided"}\nCallback number: ${phone ?? "Not provided"}\nVisitor: ${visitor}${message ? "\nMessage: " + message : ""}\n\nOpen this lead in your workspace: ${lead.href}`,
+        ...(viewed?mobileViewedEmail(fullName??"A user",phone,enquiry.title,lead.href):{
+          subject:photos ? "New photo request" : service ? "New professional enquiry" : projectId ? "New project enquiry" : "New property enquiry",
+          text:`You received an enquiry about ${enquiry.title}.\n\nName: ${fullName ?? "Not provided"}\nCallback number: ${phone ?? "Not provided"}\nVisitor: ${visitor}${message ? "\nMessage: " + message : ""}\n\nOpen this lead in your account: ${lead.href}`}),
       });
       await workspacePrisma.propertyEnquiryEmail.updateMany({where, data: {sentAt: new Date()}});
     } catch {

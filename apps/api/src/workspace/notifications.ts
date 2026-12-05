@@ -12,6 +12,7 @@ const configs = Object.values(collectionConfigs);
 function visibleEvents(request: Request): Prisma.WorkspaceEventWhereInput {
   const session = request.session!;
   return {
+    action:{not:"INTERNAL_NOTE"},
     tenantId: session.tenantId,
     OR: [{actorId: {not: session.userId}}, {actorId: null, item: {targetUserId: session.userId}}, ...(session.role === "ADMIN" ? [{actorId:null, item:{collection:"GRIEVANCES" as const}}] : [])],
     item: {
@@ -36,7 +37,7 @@ notificationsRouter.get("/", asyncHandler(async (request, response) => {
     take: limit + 1,
     ...(cursor ? {cursor: {id: cursor}, skip: 1} : {}),
     select: {
-      id: true, action: true, toStatus: true, createdAt: true,
+      id: true, action: true, toStatus: true, createdAt: true,metadata:true,
       item: {select: {id: true, title: true, collection: true}},
       notificationReads: {where: {userId}, select: {readAt: true}},
     },
@@ -45,6 +46,7 @@ notificationsRouter.get("/", asyncHandler(async (request, response) => {
     const collection = configs.find(({dbCollection}) => dbCollection === entry.item.collection)!;
     return {
       id: entry.id, action: entry.action, status: entry.toStatus, createdAt: entry.createdAt.toISOString(),
+      ...(entry.action==="CONTACT_VIEWED"?{message:(entry.metadata as {message?:string}).message,contactPhone:(entry.metadata as {contactPhone?:string}).contactPhone}:{}),
       itemId: entry.item.id, title: entry.item.title, collection: collection.key, collectionLabel: collection.label,
       readAt: entry.notificationReads[0]?.readAt.toISOString() ?? null,
     };

@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import {SearchPreview} from "./search-preview";
+import {MobileBudgetRange} from "./mobile-budget-range";
+import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
 import {useMobileSearchLink} from "./mobile-search-link";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
-import {ArrowRight, ChevronDown, LocateFixed, Mic, Search, X} from "lucide-react";
+import {ArrowRight, ChevronDown, LocateFixed, Mic, Search, SlidersHorizontal, X} from "lucide-react";
 import {constructionStatuses, propertyTypeKey, propertyTypesByCategory} from "@the-property-pillar/contracts";
 import {useSiteLocation} from "@/features/location/site-location";
-import {countryName, currencyForCountry, listingCurrencies} from "@/config/listing-geography";
+import {countryName} from "@/config/listing-geography";
 import {apiRequest} from "@/lib/api/client";
 import {useTranslations} from "next-intl";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {Suspense, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
+import {Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
 import {createPortal} from "react-dom";
 import type {ReactNode} from "react";
 import {directoryFilterOptions, marketplaceSearchScopes, type MarketplaceSearchScope} from "./search-scopes";
@@ -86,26 +88,35 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const [feedback, setFeedback] = useState("");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
-  const [currency, setCurrency] = useState("");
   const [bedrooms, setBedrooms] = useState("");
   const [construction, setConstruction] = useState("");
   const [postedBy, setPostedBy] = useState("");
   const [featured, setFeatured] = useState(false);
   const [budgetError, setBudgetError] = useState(false);
+  const [previewCount,setPreviewCount]=useState<{query:string;route:string;total:number|null}>();
+  const updatePreviewCount=useCallback((value:{query:string;route:string;total:number|null})=>setPreviewCount(value),[]);
 
   const q = term.trim();
   const preferredCountry = place?.countryCode;
   const currentScope = marketplaceSearchScopes[scope];
   const propertySearch = scope === "properties";
-  const searchLabel = propertySearch || scope === "projects" ? t("searchPlaces") : t("searchKeyword");
+  const searchLabel = t(currentScope.placeholder);
   const hasBudget = propertySearch || scope === "materials" || scope === "workers";
-  const matches = suggestions?.term === q && suggestions.country === country && suggestions.directory === currentScope.route ? suggestions.items : [];
+  const matches = suggestions?.term === q && suggestions.country === country && suggestions.directory === currentScope.route ? suggestions.items.filter(item=>!advanced || item.kind!=="listing") : [];
   const typing = !selected && q.length > 0;
   const expanded = typing && focused && matches.length > 0;
   const availableTypes = typesForSegment[segment];
-  const currencyCode = currency || currencyForCountry(country || places[0]?.country || place?.countryCode || "") || "INR";
-  const scopeFilters = directoryFilterOptions(scope, facets);
-  const activeFilterCount = [min || max, bedrooms, construction, postedBy, featured, country, ...Object.values(directoryFilters), selectedTypes.length !== availableTypes.length].filter(Boolean).length;
+  const {country:currencyCountry,currency:currencyCode}=useLocationCurrency(country || places[0]?.country);
+  const scopeFilters = directoryFilterOptions(scope, facets).filter(filter=>!advanced || !propertySearch || ["parking","furnishing","rera"].includes(filter.key));
+  const activeFilterCount = [hasBudget && (min || max), ...(propertySearch ? [bedrooms, construction, postedBy, featured, selectedTypes.length !== availableTypes.length] : []), scope!=="materials"&&scope!=="projects"&&country, ...Object.values(directoryFilters)].filter(Boolean).length;
+
+  useEffect(()=>{
+    if(!advanced || !window.visualViewport)return;
+    const viewport=window.visualViewport,page=host.current?.closest<HTMLElement>("main");
+    const resize=()=>page?.style.setProperty("--advanced-search-height",`${viewport.height}px`);
+    resize();viewport.addEventListener("resize",resize);
+    return()=>{viewport.removeEventListener("resize",resize);page?.style.removeProperty("--advanced-search-height");};
+  },[advanced]);
 
   useEffect(() => {
     if (!compact && !advanced) return;
@@ -133,7 +144,6 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     setSelectedTypes(params.get("types") ? Object.values(typesForSegment).flat().filter(type => params.get("types")!.split(",").includes(propertyTypeKey(type))) : typesForSegment[nextSegment]);
     setMin(params.get("minPrice") || "");
     setMax(params.get("maxPrice") || "");
-    setCurrency(params.get("currency") || "");
     setBedrooms(params.get("bedrooms") || "");
     setConstruction(params.get("construction") || "");
     setPostedBy(params.get("postedBy") || "");
@@ -204,7 +214,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   }, [filtersOpen, scope, currentScope.route]);
 
   useEffect(() => {
-    if (q.length < 2 || selected || !focused) return;
+    if (q.length < 2 || selected || !focused || (advanced && scope==="materials")) return;
     const controller = new AbortController();
     const params = new URLSearchParams({q});
     if (country) params.set("country", country);
@@ -222,7 +232,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         .catch(() => {if (!controller.signal.aborted) {setSuggestions(null); setSuggestionFailure(q);}});
     }, 220);
     return () => {window.clearTimeout(timeout); controller.abort();};
-  }, [q, selected, focused, country, preferredCountry, currentScope.route, place?.city, place?.state]);
+  }, [q, selected, focused, country, preferredCountry, currentScope.route, place?.city, place?.state, advanced, scope]);
 
   useEffect(() => {
     if (!locationRequested || status === "loading") return;
@@ -377,18 +387,27 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const target = pinned ? document.getElementById("market-header-search") : null;
   const headerSearch = compact || Boolean(target);
 
+  function changeScope(key:SearchTab) {
+    if(key!==scope){
+      setPlaces([]); setCountry(""); setLocationRequested(false); setSuggestionFailure(""); setTerm(""); setScope(key); setDirectoryFilters({}); setTypeOpen(false);
+      setMin(""); setMax(""); setBudgetError(false); setSelected(null); setActive(-1);
+    }
+    setFiltersOpen(!advanced);
+  }
+  function clearFilters(){
+    setIntent("");chooseSegment("ALL");setMin("");setMax("");setBedrooms("");setConstruction("");setPostedBy("");setFeatured(false);setCountry("");setDirectoryFilters({});setBudgetError(false);
+  }
+  const hasSearch=q.length>=2 || places.length>0;
+  const total=hasSearch&&previewCount?.query===queryString&&previewCount.route===currentScope.route?previewCount.total:null;
+
   const scopeBar = <div className={styles.scopeBar} role="group" aria-label="Search categories">
     {scopeOrder.map((key) => <MuiButton type="button" key={key} aria-pressed={scope === key} onClick={() => {
-      if (key !== scope) {
-        setPlaces([]); setCountry(""); setLocationRequested(false); setSuggestionFailure(""); setTerm(""); setScope(key); setDirectoryFilters({}); setTypeOpen(false);
-        setMin(""); setMax(""); setBudgetError(false); setSelected(null); setActive(-1);
-      }
-      setFiltersOpen(true);
+      changeScope(key);
     }}>{scopeLabels[key]}</MuiButton>)}
   </div>;
 
   const locationTool = scope !== "materials" && <MuiButton className={styles.iconButton} type="button" title={t("useLocation")} aria-label={t("useLocation")} disabled={locationRequested}
-    onClick={() => {setFiltersOpen(true); setLocationRequested(true); if (!place) locate();}}><LocateFixed size={19} aria-hidden="true" /></MuiButton>;
+    onClick={() => {if(!advanced)setFiltersOpen(true); setLocationRequested(true); if (!place) locate();}}><LocateFixed size={19} aria-hidden="true" /></MuiButton>;
 
   const filterPanel = filtersOpen || (typing && focused) ? <div className={styles.filtersPanel} id={filtersId} role="group" aria-label="Search filters">
       {expanded && <ul role="listbox" id={listId} className={styles.suggestions} aria-label={t("searchSuggestions")}>
@@ -400,10 +419,10 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         </li>)}
       </ul>}
       {!expanded && focused && !selected && q.length >= 2 && (suggestionFailure === q || (suggestions?.term === q &&
-        suggestions.country === country && suggestions.directory === currentScope.route && !suggestions.items.length)) &&
+        suggestions.country === country && suggestions.directory === currentScope.route && !matches.length)) &&
         <p className={styles.suggestionMessage} role="status">{suggestionFailure === q ? "Suggestions are temporarily unavailable. You can still search." : "No suggestions found. Press Search to see matching results."}</p>}
       {filtersOpen && <>
-      {advanced && <SearchPreview locale={locale} route={currentScope.route} query={queryString} />}
+      {advanced && <div className={styles.drawerHeading}><strong>Refine search</strong><MuiButton type="button" onClick={clearFilters}>{t("clearFilters")}</MuiButton></div>}
       {headerSearch && <div className={styles.panelMenu}>{scopeBar}<div className={styles.panelTools}>{locationTool}</div></div>}
       {propertySearch && <div className={styles.intent} role="group" aria-label={t("listingType")}>
         {advanced && <MuiButton type="button" aria-pressed={!intent} onClick={() => setIntent("")}>{t("allIntents")}</MuiButton>}
@@ -426,36 +445,43 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         </div>
       </div>}
       <div className={styles.filters}>
+        {advanced && propertySearch && <label className={`${styles.filterSelect} ${styles.mobilePropertyTypes}`} data-active={segment!=="ALL"}>
+          <MaterialSelect aria-label="Property type" value={segment} onChange={event=>chooseSegment(event.target.value as Segment, false)}>
+            {(Object.keys(segmentLabel) as Segment[]).map(key=><option key={key} value={key}>{segmentLabel[key]}</option>)}
+          </MaterialSelect>
+        </label>}
+        {advanced && propertySearch && <MuiButton className={styles.typeChip} data-active={segment!=="ALL"} type="button" aria-expanded={typeOpen} aria-controls={panelId} onClick={()=>setTypeOpen(!typeOpen)}>Property type <ChevronDown size={13}/></MuiButton>}
         {hasBudget && <details name={panelId} ref={budgetPanel} className={styles.budget}>
           <summary data-active={Boolean(min || max)}>{t("searchBudget")} <ChevronDown size={15} aria-hidden="true" /></summary>
           <div className={styles.budgetPanel}>
-            <label>{t("currency")}<MaterialSelect value={currencyCode} onChange={(event) => setCurrency(event.target.value)}>
-              {listingCurrencies.map(({value}) => <option key={value}>{value}</option>)}
-            </MaterialSelect></label>
+            <label>{t("currency")}<LocationCurrency countryCode={currencyCountry}/></label>
             <label>{t("searchMinBudget")}<MaterialInput type="number" min="0" max="1000000000000000" step="any" value={min} aria-invalid={budgetError} aria-describedby={budgetError ? `${panelId}-budget` : undefined} onChange={(event) => {setMin(event.target.value); setBudgetError(false);}} /></label>
             <label>{t("searchMaxBudget")}<MaterialInput type="number" min="0" max="1000000000000000" step="any" value={max} aria-invalid={budgetError} aria-describedby={budgetError ? `${panelId}-budget` : undefined} onChange={(event) => {setMax(event.target.value); setBudgetError(false);}} /></label>
             {budgetError && <p className={styles.budgetError} id={`${panelId}-budget`} role="alert">{t("searchBudgetError")}</p>}
           </div>
         </details>}
-        {propertySearch && <><label className={styles.filterSelect} data-active={Boolean(bedrooms)}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
+        {propertySearch && <><label className={styles.filterSelect} data-filter="bedrooms" data-active={Boolean(bedrooms)}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
           <option value="">{t("searchBedrooms")}</option>{["0", "1", "2", "3", "4", "5+"].map((value) => <option key={value} value={value}>{value} · {t("searchBedrooms")}</option>)}
         </MaterialSelect></label>
-        <label className={styles.filterSelect} data-active={Boolean(construction)}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
+        <label className={styles.filterSelect} data-filter="construction" data-active={Boolean(construction)}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
           <option value="">{t("searchConstruction")}</option>{constructionStatuses.map((value, index) => <option key={value} value={value}>{t((["searchReady", "searchUnderConstruction", "searchNewLaunch"] as const)[index])}</option>)}
         </MaterialSelect></label>
-        <label className={styles.filterSelect} data-active={Boolean(postedBy)}><MaterialSelect aria-label={t("listedBy")} value={postedBy} onChange={(event) => setPostedBy(event.target.value)}>
+        <label className={styles.filterSelect} data-filter="postedBy" data-active={Boolean(postedBy)}><MaterialSelect aria-label={t("listedBy")} value={postedBy} onChange={(event) => setPostedBy(event.target.value)}>
           <option value="">{t("listedBy")}</option><option value="OWNER">{t("propertyPosterOwner")}</option><option value="DEALER">{t("propertyPosterDealer")}</option><option value="BUILDER">{t("propertyPosterBuilder")}</option>
         </MaterialSelect></label>
-        <label className={styles.filterCheck} data-active={featured}><MaterialInput type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />{t("featuredProperties")}</label></>}
-        {scopeFilters.map(({key, label, options}) => <label className={styles.filterSelect} key={key} data-active={Boolean(directoryFilters[key])}>
+        <label className={styles.filterCheck} data-active={featured}><MaterialInput type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />{advanced?"Featured":t("featuredProperties")}</label></>}
+        {scopeFilters.map(({key, label, options}) => <label className={styles.filterSelect} key={key} data-filter={key} data-active={Boolean(directoryFilters[key])}>
           <MaterialSelect aria-label={label} value={directoryFilters[key] ?? ""} onChange={(event) => setDirectoryFilters((current) => ({...current, [key]: event.target.value}))}>
             <option value="">{label}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </MaterialSelect></label>)}
-        {scope !== "materials" && scope !== "projects" && <label className={`${styles.filterSelect} ${styles.country}`} data-active={Boolean(selected?.country || country)}><MaterialSelect aria-label={t("country")} value={selected?.country || country} onChange={(event) => {setCountry(event.target.value); setSelected(null); setActive(-1);}}>
+        {scope !== "materials" && scope !== "projects" && <label className={`${styles.filterSelect} ${styles.country} ${advanced?styles.advancedCountry:""}`} data-active={Boolean(selected?.country || country)}><MaterialSelect aria-label={t("country")} value={selected?.country || country} onChange={(event) => {setCountry(event.target.value); setSelected(null); setActive(-1);}}>
           <option value="">{t("allCountries")}</option>{countryOptions.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
         </MaterialSelect></label>}
         {!advanced && <MuiButton type="button" onClick={() => {setFiltersOpen(false); setTypeOpen(false);}}>Close filters</MuiButton>}
       </div>
+      {advanced && hasBudget && <MobileBudgetRange min={min} max={max} currency={currencyCode} countryCode={currencyCountry} intent={intent} propertySearch={propertySearch} locale={locale}
+        error={budgetError?t("searchBudgetError"):undefined}
+        onChange={(lower,upper)=>{setMin(lower);setMax(upper);setBudgetError(false);}}/>}
       </>}
   </div> : null;
 
@@ -469,6 +495,9 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     }}}>
     {!headerSearch && scopeBar}
     <div className={styles.searchRow}>
+      {advanced && <label className={styles.mobileScope}><MaterialSelect aria-label="Search category" value={scope} onChange={event=>changeScope(event.target.value as SearchTab)}>
+        {scopeOrder.map(key=><option key={key} value={key}>{scopeLabels[key]}</option>)}
+      </MaterialSelect></label>}
       {!headerSearch && propertySearch && <MuiButton className={styles.category} type="button" aria-expanded={filtersOpen && typeOpen} aria-controls={panelId}
         onClick={() => {setFiltersOpen(true); setTypeOpen(!filtersOpen || !typeOpen);}}>
         {segmentLabel[segment]} <ChevronDown size={17} aria-hidden="true" />
@@ -484,7 +513,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
               }}><span>{item.value}</span><X size={14} aria-hidden="true" /></MuiButton>
             </li>)}</ul>}
           <MaterialInput ref={input} type="search" value={term} aria-label={searchLabel}
-            placeholder={places.length ? t("search") : searchLabel}
+            placeholder={searchLabel}
             maxLength={120} autoComplete="off" role="combobox"
             aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined} aria-details={filtersOpen ? filtersId : undefined}
             aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
@@ -498,17 +527,23 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         {!headerSearch && locationTool}
         <MuiButton className={`${styles.iconButton} ${styles.voiceButton}`} type="button" title={t("searchVoice")} aria-label={t("searchVoice")}
           aria-pressed={voiceActive} onClick={toggleVoice}><Mic size={19} aria-hidden="true" /></MuiButton>
-        <MuiButton variant="contained" className={`market-button ${styles.submit}`} type="submit" aria-label={t("search")}>{headerSearch ? <ArrowRight size={17} aria-hidden="true" /> : t("search")}</MuiButton>
+        <MuiButton variant="contained" className={`market-button ${styles.submit}`} type="submit" aria-label={t("search")}>{advanced ? <><Search className={styles.mobileSearchIcon} size={18} aria-hidden="true"/><span className={styles.searchText}>{t("search")}</span></> : headerSearch ? <ArrowRight size={17} aria-hidden="true" /> : t("search")}</MuiButton>
       </div>
     </div>
     {!headerSearch && scope !== "materials" && children}
+    {advanced && <div className={styles.filterRibbon}>
+      <MuiButton className={styles.filterToggle} data-active={activeFilterCount>0} type="button" aria-expanded={filtersOpen} aria-controls={filtersId}
+        onClick={()=>{setFocused(false);setFiltersOpen(!filtersOpen);}}><SlidersHorizontal size={15}/> Filters{activeFilterCount>0&&` (${activeFilterCount})`}</MuiButton>
+      <span>{propertySearch?(intent==="SALE"?t("buy"):intent==="RENT"?t("rent"):t("allIntents")):scopeLabels[scope]}</span>
+    </div>}
     {filterPanel}
-    {advanced && !typing && <MuiButton type="submit" variant="contained" className={styles.viewResults}>{t("viewResults")}</MuiButton>}
+    {advanced && hasSearch && <SearchPreview locale={locale} route={currentScope.route} query={queryString} onCount={updatePreviewCount} countOnly/>}
+    {advanced && <div className={styles.resultsBar}><MuiButton type="submit" variant="contained" className={styles.viewResults}>{total!==null&&total!==undefined?(locale==="en"?`View all ${total} results`:`${t("viewResults")} (${total})`):t("viewResults")}</MuiButton></div>}
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
   </form>;
   return <div className={advanced ? styles.advanced : styles.inlineSearch} ref={host} style={target ? {minHeight: heldHeight || 112} : undefined}>
     {!advanced && !compact && <span className={styles.dockMarker} ref={dockMarker} aria-hidden="true" />}
-    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || t("searchPlaces")}</Link>}
+    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || searchLabel}</Link>}
     {target ? createPortal(form, target) : form}
   </div>;
 }

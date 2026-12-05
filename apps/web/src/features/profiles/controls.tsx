@@ -1,14 +1,18 @@
 "use client";
+import {LocationCurrency} from "@/components/ui/location-currency";
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import {ProfileFileDropzone} from "./file-dropzone";
+import {FieldHelp} from "@/components/ui/field-help";
+import {profileGuidance} from "./field-guidance";
+import {ServedLocations} from "./served-locations";
 import { MasterSelect } from "./master-select";
 export { MasterSelect } from "./master-select";
 import {
   type MasterKind,
   type ProfileField,
-  listingCurrencyCodes,
   siteLocales,
 } from "@the-property-pillar/contracts";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -64,6 +68,10 @@ type FieldProps = {
   error?: string;
   change: (key: string, v: unknown) => void;
   upload: (path: string, file: File) => Promise<Profile>;
+  stageFile?: (path:string,file:File)=>void;
+  pendingFiles?: Record<string,File>;
+  onOption?:(option:Option)=>void;
+  endAdornment?:ReactNode;
 };
 export function ProfileInput({
   field: f,
@@ -73,16 +81,22 @@ export function ProfileInput({
   error,
   change,
   upload,
+  stageFile,
+  pendingFiles,
+  onOption,
+  endAdornment,
 }: FieldProps) {
+  const guidance=profileGuidance(f);
   const id = useId(),
     v = values[f.key],
     set = (value: unknown) => change(f.key, value);
   const [file, setFile] = useState<File | null>(null),
-    [busy, setBusy] = useState(false),
+    [, setBusy] = useState(false),
     [failure, setFailure] = useState("");
   const attr = {
     id,
     "aria-label": f.label,
+    required: f.required,
     "aria-invalid": !!error,
     "aria-describedby": error ? id + "-error" : undefined,
   };
@@ -99,7 +113,7 @@ export function ProfileInput({
         multiple={f.kind === "masters"}
         value={v}
         selected={profile.selected}
-        onChange={set}
+        onChange={(value,option)=>{set(value);if(option)onOption?.(option);}}
       />
     );
   else if (f.kind === "rows") {
@@ -117,8 +131,10 @@ export function ProfileInput({
                 field={sub}
                 values={row}
                 profile={profile}
-                name={f.key + "." + sub.key}
+                name={f.key + "." + sub.key + ":" + i}
                 upload={upload}
+                stageFile={stageFile}
+                pendingFiles={pendingFiles}
                 change={(k, n) =>
                   set(rows.map((r, j) => (j === i ? { ...r, [k]: n } : r)))
                 }
@@ -138,95 +154,28 @@ export function ProfileInput({
       </div>
     );
   } else if (f.kind === "file") {
-    const files = profile.files.filter((a) => a.field === name);
-    input = (
-      <div className={styles.upload}>
-        {name.includes(".") && (
-          <MaterialSelect
-            {...attr}
-            value={String(v ?? "")}
-            onChange={(e) => set(e.target.value || null)}
-          >
-            <option value="">Choose a saved document</option>
-            {files.map((a) => (
-              <option value={a.id} key={a.id}>
-                {a.originalName}
-              </option>
-            ))}
-          </MaterialSelect>
-        )}
-        {f.use === "PORTFOLIO" &&
-          files.map((a) => (
-            <a
-              key={a.id}
-              href={"/api/v1/profiles/files/" + a.id}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {a.originalName}
-            </a>
-          ))}
-        {f.use !== "PORTFOLIO" && files[0] && (
-          <a
-            href={
-              "/api/v1/profiles/files/" +
-              (name.includes(".") && v ? v : files[0].id)
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open saved file
-          </a>
-        )}
-        <MaterialInput
-          {...attr}
-          id={name.includes(".") ? id + "-file" : id}
-          type="file"
-          accept={
-            f.use === "RESUME"
-              ? ".pdf,.doc,.docx"
-              : f.use === "DOCUMENT"
-                ? ".pdf,.jpg,.jpeg,.png,.webp"
-                : ".jpg,.jpeg,.png,.webp"
-          }
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            setFailure("");
-          }}
-        />
-        {file && (
-          <MuiButton
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const p = await upload(name, file);
-                if (name.includes("."))
-                  set(p.files.find((a) => a.field === name)?.id);
-                setFile(null);
-              } catch (e) {
-                setFailure(e instanceof Error ? e.message : "Upload failed.");
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? "Saving file..." : "Save file"}
-          </MuiButton>
-        )}
-        {failure && <small role="alert">{failure}</small>}
-      </div>
-    );
+    const saved = profile.files.find(asset=>asset.field===name.split(":")[0] && (!name.includes(".") || !v || asset.id===v));
+    input = <ProfileFileDropzone label={f.label} cover={f.key==="cover"} accept={f.use==="RESUME"?".pdf,.doc,.docx":f.use==="DOCUMENT"?".pdf,.jpg,.jpeg,.png,.webp":".jpg,.jpeg,.png,.webp"}
+      saved={saved?"/api/v1/profiles/files/"+saved.id:undefined} file={pendingFiles?.[name]??file??undefined} error={failure}
+      onChange={next=>{
+        setFailure("");
+        if(stageFile){stageFile(name,next);return;}
+        setFile(next);
+        setBusy(true);
+        void upload(name,next).then(p=>{if(name.includes("."))set(p.files.find(a=>a.field===name)?.id);setFile(null);})
+          .catch(e=>setFailure(e instanceof Error?e.message:"Upload failed.")).finally(()=>setBusy(false));
+      }}/>;
+  } else if (f.kind === "locations") {
+    input = <ServedLocations label={f.label} value={v} onChange={set}/>;
+  } else if (f.kind==="currency") {
+    input=<LocationCurrency name={name} id={id} label={f.label} value={String(v??"")} onChange={set}/>;
   } else if (
-    ["select", "many", "currency", "language", "languages", "boolean"].includes(
+    ["select", "many", "language", "languages", "boolean"].includes(
       f.kind,
     )
   ) {
     const options =
-      f.kind === "currency"
-        ? listingCurrencyCodes
-        : f.kind.includes("language")
+      f.kind.includes("language")
           ? siteLocales
           : f.kind === "boolean"
             ? ["Yes", "No"]
@@ -272,7 +221,7 @@ export function ProfileInput({
           )
         }
       >
-        <option value="">Select an option</option>
+        <option value="">Select {f.label.toLowerCase()}</option>
         {options.map((o) => (
           <option key={o} value={o}>
             {choiceLabel(o)}
@@ -285,6 +234,7 @@ export function ProfileInput({
       <PhoneInput
         {...attr}
         name={name}
+        placeholder={guidance.placeholder}
         value={String(v ?? "")}
         onChange={set}
       />
@@ -294,6 +244,7 @@ export function ProfileInput({
       <MaterialTextarea
         {...attr}
         maxLength={5000}
+        placeholder={guidance.placeholder}
         value={String(v ?? "")}
         onChange={(e) => set(e.target.value)}
       />
@@ -311,10 +262,12 @@ export function ProfileInput({
     input = (
       <MaterialInput
         {...attr}
+        placeholder={guidance.placeholder}
+        endAdornment={endAdornment}
         type={
           numeric
             ? "number"
-            : ["date", "email", "url"].includes(f.kind)
+            : ["date", "month", "email", "url"].includes(f.kind)
               ? f.kind
               : "text"
         }
@@ -363,11 +316,11 @@ export function ProfileInput({
     );
   }
   return (
-    <div id={"profile-field-" + name} tabIndex={-1} className={styles.field}>
-      <label htmlFor={id}>
+    <div id={"profile-field-" + name} tabIndex={-1} className={styles.field} data-cover={f.key==="cover"||undefined} data-inline-action={endAdornment?true:undefined}>
+      <div className={styles.fieldLabel}><label htmlFor={id}>
         {f.label}
-        {f.required ? " *" : ""}
-      </label>
+        {f.required ? <b aria-label="required"> *</b> : <small> (optional)</small>}
+      </label>{guidance.help&&<FieldHelp label={f.label}>{guidance.help}</FieldHelp>}</div>
       {input}
       {error && (
         <small id={id + "-error"} role="alert">

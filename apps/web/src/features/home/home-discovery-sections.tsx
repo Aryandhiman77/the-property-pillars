@@ -16,6 +16,8 @@ import type {Listing} from "@/features/marketplace/directory";
 import {apiRequest} from "@/lib/api/client";
 import {imageSource} from "@/lib/image-source";
 import {FeaturedProfileSection, type FeaturedCard} from "./featured-profile-section";
+import {FeaturedDealerCard} from "./featured-dealer-card";
+import type {FeaturedContact,FeaturedDealerIdentity} from "./featured-profile-types";
 import {HomeRail} from "./home-rail";
 import styles from "./home-sections.module.css";
 
@@ -60,7 +62,9 @@ export function PropertyCategories({locale}: {locale: string}) {
 }
 
 type BuilderCard = {id:string;name:string;logo:string|null;cover:string|null;count:number;cities:number;projects:number;
-  location:string|null;established:number|null;verified:boolean;featured:boolean};
+  contact?:FeaturedContact;
+  location:string|null;established:number|null;verified:boolean;featured:boolean;coverUrl?:string;locations?:string[];agencyName?:string;saleCount?:number;rentCount?:number;yearsExperience?:number;
+  coverSource?:"profile"|"office"|"property";coverFallbackUrl?:string;whatsappHref?:string;rating?:number;reviewCount?:number};
 
 function BuilderLogo({src,name}:{src:string;name:string}){
   const [failed,setFailed]=useState("");
@@ -69,13 +73,23 @@ function BuilderLogo({src,name}:{src:string;name:string}){
     : name.split(/\s+/).slice(0,2).map(word=>word[0]).join("")}</span>;
 }
 
-export function TopBuilders({locale}: {locale: string}) {
-  const builders = useHomeFeed<BuilderCard[]>("/public/top-builders");
+export function TopBuilders({locale,featuredOnly=false}: {locale: string;featuredOnly?:boolean}) {
+  const feed = useHomeFeed<BuilderCard[]>("/public/top-builders");
+  const builders=featuredOnly?feed?.filter(builder=>builder.featured):feed;
+  if(featuredOnly&&!builders?.length)return null;
   if (builders === null || builders?.length === 0) return null;
   return <section className={`market-width ${styles.builderSection}`} aria-labelledby="top-builders">
-    <header className={styles.builderHeading}><h2 id="top-builders">Top builders</h2><p>Explore developers and their published properties.</p></header>
+    <header className={styles.builderHeading}><h2 id="top-builders">{featuredOnly?"Featured builders":"Top builders"}</h2><p>Explore developers and their published properties.</p></header>
     {builders ? <HomeRail className={styles.builderRail} label="top builders" headerControls>
       {builders.map(builder => {
+        if(builder.featured){
+          const href=`/${locale}/advertisers/${encodeURIComponent(builder.id)}`;
+          return <FeaturedDealerCard key={builder.id} locale={locale} variant="builder" card={{name:builder.name,verified:builder.verified,contact:builder.contact,
+            logo:imageSource(builder.logo),cover:imageSource(builder.coverUrl)||imageSource(builder.cover),specialty:builder.agencyName,
+            coverSource:builder.coverSource,coverFallback:imageSource(builder.coverFallbackUrl),whatsappHref:builder.whatsappHref,rating:builder.rating,reviewCount:builder.reviewCount,
+            location:builder.location??undefined,locations:builder.locations,saleCount:builder.saleCount,rentCount:builder.rentCount,
+            yearsExperience:builder.yearsExperience,propertyCount:builder.count,href,contactHref:href+"#property-actions"}}/>;
+        }
         const cover=imageSource(builder.cover), logo=imageSource(builder.logo);
         return <Link key={builder.id} className={styles.builderCard} href={`/${locale}/advertisers/${encodeURIComponent(builder.id)}#advertiser-properties`}>
           <div className={styles.builderCover}><Image src={cover || "/images/daylight/banners/projects.webp"} fill sizes="(max-width:400px) 84vw, 320px" alt="" unoptimized={Boolean(cover)}/>
@@ -104,19 +118,27 @@ export function TopBuilders({locale}: {locale: string}) {
 }
 
 export function FeaturedDealers({locale, extra=[]}: {
-  locale:string; extra?:{id:string;verified?:boolean;fullName:string;profileLogoUrl:string|null;profileLocation:string|null;path:string|null}[];
+  locale:string; extra?:FeaturedDealerIdentity[];
 }) {
   const t=useTranslations("HomeDiscovery");
   const dealers=useHomeFeed<Listing[]>("/public/dealers?featured=1&limit=12");
   const entries=dealers ?? [];
   const month=new Intl.DateTimeFormat(locale,{month:"short",year:"numeric",timeZone:"UTC"});
+  const count=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)&&value>=0?value:undefined;
   const cards:FeaturedCard[]=entries.map(({id,data,title})=>{
     const slug=String(data.slug || id);
-    const href=`/${locale}/dealer/${encodeURIComponent(slug)}`;
+    const href=typeof data.profileId==="string"&&Number(data.propertyCount)>0?`/${locale}/advertisers/${encodeURIComponent(data.profileId)}`:`/${locale}/dealer/${encodeURIComponent(slug)}`;
     const name=String(data.dealerName || title);
-    return {name,href,verified:Boolean(data.businessProfile),logo:imageSource(data.logoUrl),cover:imageSource(data.coverUrl),
+    const business=data.businessProfile&&typeof data.businessProfile==="object"&&!Array.isArray(data.businessProfile)?data.businessProfile as Record<string,unknown>:{};
+    const whatsapp=typeof business.whatsapp==="string"&&/^\+[1-9]\d{6,14}$/.test(business.whatsapp)?business.whatsapp.slice(1):undefined;
+    const locations=Array.isArray(data.locations)?data.locations.filter((value):value is string=>typeof value==="string"&&Boolean(value.trim())):[];
+    return {name,href,contact:data.contact as FeaturedContact|undefined,verified:Boolean(data.businessProfile),logo:imageSource(data.logoUrl),cover:imageSource(data.coverUrl),
+      locations:locations.length?locations:Array.isArray(data.citiesServed)?data.citiesServed.filter((value):value is string=>typeof value==="string"):undefined,
+      saleCount:count(data.saleCount),rentCount:count(data.rentCount),propertyCount:count(data.propertyCount),yearsExperience:count(data.yearsExperience),
+      rating:count(data.rating),reviewCount:count(data.reviewCount),whatsappHref:typeof data.whatsappHref==="string"?data.whatsappHref:whatsapp?"https://wa.me/"+whatsapp:undefined,
+      coverSource:data.coverSource==="profile"||data.coverSource==="office"||data.coverSource==="property"?data.coverSource:undefined,coverFallback:imageSource(data.coverFallbackUrl),
       location:typeof data.city==="string"?data.city:undefined,
-      specialty:typeof data.agencyName==="string" && data.agencyName!==name ? data.agencyName : undefined,
+      specialty:typeof data.agencyName==="string" ? data.agencyName : undefined,
       membership:typeof data.memberSince==="string"?t("memberSince",{date:month.format(new Date(data.memberSince))}):undefined,
       activity:Number(data.weeklyEnquiries)>0?t("weeklyEnquiries",{count:Number(data.weeklyEnquiries)}):undefined,
       detail:t("propertyCount",{count:Number(data.propertyCount)||0}),contactHref:href+"#property-actions",
@@ -124,8 +146,11 @@ export function FeaturedDealers({locale, extra=[]}: {
   });
   for(const person of extra){
     if(entries.some(({id,data})=>id===person.id || data.profileId===person.id || person.path==="dealer/"+(data.slug||id)))continue;
-    cards.push({name:person.fullName,verified:person.verified,logo:imageSource(person.profileLogoUrl),location:person.profileLocation??undefined,
-      href:person.path?`/${locale}/${person.path}`:undefined});
+    const href=person.path?`/${locale}/${person.path}`:undefined;
+    cards.push({name:person.fullName,contact:person.contact,verified:person.verified,logo:imageSource(person.profileLogoUrl),cover:imageSource(person.coverUrl),location:person.profileLocation??undefined,
+      coverSource:person.coverSource,coverFallback:imageSource(person.coverFallbackUrl),whatsappHref:person.whatsappHref,rating:person.rating,reviewCount:person.reviewCount,
+      locations:person.locations,specialty:person.agencyName,saleCount:person.saleCount,rentCount:person.rentCount,yearsExperience:person.yearsExperience,propertyCount:person.propertyCount,
+      href,contactHref:href?href+"#property-actions":undefined});
   }
   return <FeaturedProfileSection group="dealers" locale={locale} cards={cards}/>;
 }

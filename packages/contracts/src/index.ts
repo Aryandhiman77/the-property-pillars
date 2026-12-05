@@ -95,13 +95,17 @@ export const propertyCategoryCards = {
 export const CURRENCIES = ["INR", "USD", "AED", "GBP"] as const;
 
 export const propertyTypesByCategory = {
-  RESIDENTIAL: ["Apartment", "Independent House", "Villa", "Townhouse", "Builder Floor", "Studio Apartment", "Farm House", "Serviced Apartment", "Paying Guest", "Co-living", "Penthouse", "Flat"],
+  RESIDENTIAL: ["Apartment / Flat", "Independent House", "Villa", "Townhouse", "Builder Floor", "Studio Apartment", "Farm House", "Serviced Apartment", "Paying Guest", "Co-living", "Penthouse"],
   COMMERCIAL: ["Office", "Shop", "Showroom", "Warehouse", "Industrial", "Commercial Building", "Business Center", "Co-working", "Industrial Shed", "Factory", "Hotel", "Restaurant Space"],
   PLOT_LAND: ["Residential Plot", "Commercial Plot", "Agricultural Land", "Industrial Plot", "Farm Land", "Institutional Land"],
 } as const;
 
 export function propertyTypeKey(value: string) {
-  return value.trim().toUpperCase().replace(/[\s_-]+/g, "_");
+  const key = value.trim().toUpperCase().replace(/[\s_-]+/g, "_");
+  return ["FLAT", "APARTMENT_/_FLAT", "APARTMENT/FLAT", "APARTMENT_FLAT"].includes(key) ? "APARTMENT" : key;
+}
+export function propertyTypeLabel(value: string) {
+  return propertyTypeKey(value) === "APARTMENT" ? "Apartment / Flat" : value;
 }
 
 export const constructionStatuses = ["READY_TO_MOVE", "UNDER_CONSTRUCTION", "NEW_LAUNCH"] as const;
@@ -348,5 +352,6 @@ export type ApiResponse<T> =
 export * from "./listing-moderation.js";
 
 export * from "./role-profiles.js";
+export * from "./profile-url.js";
 export * from "./site-pages.js";
 export * from "./material-catalogue.js";

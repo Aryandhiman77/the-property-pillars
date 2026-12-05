@@ -48,6 +48,7 @@ export function propertyTypeFilter(type: string): Prisma.WorkspaceItemWhereInput
   return {OR: [
     {data: {path: ["propertyType"], equals: key}},
     same("propertyType", key.replaceAll("_", " ")),
+    ...(key === "APARTMENT" ? [same("propertyType", "Flat"), same("propertyType", "Apartment / Flat")] : []),
   ]};
 }
 

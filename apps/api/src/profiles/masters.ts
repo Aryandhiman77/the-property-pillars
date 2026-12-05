@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { seedSpecifications } from "../materials/specifications.js";
+import {supplyBrands,supplyCategories} from "./vendor-supplies.js";
 import { all } from "country-codes-list";
 import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
@@ -12,6 +13,7 @@ import {
   parentKind,
   propertyAmenities,
   propertyTypesByCategory,
+  propertyTypeKey,
   type MasterKind,
 } from "@the-property-pillar/contracts";
 import { prisma } from "../database/prisma.js";
@@ -105,7 +107,7 @@ const defaults: Partial<Record<MasterKind, string[]>> = {
     "Trade Certificate",
     "Other",
   ],
-  BRAND: ["UltraTech", "ACC", "Asian Paints", "Tata Steel"],
+  BRAND: [...supplyBrands],
   AREA_UNIT: [...AREA_UNITS],
 };
 export async function ensureCatalog(tenantId: string) {
@@ -115,7 +117,7 @@ export async function ensureCatalog(tenantId: string) {
         where: { id: tenantId },
         select: { masterCatalogVersion: true },
       })
-    ).masterCatalogVersion >= 4
+    ).masterCatalogVersion >= 6
   )
     return;
   const rows: ReturnType<typeof masterSeed>[] = [];
@@ -143,7 +145,7 @@ export async function ensureCatalog(tenantId: string) {
       category,
     );
     for (const name of types)
-      add("PROPERTY_TYPE", name, masterCode(name), parent);
+      add("PROPERTY_TYPE", name, propertyTypeKey(name), parent);
   }
   const shared=add("PROPERTY_CATEGORY", "PG / Shared", "PG_SHARED");
   for(const name of ["Private room","Shared room","Student housing"])add("PROPERTY_TYPE",name,masterCode(name),shared);
@@ -152,6 +154,7 @@ export async function ensureCatalog(tenantId: string) {
     add("AMENITY", name, code);
   for (const entry of materialCategories)
     add("MATERIAL_CATEGORY", entry.label, entry.value);
+  for(const name of supplyCategories)add("MATERIAL_CATEGORY",name);
   for (const entry of materialUnits) add("MATERIAL_UNIT", entry.label, entry.value);
   for (const name of [
     "Cement",
@@ -209,11 +212,12 @@ export async function ensureCatalog(tenantId: string) {
   }
   await prisma.$transaction(async (tx) => {
     const claim = await tx.tenant.updateMany({
-      where: { id: tenantId, masterCatalogVersion: {lt:4} },
-      data: { masterCatalogVersion: 4 },
+      where: { id: tenantId, masterCatalogVersion: {lt:6} },
+      data: { masterCatalogVersion: 6 },
     });
     if (claim.count) {
       await tx.masterItem.createMany({ data: rows, skipDuplicates: true });
+      await tx.masterItem.updateMany({where:{tenantId,kind:"PROPERTY_TYPE",code:{in:["APARTMENT","FLAT"]}},data:{name:"Apartment / Flat"}});
       await seedSpecifications(tx, tenantId);
     }
   });
@@ -373,6 +377,7 @@ mastersRouter.get(
       where: {
         tenantId,
         kind,
+        ...(kind === "PROPERTY_TYPE" && !(include && req.session!.role === "ADMIN") ? {NOT: {code: "FLAT"}} : {}),
         parentId: parentIds ? { in: parentIds } : parentId,
         ...(include && req.session!.role === "ADMIN"
           ? {}

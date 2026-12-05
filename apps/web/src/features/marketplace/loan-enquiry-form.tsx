@@ -9,7 +9,7 @@ import {ArrowRight, LoaderCircle} from "lucide-react";
 import {useId, useRef, useState, type ComponentProps, type FormEvent, type RefObject} from "react";
 import {leadVisitorLabels, leadVisitorTypes, normalizeContactPhone} from "@the-property-pillar/contracts";
 import {PhoneInput, formPhone} from "@/components/ui/phone-input";
-import {listingCurrencies} from "@/config/listing-geography";
+import {LocationCurrency} from "@/components/ui/location-currency";
 import {loanTypeOptions} from "@/features/dashboard/collection-config";
 import type {WorkspaceMutation} from "@/features/dashboard/workspace-form";
 import {ApiClientError} from "@/lib/api/client";
@@ -163,7 +163,7 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
       <div className={styles.loanGrid}>
         {select("loanType", "Loan type", loanTypeOptions)}
         {input("city", locale === "en" ? "Property city" : t("city"), {placeholder: "e.g. Ambala", required: true, maxLength: 120})}
-        {select("currency", t("currency"), listingCurrencies)}
+        <label className={styles.loanField}><span>{t("currency")} <b aria-hidden="true">*</b></span><LocationCurrency name="currency"/>{issue("currency")}</label>
         {input("loanAmount", locale === "en" ? "Requested loan amount" : t("loanAmount"), {type: "number", inputMode: "decimal", min: 0, step: "any", placeholder: "4000000", required: true})}
         {input("propertyValue", "Property value", {type: "number", inputMode: "decimal", min: 0, step: "any", placeholder: "e.g. 5000000"})}
         {input("monthlyIncome", "Net monthly income", {type: "number", inputMode: "decimal", min: 0, step: "any"})}

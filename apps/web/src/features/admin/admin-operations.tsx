@@ -62,7 +62,7 @@ function isActionable(status: string) {
 
 function statusTone(statusValue: string) {
   const status = statusValue.toUpperCase();
-  if (["VERIFIED", "PUBLISHED", "APPROVED", "ACTIVE", "AVAILABLE", "ACCEPTED", "RESOLVED", "HIRED", "WON"].includes(status)) return styles.statusPositive;
+  if (["VERIFIED", "PUBLISHED", "APPROVED", "ACTIVE", "AVAILABLE", "ACCEPTED", "RESOLVED", "HIRED", "WON","SOLD","RENTED"].includes(status)) return styles.statusPositive;
   if (criticalStatuses.has(status) || ["REJECTED", "LOST", "CANCELLED"].includes(status)) return styles.statusCritical;
   if (reviewStatuses.has(status) || waitingStatuses.has(status)) return styles.statusPending;
   return styles.statusNeutral;

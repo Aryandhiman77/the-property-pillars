@@ -112,8 +112,6 @@ export const baseFields: Record<number, Field[]> = {
     f("postalCode", "Postal code"),
     f("address", "Address"),
     f("landmark", "Landmark"),
-    number("latitude", "Latitude"),
-    number("longitude", "Longitude"),
     select("precision", "Public map precision", [
       "LOCALITY_ONLY",
       "APPROXIMATE",
@@ -121,8 +119,7 @@ export const baseFields: Record<number, Field[]> = {
     ]),
   ],
   3: [
-    flag("regulatoryApplicable", "Registration applicable"),
-    f("registrationNumber", "Registration number"),
+    f("registrationNumber", "RERA Project Registration number", "text", true),
     f("authority", "Regulatory authority"),
     date("registrationDate", "Registration date"),
     date("registrationExpiry", "Registration expiry"),

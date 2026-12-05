@@ -25,8 +25,6 @@ export function propertyRequiredFields(data: Record<string, unknown>) {
   if (data.reraApplicable === "YES") required.push("reraNumber");
   if (data.listingKind) {
     if (appliesToProperty("basement", data)) required.push("basementLevel");
-    if (appliesToProperty("openParking", data)) required.push("openParkingArea");
-    if (appliesToProperty("coveredParking", data)) required.push("coveredParkingArea");
   }
   if (data.propertyType === "OTHER") required.push("propertyTypeOther");
   return required;

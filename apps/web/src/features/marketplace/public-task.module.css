@@ -9,6 +9,14 @@
 }
 
 .task.embedded { max-width: none; padding-block: 0; }
+.listingChoice {display:grid;gap:7px;max-width:460px;padding:15px 18px;border:1px solid #d4e2e5;border-radius:12px;background:white;color:#18475a;font-size:13px;font-weight:650}
+.listingChoice small {font-size:12px;font-weight:400;color:#607580}
+.listingChoice:has(.listingOptions){max-width:1040px;width:100%;margin:0 auto 14px;box-sizing:border-box}
+.listingOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.listingOptions>button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;border:1px solid #cbdcde;border-radius:9px;background:#fff;padding:13px;color:#172f3c;font:inherit;cursor:pointer}.listingOptions>button[aria-pressed=true]{background:#edf5f4;border-color:#164759;box-shadow:inset 0 0 0 1px #164759}.listingOptions strong{font-size:14px}.listingOptions small{font-size:12px;line-height:1.5}.listingOptions>button:focus-visible{outline:3px solid #bc9252;outline-offset:2px}
+main:has([data-project-workflow="true"])>.listingHero{display:none}
+.task[data-project-workflow="true"]{max-width:1040px;width:100%;margin-top:0;padding-top:14px}
+body:has(.task[data-project-workflow="true"]) :global(#mobile-app),body:has(.task[data-project-workflow="true"]) :global([data-page-discovery]){display:none}
+@media(max-width:600px){.listingOptions{grid-template-columns:1fr}.listingChoice:has(.listingOptions){padding:10px;margin-bottom:10px}.listingOptions>button{padding:10px}}
 main:has(> .listingHero) { padding-block-start: 0; }
 .task.listingPage { position: relative; max-width: none; margin-top: -38px; padding-top: 0; gap: 14px; }
 .listingPage > .notice { order: 1; }

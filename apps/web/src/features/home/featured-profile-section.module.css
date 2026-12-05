@@ -11,7 +11,7 @@
 .group .icon svg {color:inherit}
 .browse,.contact,.meta a {gap:5px;color:var(--market-accent-ink);font-size:.86rem;font-weight:700;text-decoration:none}
 .browse:hover,.contact:hover,.meta a:hover,.body a:hover {text-decoration:underline;text-underline-offset:3px}
-.group .rail {gap:16px;grid-auto-columns:calc((100% - 32px)/3);align-items:stretch}
+.group .rail {gap:16px;grid-auto-columns:calc((100% - 32px)/3);align-items:start}
 .card {display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--market-line);border-radius:15px;overflow:hidden;box-shadow:0 3px 10px #193b430a}
 .cover {position:relative;isolation:isolate;aspect-ratio:3.4;background:var(--profile-tint)}
 .cover img {object-fit:cover}
@@ -32,3 +32,5 @@
 
 .card {background:linear-gradient(145deg,#fffcf4,#fff3d3);border-color:#d5bb83}
 .cover > .badge {position:absolute;inset-inline-start:auto;inset-inline-end:10px}
+.group[data-group="dealers"] .title h2 {font-family:inherit;font-size:clamp(1.6rem,2.6vw,2.3rem);font-weight:750;letter-spacing:-.035em}
+.group[data-group="dealers"] .rail,.group[data-group="builders"] .rail {grid-auto-columns:min(84vw,304px);gap:20px;padding-block:5px 18px;align-items:stretch}

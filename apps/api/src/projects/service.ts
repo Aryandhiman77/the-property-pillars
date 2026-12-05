@@ -91,6 +91,7 @@ export async function setup(tx: Tx, id: string) {
   const p = await tx.builderProject.findUniqueOrThrow({
     where: { id },
     include: {
+      builderProfile:{select:{companyReference:true}},
       _count: {
         select: {
           configurations: { where: { active: true } },
@@ -104,9 +105,8 @@ export async function setup(tx: Tx, id: string) {
       p.name && p.category && p.projectType && p.builderProfileId,
     ),
     Location: Boolean(p.countryId && p.cityId),
-    Regulatory:
-      p.regulatoryApplicable !== null &&
-      (!p.regulatoryApplicable || Boolean(p.authority && p.registrationNumber)),
+    "Builder company registration":Boolean(p.builderProfile?.companyReference?.trim()),
+    Regulatory:Boolean(p.authority?.trim()&&p.registrationNumber?.trim()),
     "Scale and timeline": Boolean(
       p.constructionStatus && (p.possession || p.completed),
     ),

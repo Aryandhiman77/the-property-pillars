@@ -22,6 +22,17 @@ export function blockedListingWords(field: string, value: string): ListingIssue[
     [...new Set(Array.from(value.matchAll(pattern), match => match[0]))].map(excerpt => ({field, reason, excerpt})));
 }
 
+/** Text inside catalogue specifications needs the same review as descriptions.
+ * Keep the original field path so errors can be displayed on its input.
+ */
+export function materialSpecificationFields(value:unknown):Record<string,string> {
+  if(!value||typeof value!=="object"||Array.isArray(value))return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([id,entry])=>{
+    const text=typeof entry==="string"?entry:Array.isArray(entry)?entry.filter(item=>typeof item==="string").join("\n"):"";
+    return text.trim()?[["specifications."+id,text]]:[];
+  }));
+}
+
 export const listingIssueMessages: Record<ListingIssue["reason"], string> = {
   profanity: "Remove abusive language from this field.",
   adult: "Replace the adult content before posting.",

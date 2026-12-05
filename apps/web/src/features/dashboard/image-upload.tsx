@@ -17,7 +17,7 @@ const mixedFormats = [...formats.image, ...formats.video];
 const fileKind = (file: File) => formats.video.includes(file.type) ? "video" : "image";
 type Limits = Record<"image" | "video", {inputMB: number; savedMB: number}>;
 let config: Promise<Limits> | undefined;
-export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, kind = "image", dropzone = true, logoPicker, drafts, disabled = false, reorderOnly = false, onChange, renderImageField, ...attributes}: {
+export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, kind = "image", dropzone = true, logoPicker, placeholderSrc, drafts, disabled = false, reorderOnly = false, onChange, renderImageField, ...attributes}: {
   label: string;
   value: string;
   maxFiles: number;
@@ -27,6 +27,7 @@ export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, ki
   kind?: "image" | "video" | "mixed";
   dropzone?: boolean;
   logoPicker?: boolean;
+  placeholderSrc?:string;
   onChange: (value: string) => void;
   drafts: MediaDrafts;
   disabled?: boolean;
@@ -100,8 +101,8 @@ export function ImageUpload({label, value, maxFiles, remainingSlots, purpose, ki
         setDragging(false);
         stage(Array.from(event.dataTransfer.files));
       } : undefined}>
-      {logoSource
-        ? <span className={styles.profileLogoPreview}><Image alt="" src={logoSource} fill sizes="112px" unoptimized /></span>
+      {logoSource||placeholderSrc
+        ? <span className={styles.profileLogoPreview}><Image alt="" src={logoSource||placeholderSrc!} fill sizes="112px" unoptimized /></span>
         : dropzone ? <UploadCloud size={25} aria-hidden="true" /> : <ImagePlus size={logoPicker ? 24 : 17} aria-hidden="true" />}
       <span className={styles.desktopUploadLabel}>{dropzone ? (kind === "mixed" ? "Drop photos and videos or browse" : kind === "video" ? "Drop a video or browse" : logoPicker ? logoSource ? "Replace logo" : "Drop a logo or browse" : "Drop images or browse") : label}</span>
       <span className={styles.touchUploadLabel}>{logoPicker?"Tap to add a logo":kind==="video"?`Tap to add videos (up to ${maxFiles})`:`Tap to add photos (up to ${maxFiles})`}</span>

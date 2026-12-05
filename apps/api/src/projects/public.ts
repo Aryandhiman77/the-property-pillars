@@ -2,7 +2,7 @@ import {enquiryAccess, readLeadIdentity} from "../services/lead-identity.js";
 import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
-import { siteLocales } from "@the-property-pillar/contracts";
+import { siteLocales, propertyTypeKey } from "@the-property-pillar/contracts";
 import { prisma } from "../database/prisma.js";
 import { env } from "../config/env.js";
 import { asyncHandler } from "../utils/async-handler.js";
@@ -274,7 +274,9 @@ r.get(
                 ...(q.type
                   ? {
                       type: {
-                        OR: [{ code: q.type }, { name: contains(q.type) }],
+                        OR: propertyTypeKey(q.type)==="APARTMENT"
+                          ? [{code:{in:["APARTMENT","FLAT","APARTMENT_FLAT"]}}, ...["Apartment","Flat","Apartment / Flat"].map(value=>({name:{equals:value,mode:"insensitive" as const}}))]
+                          : [{ code: q.type }, { name: contains(q.type) }],
                       },
                     }
                   : {}),
@@ -290,6 +292,7 @@ r.get(
               { cityName: contains(q.q) },
               { localityName: contains(q.q) },
               { projectType: contains(q.q) },
+              ...(propertyTypeKey(q.q)==="APARTMENT" ? [{projectType:{in:["Apartment","Flat","Apartment / Flat"],mode:"insensitive" as const}}] : []),
             ],
           }
         : {}),

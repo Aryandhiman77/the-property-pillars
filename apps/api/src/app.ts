@@ -31,6 +31,8 @@ import {projectsRouter} from "./projects/router.js";
 import {propertyEngagementRouter} from "./workspace/property-engagement.js";
 import {propertyDiscoveryRouter} from "./workspace/property-discovery.js";
 import {roleReviews} from "./workspace/role-reviews.js";
+import {advertiserReviews} from "./workspace/advertiser-reviews.js";
+import {contactReveals} from "./workspace/contact-reveals.js";
 import {accountTools} from "./workspace/account-tools.js";
 import { workspaceRouter } from "./workspace/router.js";
 import { homepageSlidesRouter } from "./workspace/homepage-slides.js";
@@ -87,6 +89,8 @@ app.use("/api/v1", websiteThemeRouter);
 app.use("/api/v1", sitePagesRouter);
 app.use("/api/v1", propertyMapRouter);
 app.use("/api/v1", propertyEngagementRouter);
+app.use("/api/v1", advertiserReviews);
+app.use("/api/v1", contactReveals);
 app.use("/api/v1", propertyDiscoveryRouter);
 app.use("/api/v1", articlesRouter);
 

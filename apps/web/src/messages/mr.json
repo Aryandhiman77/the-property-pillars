@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "साहित्य, श्रेणी किंवा ब्रँड शोधा",
+    "searchProfessionalsPlaceholder": "तज्ज्ञ, सेवा किंवा ठिकाण शोधा",
+    "searchDealersPlaceholder": "डीलर, एजन्सी किंवा ठिकाण शोधा",
+    "searchJobsPlaceholder": "नोकरी, कंपनी किंवा ठिकाण शोधा",
+    "searchWorkersPlaceholder": "कारागीर, काम किंवा ठिकाण शोधा",
+    "searchProjectsPlaceholder": "प्रकल्प, बिल्डर किंवा ठिकाण शोधा",
     "appBadge": "मोबाइल अ‍ॅप",
     "appSearch": "मालमत्ता शोधा",
     "appSearchHint": "तुमच्या पसंतीची मालमत्ता शोधा",

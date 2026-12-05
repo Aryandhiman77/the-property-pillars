@@ -442,6 +442,8 @@ const reviewAdmin: TransitionMap = {
   SUSPENDED: ["PUBLISHED", "REJECTED"]
 };
 
+const inquiryOutcomes=["SOLD","RENTED","CLOSED"];
+const inquiryProgress=Object.fromEntries(["NEW","OPEN","CONTACTED","SITE_VISIT_SCHEDULED","NEGOTIATING","QUALIFIED","WON","LOST"].map(status=>[status,[...new Set(["OPEN","CONTACTED","NEGOTIATING",...inquiryOutcomes,"SPAM"].filter(next=>next!==status))]]));
 export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
   properties: {
     key: "properties", label: "Properties", dbCollection: "PROPERTIES",
@@ -477,10 +479,10 @@ export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
   propertyInquiries: {
     key: "propertyInquiries", label: "Property Inquiries", dbCollection: "PROPERTY_INQUIRIES",
     visibleRoles: allRoles, createRoles: leadCreatorRoles, initialStatus: "NEW",
-    statuses: ["NEW", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING", "WON", "LOST", "SPAM", "ARCHIVED"],
-    ownerTransitions: {NEW: ["ARCHIVED"]},
-    targetTransitions: {NEW: ["CONTACTED", "SITE_VISIT_SCHEDULED", "SPAM"], CONTACTED: ["SITE_VISIT_SCHEDULED", "NEGOTIATING", "WON", "LOST", "SPAM"], SITE_VISIT_SCHEDULED: ["CONTACTED", "NEGOTIATING", "WON", "LOST"], NEGOTIATING: ["WON", "LOST"]},
-    adminTransitions: {NEW: ["SPAM"], CONTACTED: ["SPAM"]}
+    statuses: ["NEW","OPEN", "CONTACTED", "SITE_VISIT_SCHEDULED", "NEGOTIATING", "WON", "LOST", "SOLD","RENTED","CLOSED", "SPAM", "ARCHIVED"],
+    ownerTransitions: {NEW: ["CLOSED","ARCHIVED"],OPEN:["CLOSED","ARCHIVED"]},
+    targetTransitions: {...inquiryProgress,NEW:[...inquiryProgress.NEW,"SITE_VISIT_SCHEDULED"],CONTACTED:[...inquiryProgress.CONTACTED,"SITE_VISIT_SCHEDULED","WON","LOST"],CLOSED:["OPEN"]},
+    adminTransitions: {...inquiryProgress,CLOSED:["OPEN","SOLD","RENTED"],SOLD:["CLOSED"],RENTED:["CLOSED"]}
   },
   materialProducts: {
     key: "materialProducts", label: "Material Products", dbCollection: "MATERIAL_PRODUCTS",
@@ -516,8 +518,8 @@ export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
   serviceInquiries: {
     key: "serviceInquiries", label: "Service Inquiries", dbCollection: "SERVICE_INQUIRIES",
     visibleRoles: allRoles, createRoles: leadCreatorRoles, initialStatus: "NEW",
-    statuses: ["NEW", "CONTACTED", "QUALIFIED", "WON", "LOST", "SPAM", "CLOSED"],
-    ownerTransitions: {NEW: ["CLOSED"]}, targetTransitions: {NEW: ["CONTACTED", "SPAM"], CONTACTED: ["QUALIFIED", "WON", "LOST", "SPAM"], QUALIFIED: ["WON", "LOST"]}, adminTransitions: {NEW: ["SPAM"]}
+    statuses: ["NEW","OPEN", "CONTACTED","NEGOTIATING", "QUALIFIED", "WON", "LOST","SOLD","RENTED", "SPAM", "CLOSED"],
+    ownerTransitions: {NEW: ["CLOSED"],OPEN:["CLOSED"]}, targetTransitions: {...inquiryProgress,CONTACTED:[...inquiryProgress.CONTACTED,"QUALIFIED","WON","LOST"],CLOSED:["OPEN"]}, adminTransitions: {...inquiryProgress,CLOSED:["OPEN","SOLD","RENTED"],SOLD:["CLOSED"],RENTED:["CLOSED"]}
   },
   jobs: {
     key: "jobs", label: "Jobs", dbCollection: "JOBS",

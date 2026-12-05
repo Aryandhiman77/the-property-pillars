@@ -1,6 +1,7 @@
 import {PropertyFilterPanel} from "@/features/marketplace/property-filter-panel";
 import {ListingGridSkeleton} from "@/features/marketplace/listing-grid-skeleton";
 import {ProjectResultsView} from "./project-results-view";
+import {propertyTypeLabel} from "@the-property-pillar/contracts";
 import design from "@/features/marketplace/listing-results.module.css";
 import directory from "@/features/marketplace/directory.module.css";
 
@@ -414,7 +415,7 @@ export async function ProjectPage({
           <Section title="Project overview">
             <dl className={styles.facts}>
               {Object.entries({
-                "Project type": p.projectType,
+                "Project type": p.projectType ? propertyTypeLabel(p.projectType) : p.projectType,
                 Launch: p.launch,
                 Possession: p.possession,
                 "Project area":

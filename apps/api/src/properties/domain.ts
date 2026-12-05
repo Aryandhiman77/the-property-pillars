@@ -19,6 +19,7 @@ import {
 } from "../workspace/search-filters.js";
 import { getDeliveryCity } from "../locations/delivery-cities.js";
 import { masterSeed, masterCode } from "../profiles/masters.js";
+import {assertPropertySubmissionPolicy} from "./listing-policy.js";
 
 export const invalidProperty = (key: string, message: string) =>
   new ApiError(422, "INVALID_PROPERTY", message, { [key]: [message] });
@@ -334,11 +335,13 @@ export async function syncProperty(
       amenities: { select: { masterId: true } },
       areas: { select: { unitId: true } },
       source: true,
+      projectId:true,
       ownerProfileId: true,
       dealerProfileId: true,
       builderProfileId: true,
     },
   });
+  if(!historical)await assertPropertySubmissionPolicy(tx,item,previous?.projectId);
   const user = item.ownerId
     ? await tx.user.findUnique({
         where: { id: item.ownerId },

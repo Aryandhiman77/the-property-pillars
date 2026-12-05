@@ -7,8 +7,9 @@ import {isResumePath} from "@/features/marketplace/resume-upload";
 import {prettifyKey} from "./collection-config";
 import type {CollectionDescriptor, FieldDescriptor} from "./types";
 import styles from "./record-details.module.css";
+import {TrackedPhone} from "../marketplace/tracked-phone";
 
-const internalKeys = new Set(["listingReference", "consentAcceptedAt", "deliveryCityOptions", "materialCategoryIds", "nearbyPlaces"]);
+const internalKeys = new Set(["listingReference", "consentAcceptedAt", "deliveryCityOptions", "materialCategoryIds", "nearbyPlaces","contactAccountId"]);
 const extraLabels: Record<string, string> = {items: "Materials", grandTotal: "Quote total", socialLinks: "Social links", visitorType: "Visitor type"};
 const numericFormat = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 4});
 
@@ -84,7 +85,7 @@ export function RecordDetails({descriptor, data, errors = {}}: {descriptor: Coll
   return <div className={styles.recordDetails}>
     {details.length > 0 && <dl className={styles.details}>
       {details.map(({key, label, value, field}) => <div className={Array.isArray(value) || typeof value === "object" || field?.type === "image" || field?.type === "rich-text" ? styles.wide : undefined} key={key}>
-        <dt>{label}</dt><dd><RecordValue field={field} value={value} />
+        <dt>{label}</dt><dd>{descriptor.key==="jobApplications"&&["phone","contactPhone"].includes(key)&&typeof data.contactAccountId==="string"?<TrackedPhone accountId={data.contactAccountId} masked={typeof value==="string"?value:undefined}/>:<RecordValue field={field} value={value} />}
           {errors[key] && <small className={styles.detailError} role="alert" tabIndex={-1}>{errors[key]}</small>}
         </dd>
       </div>)}

@@ -4,6 +4,7 @@ import {FaApple, FaFacebook, FaGooglePlay, FaInstagram, FaLinkedin, FaYoutube} f
 import {sitePageTitles} from "@the-property-pillar/contracts";
 import {BrandLogo} from "./brand-logo";
 import {MobileAppSection} from "./mobile-app-section";
+import {PageDiscovery} from "@/features/home/page-discovery";
 import {MarketplaceAccountLink} from "@/features/auth/marketplace-session";
 import styles from "./marketplace-footer.module.css";
 
@@ -28,7 +29,7 @@ export async function MarketplaceFooter({locale}: {locale: string}) {
     {label:process.env.FOOTER_PARTNER_ONE_NAME,url:external(process.env.FOOTER_PARTNER_ONE_URL)},
     {label:process.env.FOOTER_PARTNER_TWO_NAME,url:external(process.env.FOOTER_PARTNER_TWO_URL)},
   ].filter(item => item.label && item.url);
-  return <><MobileAppSection locale={locale} />
+  return <><PageDiscovery locale={locale}/><MobileAppSection locale={locale} />
     <footer className={styles.footer}><div className="market-width">
       <div className={styles.grid}>
         <nav aria-label="Quick links"><h2>Quick links</h2>{quick.map(([label,path]) =>

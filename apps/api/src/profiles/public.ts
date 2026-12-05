@@ -22,7 +22,9 @@ export async function publicBusinessProfiles(
       logo: string | null;
       yearsExperience: number | null;
       website: string | null;
-      office?: {address:string|null; coordinates?:number[]; registered:boolean};
+      whatsapp:string|null;
+      hasPhone:boolean;
+      office?: {address:string|null; mapUrl?:string; coordinates?:number[]; registered:boolean;images?:{url:string;source?:string}[]};
     }
   >();
   const role = publicRoles[collection];
@@ -36,6 +38,8 @@ export async function publicBusinessProfiles(
     },
     select: {
       userId: true,
+      user:{select:{profileLogoUrl:true,phone:true,aboutMe:true}},
+      googleMapsUrl:true,
       choices: {
         where: {
           field: {
@@ -60,6 +64,7 @@ export async function publicBusinessProfiles(
       dealerProfile: {
         select: {
           agencyName: true,
+          whatsapp:true,
           address:true, latitude:true, longitude:true,
           about: true,
           specializations: true,
@@ -70,6 +75,7 @@ export async function publicBusinessProfiles(
       builderProfile: {
         select: {
           brandName: true,
+          whatsapp:true,
           address:true, latitude:true, longitude:true,
           about: true,
           specializations: true,
@@ -93,6 +99,8 @@ export async function publicBusinessProfiles(
   for (const r of rows) {
     const office = r.dealerProfile || r.builderProfile;
     result.set(r.userId, {
+      hasPhone:Boolean(r.user.phone),
+      whatsapp:r.dealerProfile?.whatsapp||r.builderProfile?.whatsapp||null,
       name:
         r.dealerProfile?.agencyName ??
         r.builderProfile?.brandName ??
@@ -103,7 +111,7 @@ export async function publicBusinessProfiles(
         r.dealerProfile?.about ??
         r.builderProfile?.about ??
         r.professionalProfile?.about ??
-        r.vendorProfile?.about ??
+        (r.vendorProfile ? r.user.aboutMe ?? r.vendorProfile.about : undefined) ??
         null,
       specializations:
         r.dealerProfile?.specializations ??
@@ -120,10 +128,10 @@ export async function publicBusinessProfiles(
         r.professionalProfile?.website ??
         r.vendorProfile?.website ??
         null,
-      ...(office?.address ? {office:{address:office.address, registered:Boolean(r.builderProfile),
-        ...(office.latitude != null && office.longitude != null ? {coordinates:[office.latitude,office.longitude]} : {})}} : {}),
+      ...(office?.address || r.googleMapsUrl ? {office:{address:office?.address??null,mapUrl:r.googleMapsUrl||undefined, registered:Boolean(r.builderProfile),
+        ...(office?.latitude != null && office?.longitude != null ? {coordinates:[office.latitude,office.longitude]} : {})}} : {}),
       categories: r.choices.map((c) => c.master.name),
-      logo: r.files[0] ? "/api/v1/profiles/files/" + r.files[0].id : null,
+      logo: r.user.profileLogoUrl,
     });
   }
   return result;

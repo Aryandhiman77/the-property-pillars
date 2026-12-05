@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "ಸಾಮಗ್ರಿ, ವರ್ಗ ಅಥವಾ ಬ್ರ್ಯಾಂಡ್ ಹುಡುಕಿ",
+    "searchProfessionalsPlaceholder": "ವೃತ್ತಿಪರರು, ಸೇವೆಗಳು ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ",
+    "searchDealersPlaceholder": "ಡೀಲರ್, ಏಜೆನ್ಸಿ ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ",
+    "searchJobsPlaceholder": "ಉದ್ಯೋಗ, ಕಂಪನಿ ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ",
+    "searchWorkersPlaceholder": "ಕಾರ್ಮಿಕರು, ವೃತ್ತಿ ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ",
+    "searchProjectsPlaceholder": "ಪ್ರಾಜೆಕ್ಟ್, ಬಿಲ್ಡರ್ ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ",
     "appBadge": "ಮೊಬೈಲ್ ಆ್ಯಪ್",
     "appSearch": "ಆಸ್ತಿ ಹುಡುಕಾಟ",
     "appSearchHint": "ನಿಮಗೆ ಸೂಕ್ತವಾದ ಆಸ್ತಿಯನ್ನು ಹುಡುಕಿ",

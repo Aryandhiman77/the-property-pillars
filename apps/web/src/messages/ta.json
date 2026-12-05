@@ -57,6 +57,12 @@
     "disclaimer": "பட்டியல் மற்றும் RERA விவரங்களை தனியாக சரிபார்க்கவும்."
   },
   "Site": {
+    "searchMaterialsPlaceholder": "பொருட்கள், வகைகள் அல்லது பிராண்டுகளைத் தேடுங்கள்",
+    "searchProfessionalsPlaceholder": "நிபுணர்கள், சேவைகள் அல்லது இடத்தைத் தேடுங்கள்",
+    "searchDealersPlaceholder": "முகவர்கள், நிறுவனங்கள் அல்லது இடத்தைத் தேடுங்கள்",
+    "searchJobsPlaceholder": "வேலை, நிறுவனம் அல்லது இடத்தைத் தேடுங்கள்",
+    "searchWorkersPlaceholder": "தொழிலாளர்கள், தொழில்கள் அல்லது இடத்தைத் தேடுங்கள்",
+    "searchProjectsPlaceholder": "திட்டம், கட்டுமான நிறுவனம் அல்லது இடத்தைத் தேடுங்கள்",
     "appBadge": "மொபைல் செயலி",
     "appSearch": "சொத்து தேடல்",
     "appSearchHint": "உங்களுக்கு ஏற்ற சொத்தைத் தேடுங்கள்",

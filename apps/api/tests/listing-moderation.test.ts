@@ -38,8 +38,13 @@ test("review covers public listing content and fails closed without deleting fil
   env.GEMINI_API_KEY = undefined;
   const check = (title: string, data = {}, status = "PENDING_REVIEW") => moderateListing("materialProducts", status, title, "Construction material", data);
   await assert.rejects(check("Tiles"), {code: "CONTENT_CHECK_UNAVAILABLE"});
-  await check("Private draft", {}, "DRAFT");
+  await assert.rejects(check("Private material draft", {}, "DRAFT"),{code:"CONTENT_CHECK_UNAVAILABLE"});
+  await moderateListing("properties","DRAFT","Private property draft","",{});
   await assert.rejects(check("Tiles", {specification: "porn"}), {code: "LISTING_CONTENT_REJECTED"});
+  await assert.rejects(check("Tiles", {specifications:{finish:"porn"}},"DRAFT"),error=>{
+    assert.ok(error instanceof ApiError);assert.equal(error.code,"LISTING_CONTENT_REJECTED");
+    assert.equal((error.details as {issues:{field:string}[]}).issues[0]?.field,"specifications.finish");return true;
+  });
 
   env.GEMINI_API_KEY = "unit-test-only";
   let mode = "approve";
@@ -55,7 +60,8 @@ test("review covers public listing content and fails closed without deleting fil
       assert.ok(Buffer.from(parts[1].inlineData.data, "base64").length);
       if (mode === "safety") return Response.json({promptFeedback: {blockReason: "SAFETY"}});
     }
-    const issues = request.review === "media" && mode === "reject-photo" ? [{field: "media", reason: "unrelated", excerpt: ""}]
+    const issues = request.review === "media" && ["reject-photo","adult-photo"].includes(mode) ? [{field: "media", reason: mode==="adult-photo"?"adult":"unrelated", excerpt: ""}]
+      : request.review==="text"&&mode==="adult-spec"?[{field:"specifications.finish",reason:"adult",excerpt:request.fields["specifications.finish"]}]
       : mode === "off-topic" ? [{field: "title", reason: "unrelated", excerpt: request.fields.title}] : [];
     return Response.json({candidates: [{finishReason: "STOP", content: {parts: [{text: JSON.stringify({issues})}]}}]});
   });
@@ -69,7 +75,12 @@ test("review covers public listing content and fails closed without deleting fil
   assert.deepEqual(requests.map(r => r.review), ["text", "media"]);
   assert.equal(requests[0]?.fields.brand, "Stoneworks");
   assert.equal(requests[0]?.fields.contactPhone, undefined);
-  for (const [nextMode, reason] of [["reject-photo", "unrelated"], ["safety", "unsafe"]]) {
+  await check("Legitimate brass fittings",{specifications:{finish:"Nude beige finish",features:["Lead-free brass","Matt finish"],diameter:25,range:{min:1,max:2}}},"DRAFT");
+  assert.equal(requests.at(-1)?.fields["specifications.finish"],"Nude beige finish");assert.equal(requests.at(-1)?.fields["specifications.features"],"Lead-free brass\nMatt finish");
+  mode="adult-spec";await assert.rejects(check("Paint finish",{specifications:{finish:"Explicit content reported by the classifier"}},"DRAFT"),error=>{
+    assert.ok(error instanceof ApiError);assert.equal(error.code,"LISTING_CONTENT_REJECTED");assert.equal((error.details as {issues:{field:string;reason:string}[]}).issues[0]?.field,"specifications.finish");return true;
+  });
+  for (const [nextMode, reason] of [["reject-photo", "unrelated"], ["adult-photo","adult"], ["safety", "unsafe"]]) {
     mode = nextMode!;
     await assert.rejects(check("Tile " + mode, {mediaUrls: [mediaUrl]}, "PUBLISHED"), (error: unknown) => {
       assert.ok(error instanceof ApiError && error.code === "LISTING_CONTENT_REJECTED");
@@ -100,6 +111,9 @@ test("review covers public listing content and fails closed without deleting fil
   const create = await request(app).post("/workspace/materialProducts").send(product);
   assert.equal(create.status, 422, JSON.stringify(create.body));
   assert.equal(create.body.error.details.issues[0].mediaUrl, mediaUrl);
+  mode="adult-photo";
+  const draft=await request(app).post("/workspace/materialProducts").send({...product,status:undefined,title:"Draft product adult image check"});
+  assert.equal(draft.status,422,JSON.stringify(draft.body));assert.equal(draft.body.error.details.issues[0].reason,"adult");
   const findFirst = workspacePrisma.workspaceItem.findFirst;
   Object.assign(workspacePrisma.workspaceItem, {findFirst: async () => ({
     ...product, status: "DRAFT", id: "draft-1", ownerId: session.userId, tenantId: session.tenantId, collection: "MATERIAL_PRODUCTS",

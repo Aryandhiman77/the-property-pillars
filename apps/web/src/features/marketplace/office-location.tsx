@@ -6,11 +6,11 @@ export type BusinessOffice = {address?:string|null; registered?:boolean; mapUrl?
 export function OfficeLocation({office,name}:{office?:BusinessOffice;name:string}) {
   const coords = office?.coordinates;
   const pin = coords?.length === 2 && coords.every(Number.isFinite) ? coords.join(",") : "";
-  const officeQuery = pin || office?.address;
+  const officeQuery = pin || office?.address || office?.mapUrl;
   const mapLink = safeHttpUrl(office?.mapUrl) || (officeQuery ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(officeQuery) : "");
   const embed = office?.embed && /^https:\/\/(?:www\.|maps\.)?google\.com\/maps(?:\/embed\?|\?)/.test(office.embed) ? office.embed :
     officeQuery ? "https://maps.google.com/maps?output=embed&z=17&q=" + encodeURIComponent(officeQuery) : "";
-  if (!office?.address && !mapLink && !embed) return null;
+  if (!office?.address && !mapLink && !embed && !office?.images?.length) return null;
   return <section className={css.panel}>
             <h2>{office?.registered ? "Registered office" : "Office location"}</h2>
             {office?.address && <address>{mapLink ? <a href={mapLink} target="_blank" rel="noopener noreferrer">{office.address}</a> : office.address}</address>}

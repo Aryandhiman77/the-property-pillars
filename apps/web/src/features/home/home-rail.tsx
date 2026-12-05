@@ -1,7 +1,5 @@
 "use client";
 
-import MuiButton from "@mui/material/Button";
-
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {ChevronLeft, ChevronRight} from "lucide-react";
 import styles from "./home-sections.module.css";
@@ -33,10 +31,9 @@ export function HomeRail({children, className = "", label, headerControls=false}
     const step = rail.firstElementChild.getBoundingClientRect().width + (parseFloat(columnGap) || 0);
     rail.scrollBy({left: step * direction * (flow === "rtl" ? -1 : 1), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
   }
-  const Control=headerControls ? "button" : MuiButton;
   return <div className={styles.railFrame} data-heading-controls={headerControls || undefined}>
     <div className={`${styles.rail} ${className}`} ref={ref}>{children}</div>
-    {(headerControls || edges.previous) && <Control type="button" className={`${styles.railArrow} ${styles.railBack}`} disabled={!edges.previous} onClick={() => move(-1)} aria-label={`Previous ${label}`}><ChevronLeft size={20} aria-hidden="true" /></Control>}
-    {(headerControls || edges.next) && <Control type="button" className={`${styles.railArrow} ${styles.railNext}`} disabled={!edges.next} onClick={() => move(1)} aria-label={`Next ${label}`}><ChevronRight size={20} aria-hidden="true" /></Control>}
+    {(headerControls || edges.previous) && <button type="button" className={`${styles.railArrow} ${styles.railBack}`} disabled={!edges.previous} onClick={() => move(-1)} aria-label={`Previous ${label}`}><ChevronLeft size={20} aria-hidden="true" /></button>}
+    {(headerControls || edges.next) && <button type="button" className={`${styles.railArrow} ${styles.railNext}`} disabled={!edges.next} onClick={() => move(1)} aria-label={`Next ${label}`}><ChevronRight size={20} aria-hidden="true" /></button>}
   </div>;
 }

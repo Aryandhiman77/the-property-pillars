@@ -68,9 +68,6 @@ const propertyReady = z
 const propertySubmissionReady = propertyReady.superRefine((value, context) => {
   const {propertyCategory, propertyType, bedrooms, constructionStatus} = value;
   if (value.listingKind) {
-    for (const [rule, field] of [["openParking", "openParkingArea"], ["coveredParking", "coveredParkingArea"]]) {
-      if (appliesToProperty(rule, value) && !(Number(value[field]) > 0)) context.addIssue({code:"custom",path:[field],message:"Enter the area of the selected parking."});
-    }
     if (appliesToProperty("basement", value) && !value.basementLevel) context.addIssue({code:"custom",path:["basementLevel"],message:"Choose the property base floor."});
   }
   const key = propertyTypeKey(propertyType);

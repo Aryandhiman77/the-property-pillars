@@ -47,6 +47,18 @@ export function getDeliveryCity(id: unknown) {
 export function getDeliveryCityCentre(id: string) {
   return (index ??= loadIndex()).centres.get(id);
 }
+export function nearestDeliveryCity(latitude: number, longitude: number, maxKm = 35) {
+  const data = (index ??= loadIndex());
+  const radians = (value: number) => value * Math.PI / 180;
+  let nearest: {city: DeliveryCity; distance: number} | undefined;
+  for (const [id, centre] of data.centres) {
+    if (Math.abs(centre.latitude - latitude) > maxKm / 110) continue;
+    const a = Math.sin(radians(centre.latitude - latitude) / 2) ** 2 + Math.cos(radians(latitude)) * Math.cos(radians(centre.latitude)) * Math.sin(radians(centre.longitude - longitude) / 2) ** 2;
+    const distance = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+    if (distance <= maxKm && (!nearest || distance < nearest.distance)) nearest = {city: data.byId.get(id)!, distance};
+  }
+  return nearest?.city;
+}
 
 export function catalogRegions(country: string) {
   return [...new Set(((index ??= loadIndex()).byCountry.get(country) ?? []).map(({city}) => city.region || city.name))]

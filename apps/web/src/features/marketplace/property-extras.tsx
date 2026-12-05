@@ -4,7 +4,7 @@ import Popover from "@mui/material/Popover";
 import Image from "next/image";
 import {Accessibility, AirVent, AlarmSmoke, Bed, Bike, Blinds, BookOpen, Building2, Car, Check, ChevronDown, CloudRain, DoorOpen, Droplet, Dumbbell, Fan, Film, Flame, Fence, Footprints, Gamepad2, KeyRound, Lightbulb, Microwave, Package, PawPrint, Phone, PlugZap, Recycle, Refrigerator, Shield, Shirt, Sofa, Store, Sun, Table, Target, Trash2, Trees, Tv, Users, Video, WashingMachine, Waves, Wifi, Wrench} from "lucide-react";
 import {instantDeliveryProviders, propertyAmenities, propertyAmenityGroups, propertyFurnishingItems} from "@the-property-pillar/contracts";
-import {useId, useState, type ComponentProps} from "react";
+import {useId, useRef, useState, type ComponentProps} from "react";
 import styles from "./property-extras.module.css";
 
 const furnitureIcons = {
@@ -26,8 +26,8 @@ const amenityIcons = {
 const catalogs = {furnishings: propertyFurnishingItems, delivery: instantDeliveryProviders, amenities: propertyAmenities};
 type OptionType = keyof typeof catalogs;
 
-function Options({type, values, other, options = Object.entries(catalogs[type]), onChange}: {
-  type: OptionType; values: string[]; other?: string; options?: [string, string][]; onChange?: (values: string[]) => void;
+function Options({type, values, other, options = Object.entries(catalogs[type]), onChange, counts}: {
+  type: OptionType; values: string[]; other?: string; options?: [string, string][]; onChange?: (values: string[]) => void;counts?:Record<string,number>;
 }) {
   return <ul className={onChange ? styles.choiceList : styles.propertyItems}>
     {options.filter(([key]) => onChange || values.includes(key)).map(([key, label]) => {
@@ -37,17 +37,18 @@ function Options({type, values, other, options = Object.entries(catalogs[type]),
         : <span className={styles.optionIcon}><Icon size={18} aria-hidden="true" /></span>;
       return <li key={key}>{onChange ? <label>
         <MaterialInput type="checkbox" checked={values.includes(key)} onChange={(event) => onChange(event.target.checked ? [...values, key] : values.filter((item) => item !== key))} />
-        {icon}<span>{label}</span>
+        {icon}<span>{label}</span>{counts?.[key]!==undefined&&<small className={styles.optionCount} aria-label={`${counts[key]} listings`}>{counts[key]}</small>}
       </label> : <>{icon}<span>{key === "OTHER" && other ? other : label}</span></>}</li>;
     })}
   </ul>;
 }
 
-export function PropertyOptionPicker({type, values, onChange, available, ...trigger}: Omit<ComponentProps<"button">, "type" | "onChange"> & {
-  type: OptionType; values: string[]; available?:[string,string][]; onChange: (values: string[]) => void;
+export function PropertyOptionPicker({type, values, onChange, available, compact=false, counts, ...trigger}: Omit<ComponentProps<"button">, "type" | "onChange"> & {
+  type: OptionType; values: string[]; available?:[string,string][]; onChange: (values: string[]) => void;compact?:boolean;counts?:Record<string,number>;
 }) {
   const [search, setSearch] = useState("");
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const dialogHost=useRef<HTMLDialogElement|null>(null);
   const panelId = useId();
   const labels:Record<string,string> = available?Object.fromEntries(available):catalogs[type];
   const selected = values.flatMap((value) => Object.hasOwn(labels, value) ? [labels[value as keyof typeof labels]] : []);
@@ -58,13 +59,14 @@ export function PropertyOptionPicker({type, values, onChange, available, ...trig
   const additions=available?.filter(([key,name])=>!Object.hasOwn(propertyAmenities,key)&&name.toLowerCase().includes(query));
   if(additions?.length)groups.push({group:"Additional amenities",options:additions});
   return <>
-    <button {...trigger} type="button" className={styles.picker} aria-haspopup="dialog" aria-expanded={Boolean(anchor)}
-      aria-controls={anchor ? panelId : undefined} onClick={event => {setSearch(""); setAnchor(event.currentTarget);}}>
+    <button {...trigger} type="button" className={styles.picker} data-compact={compact||undefined} aria-haspopup="dialog" aria-expanded={Boolean(anchor)}
+      aria-controls={anchor ? panelId : undefined} onClick={event => {dialogHost.current=event.currentTarget.closest("dialog");setSearch(""); setAnchor(event.currentTarget);}}>
       <span>{selected.length > 1 ? `${selected.length} selected` : selected[0] || (type === "amenities" ? "Select amenities" : "Select options")}</span><ChevronDown size={16} aria-hidden="true" />
     </button>
-    <Popover open={Boolean(anchor)} anchorEl={anchor} disableScrollLock onClose={() => setAnchor(null)}
+    <Popover open={Boolean(anchor)} anchorEl={anchor} container={()=>dialogHost.current??document.body}
+      transitionDuration={dialogHost.current?0:undefined} disableScrollLock onClose={() => setAnchor(null)}
       anchorOrigin={{vertical:"bottom",horizontal:"left"}} transformOrigin={{vertical:"top",horizontal:"left"}}
-      slotProps={{paper:{className:styles.pickerPanel, style:{width:anchor?.offsetWidth}, role:"dialog", "aria-label":`Select ${type}`, id:panelId}}}>
+      slotProps={{paper:{className:`${styles.pickerPanel}${compact?" "+styles.compactPanel:""}`, style:{width:anchor?.offsetWidth}, role:"dialog", "aria-label":`Select ${type}`, id:panelId}}}>
     {type === "amenities" ? <div className={styles.amenityPicker}>
       <MaterialInput type="search" aria-label="Search amenities" placeholder="Search amenities" value={search}
         onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
@@ -73,7 +75,7 @@ export function PropertyOptionPicker({type, values, onChange, available, ...trig
       <div className={styles.amenityGroups}>
         {groups.map(({group, options}) => <fieldset key={group}>
           <legend>{group}</legend>
-          <Options type={type} values={values} options={options} onChange={onChange} />
+          <Options type={type} values={values} options={options} onChange={onChange} counts={counts} />
         </fieldset>)}
         {!groups.length && <p>No matching amenities.</p>}
       </div>

@@ -234,6 +234,8 @@ test(
       if (f.kind === "many") return [f.options![0]];
       if (f.kind === "select") return f.options![0];
       if (f.kind === "currency") return "INR";
+      if (f.kind === "month") return "2000-01";
+      if (f.kind === "locations") return [{kind:"city",value:"Mumbai",context:"Maharashtra",country:"IN",id:null}];
       if (f.kind === "boolean") return false;
       if (["number", "years", "integer"].includes(f.kind)) return 4;
       return "Residential practice";

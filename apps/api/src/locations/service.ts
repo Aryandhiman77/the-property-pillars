@@ -73,6 +73,7 @@ const stateAliases: Readonly<Record<string, string>> = {
   "nct delhi": "07",
   "nct of delhi": "07",
   "new delhi": "07",
+  "national capital territory of delhi": "07",
   orissa: "21",
   pondicherry: "34",
   telengana: "36",
@@ -86,7 +87,7 @@ const stateCodeByName = new Map<string, string>([
   ...Object.entries(stateAliases),
 ]);
 
-function canonicalState(rawState: string): {
+export function canonicalState(rawState: string): {
   state: string;
   stateCode: string | null;
 } {

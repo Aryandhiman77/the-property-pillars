@@ -57,6 +57,12 @@
     "disclaimer": "લિસ્ટિંગ અને RERA વિગતો સ્વતંત્ર રીતે ચકાસો."
   },
   "Site": {
+    "searchMaterialsPlaceholder": "સામગ્રી, શ્રેણી અથવા બ્રાન્ડ શોધો",
+    "searchProfessionalsPlaceholder": "નિષ્ણાતો, સેવાઓ અથવા સ્થળ શોધો",
+    "searchDealersPlaceholder": "ડીલર, એજન્સી અથવા સ્થળ શોધો",
+    "searchJobsPlaceholder": "નોકરી, કંપની અથવા સ્થળ શોધો",
+    "searchWorkersPlaceholder": "કારીગરો, કામ અથવા સ્થળ શોધો",
+    "searchProjectsPlaceholder": "પ્રોજેક્ટ, બિલ્ડર અથવા સ્થળ શોધો",
     "appBadge": "મોબાઇલ ઍપ",
     "appSearch": "મિલકત શોધો",
     "appSearchHint": "તમારી પસંદગીની મિલકત શોધો",

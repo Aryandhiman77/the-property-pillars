@@ -67,6 +67,8 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
   const [saved, setSaved] = useState<WorkspaceItem | null>(null);
   const [restored, setRestored] = useState<WorkspaceMutation | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [builderListingKind,setBuilderListingKind]=useState("Individual property");
+  const [projectVisited,setProjectVisited]=useState(false);
   const [switchError, setSwitchError] = useState("");
   const draft = useRef<WorkspaceMutation>(null);
   const resultPanel = useRef<HTMLDivElement>(null);
@@ -210,13 +212,19 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
     }
   }
 
-  if(path==="projects/new")return <div className={styles.task}><h1>List a Builder project</h1>{session?.role==="BUILDER"||session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin={session.role==="ADMIN"}/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<p>Use a Builder account to create a project.</p>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
+  if(path==="projects/new")return <div className={styles.task} data-project-workflow="true">{session?.role==="BUILDER"||session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin={session.role==="ADMIN"} startCreating/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<p>Use a Builder account to create a project. <Link href={`/${locale}/dashboard?view=profile`}>Open account profile</Link></p>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
+  const listingChoice=path==="post-property"&&session?.role==="BUILDER"&&!draftId?<fieldset className={styles.listingChoice}><legend>Listing for</legend><div className={styles.listingOptions}>
+    {[{value:"Individual property",title:"Individual property",description:"List one apartment, house, villa, plot, shop or office."},{value:"Project",title:"Builder project",description:"List a complete development with configurations, amenities and project pricing."}].map(option=><button type="button" key={option.value} aria-pressed={builderListingKind===option.value} onClick={()=>{setBuilderListingKind(option.value);if(option.value==="Project")setProjectVisited(true);}}><strong>{option.title}</strong><small>{option.description}</small></button>)}
+    </div></fieldset>:null;
   const otherEnquiry = project ? undefined : new URLSearchParams({kind: "project"});
   const listing = path === "post-property";
   const FormComponent = listing ? LocalListingForm : WorkspaceForm;
 
 
-  return <div className={`${styles.task} ${embedded ? styles.embedded : listing ? styles.listingPage : ""}`}>
+  return <div className={`${styles.task} ${embedded ? styles.embedded : listing ? styles.listingPage : ""}`} data-project-workflow={listingChoice&&builderListingKind==="Project"?"true":undefined}>
+    {listingChoice}
+    {listingChoice&&projectVisited&&<div hidden={builderListingKind!=="Project"}><ProjectWorkbench locale={locale} startCreating/></div>}
+    <div hidden={!!listingChoice&&builderListingKind==="Project"}>
     {!listing && <header>
       {!embedded && <h1 id="public-task-title">{t(task.title)}</h1>}
       <p>{locale !== "en" ? t("formIntro") : isLoan ? "Share your contact and loan details so our team can review your request and follow up." : descriptor.description}</p>
@@ -259,13 +267,14 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
       : listing && (auth?.state === "loading" || !contact.ready || (draftId && session && !resumedProperty && !switchError)) ? <LoadingRows label="Opening listing form" count={4} />
       : <FormComponent sourceKey={sourceKey} storageKey={storageKey} key={`${path}:${storageKey}:${project}:${resumedProperty?.id??Boolean(restored)}`} descriptor={descriptor} posterRole={session?.role} onClose={() => undefined} onSave={save} publicTask={{resumedProperty,
         onCancel: listing ? () => router.push(`/${locale}`) : undefined,
-        action: task.action, initial: restored ?? initial, canSubmit, contactDefaults: lead ? contact : undefined,
+        action: task.action, initial: restored ?? initial, canSubmit, contactDefaults: lead || listing ? contact : undefined,
         requestAccess: handleUnavailableSubmit, draftRef: draft,
         allowDraft: Boolean(session) && task.collection === "materialRfqs",
         submitStatus: workspaceSubmissionStatuses[task.collection as keyof typeof workspaceSubmissionStatuses],
       }} />}
       {session && !allowed && <Link className="market-text-link" href={workspace}>Open dashboard</Link>}
     </>}
+    </div>
     {mobile.dialog}
   </div>;
 }

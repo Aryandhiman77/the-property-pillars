@@ -23,6 +23,9 @@ import {
   type Values,
 } from "./editor-fields";
 import styles from "./projects.module.css";
+import { ProjectWizard } from "./project-wizard";
+import { ProjectCard } from "./project-card";
+import {Plus} from "lucide-react";
 
 const base = "/builder-projects";
 type Detail = Row & {
@@ -71,11 +74,15 @@ export function ProjectWorkbench({
   admin = false,
   inventory = false,
   initialId,
+  startCreating=false,
+  forceAdvanced=false,
 }: {
   locale: string;
   admin?: boolean;
   inventory?: boolean;
   initialId?: string;
+  startCreating?:boolean;
+  forceAdvanced?:boolean;
 }) {
   const [id, select] = useState(initialId ?? ""),
     [page, setPage] = useState(1),
@@ -83,13 +90,15 @@ export function ProjectWorkbench({
     [status, setStatus] = useState(""),
     [list, setList] = useState<Page>(),
     [error, setError] = useState(""),
-    [creating, setCreating] = useState(false),
+    [creating, setCreating] = useState(startCreating),
     [name, setName] = useState(""),
     [builder, setBuilder] = useState(""),
     [builderQuery, setBuilderQuery] = useState(""),
     [builders, setBuilders] = useState<Option[]>([]),
     [version, reload] = useState(0),
     [busy, setBusy] = useState(false);
+  const [advanced, setAdvanced] = useState(forceAdvanced);
+  const [archiving, setArchiving] = useState("");
   useEffect(() => {
     const c = new AbortController();
     if (id) return;
@@ -131,6 +140,10 @@ export function ProjectWorkbench({
       });
     return () => c.abort();
   }, [admin, creating, builderQuery]);
+  if (!admin && !inventory && !advanced && (creating || id))
+    return <ProjectWizard locale={locale} initialId={id || undefined}
+      onExit={() => { select(""); setCreating(false); reload(n => n + 1); }}
+      onAdvanced={projectId => { select(projectId); setCreating(false); setAdvanced(true); }} />;
   if (id)
     return (
       <ProjectEditor
@@ -139,14 +152,17 @@ export function ProjectWorkbench({
         locale={locale}
         admin={admin}
         inventory={inventory}
+        simple={!admin && !inventory ? () => setAdvanced(false) : undefined}
         exit={() => {
           select("");
+          setAdvanced(false);
+          setCreating(false);
           reload((n) => n + 1);
         }}
       />
     );
   return (
-    <section className={styles.page}>
+    <section className={`${styles.page} ${styles.workbench}`}>
       <div className={styles.heading}>
         <h2>
           {inventory
@@ -155,7 +171,7 @@ export function ProjectWorkbench({
               ? "Project review and management"
               : "Builder projects"}
         </h2>
-        <MuiButton type="button" onClick={() => setCreating((v) => !v)}>
+        <MuiButton type="button" className={styles.createProject} startIcon={<Plus size={17}/>} onClick={() => setCreating((v) => !v)}>
           Create project
         </MuiButton>
       </div>
@@ -230,6 +246,7 @@ export function ProjectWorkbench({
           Search projects
           <MaterialInput
             type="search"
+            placeholder="Search by project name"
             value={search}
             onChange={(e) => {
               setPage(1);
@@ -255,7 +272,6 @@ export function ProjectWorkbench({
               "APPROVED",
               "REJECTED",
               "SUSPENDED",
-              "ARCHIVED",
             ].map((s) => (
               <option key={s}>{s}</option>
             ))}
@@ -266,21 +282,20 @@ export function ProjectWorkbench({
       {!list && !error ? (
         <LoadingRows label="Loading projects" />
       ) : (
-        <div className={styles.grid}>
+        <div className={styles.projectCards}>
           {list?.items.map((r) => (
-            <article key={r.id} className={styles.tile}>
-              <small>
-                {String(r.moderation)} · {String(r.publication)}
-              </small>
-              <h3>{label(r)}</h3>
-              <p>
-                {String(r.cityName ?? "")} ·{" "}
-                {Number((r._count as Values).units)} tracked units
-              </p>
-              <MuiButton type="button" onClick={() => select(r.id)}>
-                {inventory ? "Manage units" : "Open project"}
-              </MuiButton>
-            </article>
+            <ProjectCard key={r.id} record={r} locale={locale} inventory={inventory} archiving={archiving === r.id} open={() => select(r.id)}
+              archive={async () => {
+                if (archiving) return;
+                setArchiving(r.id);
+                try {
+                  await apiRequest(base + "/" + r.id + "/review", {method: "POST", body: {revision: r.revision, status: "ARCHIVED"}});
+                  setList(old => old ? {...old, total: Math.max(0, old.total - 1), items: old.items.filter(item => item.id !== r.id)} : old);
+                  if (page > 1 && list?.items.length === 1) setPage(n => n - 1); else reload(n => n + 1);
+                  toast.success("Project archived. You can find it in Archived.");
+                } catch (failure) {toast.error(failure instanceof Error ? failure.message : "Could not archive the project.");}
+                finally {setArchiving("");}
+              }}/>
           ))}
         </div>
       )}
@@ -303,12 +318,14 @@ function ProjectEditor({
   admin,
   inventory,
   exit,
+  simple,
 }: {
   id: string;
   locale: string;
   admin: boolean;
   inventory: boolean;
   exit: () => void;
+  simple?: () => void;
 }) {
   const prefix = base + "/" + id,
     assetRoot = "/projects/" + id + "/assets",
@@ -483,13 +500,18 @@ function ProjectEditor({
   }
   async function savePage(next: number) {
     if (!p) return;
+    if(step===3&&next!==step&&!String(fields.registrationNumber??"").trim()){
+      setErrors({registrationNumber:"Enter the RERA Project Registration number."});
+      requestAnimationFrame(()=>{const input=document.querySelector<HTMLInputElement>('input[name="registrationNumber"]');input?.scrollIntoView({block:"center"});input?.focus({preventScroll:true});});
+      throw Error("Enter the RERA Project Registration number before continuing.");
+    }
     if (showEditor && childDirty)
       throw Error("Save the current record before continuing.");
     await apiRequest(prefix, {
       method: "PATCH",
       body: {
         revision: p.revision,
-        fields: { ...valuesForBase(), step: next },
+        fields: { ...valuesForBase(), ...(step===3?{regulatoryApplicable:true}:{}), step: next },
       },
     });
     await saved(next);
@@ -641,6 +663,7 @@ function ProjectEditor({
   return (
     <section className={styles.page}>
       <div className={styles.heading}>
+        {simple && <MuiButton type="button" disabled={busy} onClick={() => { if (leave()) simple(); }}>Back to project form</MuiButton>}
         <MuiButton
           type="button"
           onClick={() => {

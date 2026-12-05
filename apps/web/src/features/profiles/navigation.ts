@@ -1,44 +1,45 @@
 import type { ProfileRole } from "@the-property-pillar/contracts";
+export const inquiryLabels:Record<string,string> = {
+  materialRfqs:"Material inquiries",serviceInquiries:"Service inquiries",
+  loanInquiries:"Home loan inquiries",grievances:"Complaints",
+};
 export const profileMenu: Record<ProfileRole, [string, string][]> = {
   BUYER: [
     ["properties", "My properties"],
     ["savedProperties", "Saved properties"],
     ["propertyInquiries", "Enquiries"],
-    ["visits", "Site visits"],
     ["buyerAlerts", "Alerts"],
   ],
   OWNER: [
     ["properties", "My properties"],
     ["propertyInquiries", "Enquiries"],
-    ["billing", "Promotions"],
+    ["billing", "Plans & Billing"],
   ],
   DEALER: [
     ["properties", "Properties"],
     ["propertyInquiries", "Enquiries"],
-    ["visits", "Site visits"],
-    ["billing", "Promotions"],
+    ["billing", "Plans & Billing"],
   ],
   BUILDER: [
     ["builderProjects", "Projects"],
     ["project-inventory", "Unit inventory"],
     ["properties", "Property listings"],
-    ["visits", "Site visits"],
     ["propertyInquiries", "Enquiries"],
-    ["billing", "Promotions"],
+    ["billing", "Plans & Billing"],
   ],
   VENDOR: [
     ["properties", "My properties"],
     ["materialProducts", "Products"],
-    ["materialRfqs", "RFQs"],
+    ["materialRfqs", "Material inquiries"],
     ["materialQuotes", "Quotes"],
-    ["billing", "Promotions"],
+    ["billing", "Plans & Billing"],
   ],
   PROFESSIONAL: [
     ["properties", "My properties"],
     ["serviceProfiles", "Services"],
     ["serviceInquiries", "Enquiries"],
     ["portfolio", "Portfolio"],
-    ["billing", "Promotions"],
+    ["billing", "Plans & Billing"],
   ],
   WHITE_COLLAR_SEEKER: [
     ["properties", "My properties"],

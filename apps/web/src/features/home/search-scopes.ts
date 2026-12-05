@@ -3,15 +3,15 @@ import {materialCategories, AREA_UNITS} from "@the-property-pillar/contracts";
 import {propertyAmenityFields} from "@/config/property-amenities";
 
 export const marketplaceSearchScopes = {
-  properties: {label: "Properties", route: "properties", fixed: undefined},
-  dealers: {label: "Property Dealers", route: "dealers", fixed: undefined},
-  projects: {label: "Builder Projects", route: "projects", fixed: undefined},
-  materials: {label: "Construction Materials", route: "materials", fixed: undefined},
+  properties: {label: "Properties", route: "properties", placeholder: "searchPlaces", fixed: undefined},
+  dealers: {label: "Property Dealers", route: "dealers", placeholder: "searchDealersPlaceholder", fixed: undefined},
+  projects: {label: "Builder Projects", route: "projects", placeholder: "searchProjectsPlaceholder", fixed: undefined},
+  materials: {label: "Construction Materials", route: "materials", placeholder: "searchMaterialsPlaceholder", fixed: undefined},
   finance: {label: "Home Loans & EMI", route: "finance-services", fixed: undefined},
   legal: {label: "Legal & Vastu Services", route: "professionals", fixed: {scope: "legal-vastu"}},
-  professionals: {label: "Construction, Architecture & Interiors", route: "professionals", fixed: {scope: "building-services"}},
-  jobs: {label: "Real Estate Jobs", route: "jobs", fixed: undefined},
-  workers: {label: "Skilled Workers", route: "workers", fixed: undefined},
+  professionals: {label: "Construction, Architecture & Interiors", route: "professionals", placeholder: "searchProfessionalsPlaceholder", fixed: {scope: "building-services"}},
+  jobs: {label: "Real Estate Jobs", route: "jobs", placeholder: "searchJobsPlaceholder", fixed: undefined},
+  workers: {label: "Skilled Workers", route: "workers", placeholder: "searchWorkersPlaceholder", fixed: undefined},
 } as const;
 export type MarketplaceSearchScope = keyof typeof marketplaceSearchScopes;
 type Option = {value: string; label: string};

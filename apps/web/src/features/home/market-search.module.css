@@ -187,3 +187,86 @@
 
 .inlineSearch { position: relative; }
 .dockMarker { position: absolute; top: 0; width: 1px; height: 1px; pointer-events: none; }
+.mobileScope, .mobileSearchIcon, .filterRibbon, .mobilePropertyTypes { display:none; }
+.drawerHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; }
+.drawerHeading button { font-size:.78rem; color:var(--market-accent-ink); }
+.previewHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.previewHeading > span { max-width:40%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--market-muted); font-size:.75rem; }
+.preview a { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; }
+.preview a > span { display:grid; gap:3px; }
+.preview li + li { border-top:1px solid var(--market-line); }
+.resultsBar { padding:12px 0; }
+.mobileBudget { display:none; }
+@media(max-width:800px) {
+  .advanced .budget { display:none; }
+  .advanced .mobileBudget { display:block; margin:0 8px; padding:12px 8px 8px; border-top:1px solid #dae3e3; }
+  .budgetHeading, .budgetAmounts { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .budgetHeading { font-size:12px; margin-bottom:8px; }
+  .budgetHeading select { padding:3px 6px; border:1px solid #c0c8cb; border-radius:999px; background:#fff; color:var(--market-ink); font-size:11px; }
+  .budgetAmounts { color:var(--market-muted); font-size:11px; }
+  .budgetAmounts > span { display:grid; gap:3px; }
+  .budgetAmounts > span:last-child { text-align:end; }
+  .budgetAmounts strong { font-size:13px; color:var(--market-ink); }
+  .mobileBudget :global(.MuiSlider-root) { color:#134e5e; margin:6px 0; padding-block:16px; }
+  .mobileBudget :global(.MuiSlider-thumb) { width:18px; height:18px; background:#fff; border:2px solid currentColor; }
+  .searchPage { padding:12px 16px 0; background:#fff; }
+  .pageInner { min-height:calc(var(--advanced-search-height, 100dvh) - 12px); display:flex; flex-direction:column; }
+  .pageHead { margin-bottom:8px; }
+  .searchPage .pageHead h1 { font-family:var(--body-font, Arial, sans-serif); font-size:20px; line-height:26px; font-weight:600; }
+  .pageHead a { width:32px; height:32px; }
+  .pageHead a svg { width:18px; }
+  .advanced { flex:1; display:flex; min-width:0; }
+  .advanced .search { display:flex; flex:1; flex-direction:column; min-width:0; padding:0; border:0; border-radius:0; box-shadow:none; }
+  .advanced .scopeBar, .advanced .category, .advanced .controls .filterToggle, .advanced .searchField > svg, .advanced .searchText { display:none; }
+  .advanced .mobileScope { display:block; min-width:0; max-width:88px; border-inline-end:1px solid #c0c8cb; }
+  .mobileScope :global(.material-field) { width:100%; max-width:88px; font-size:11px; }
+  .mobileScope :global(.MuiOutlinedInput-notchedOutline) { border:0; }
+  .mobileScope select { padding:8px 16px 8px 3px; text-overflow:ellipsis; }
+  .mobileScope :global(.MuiNativeSelect-icon) { right:0; width:16px; }
+  .advanced .searchRow, .advanced .searchRow:not(:has(.category)) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:stretch; padding:0; gap:2px; border:1px solid #c0c8cb; border-radius:8px; background:#f3f4f5; }
+  .advanced .searchField { padding:0 2px; }
+  .advanced .searchField input { min-height:34px; font-size:16px; padding:3px 0; }
+  .advanced .controls { gap:0; padding:0; align-items:center; }
+  .advanced .iconButton, .advanced .controls .submit { width:30px; height:32px; min-width:30px; min-height:32px; padding:0; border-radius:5px; }
+  .advanced .iconButton { background:transparent; }
+  .advanced .controls .submit { height:100%; align-self:stretch; border-radius:0 7px 7px 0; }
+  .advanced .mobileSearchIcon { display:block; }
+  .advanced .filterRibbon { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #edeef0; }
+  .filterRibbon .filterToggle { display:flex; align-items:center; gap:5px; min-height:30px; padding:3px 12px; border:1px solid #134e5e; border-radius:999px; font-size:12px; color:#003644; }
+  .filterRibbon > span { color:#4f6168; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .advanced .filtersPanel { border-radius:0; background:#f3f4f5; }
+  .advanced .drawerHeading { padding:10px 8px 2px; font-size:14px; }
+  .advanced .intent { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; margin:6px 8px 0; padding:3px; border:0; border-radius:5px; background:#e7e8e9; }
+  .advanced .intent button { justify-content:center; font-size:11px; padding:4px; border:1px solid transparent; border-radius:4px; }
+  .advanced .intent button[aria-pressed=true] { background:#fff; border-color:#c0c8cb; color:#003644; box-shadow:0 1px 3px #172f3c12; }
+  .advanced .filters { gap:4px; padding:10px 8px; }
+  .advanced .filterSelect select, .advanced .budget summary, .advanced .filterCheck, .advanced .typeChip { font-size:11px; min-height:24px; padding:3px 20px 3px 9px; border:1px solid #c0c8cb; border-radius:999px; background:#fff; }
+  .advanced .typeChip { display:flex; align-items:center; gap:4px; padding-inline:9px 5px; color:var(--market-ink); }
+  .advanced .typeChip[data-active=true] { background:#e6f2f4; border-color:#6495a4; }
+  .advanced .filterCheck { order:1; padding:3px 9px; }
+  .advanced .filterCheck :global(.MuiCheckbox-root) { position:absolute; opacity:0; width:1px; height:1px; padding:0; }
+  .advanced .filterCheck:focus-within { outline:2px solid #134e5e; outline-offset:2px; }
+  .advanced .filterCheck[data-active=true] { background:#cfe3eb; border-color:#134e5e; }
+  .advanced .filterSelect :global(.material-field), .advanced .filterSelect select { width:100%; }
+  .advanced .filterSelect select:global(.MuiNativeSelect-select) { box-sizing:border-box; padding:3px 16px 3px 8px; font-size:10px; }
+  .advanced .filterSelect :global(.MuiNativeSelect-icon) { width:14px; right:3px; }
+  .advanced .filterSelect[data-filter=bedrooms] { width:91px; }
+  .advanced .filterSelect[data-filter=construction] { width:118px; }
+  .advanced .filterSelect[data-filter=postedBy] { width:79px; }
+  .advanced .filterSelect[data-filter=parking] { width:67px; }
+  .advanced .filterSelect[data-filter=furnishing] { width:85px; }
+  .advanced .filterSelect[data-filter=rera] { width:62px; }
+  .advanced .advancedCountry { display:none; }
+  .advanced .typePanel, .advanced .typeChip { display:none; }
+  .advanced .mobilePropertyTypes { display:block; width:102px; }
+  .advanced .typeGrid label { font-size:12px; }
+  .advanced .preview { margin:0; padding:12px 0 8px; border-top:0; }
+  .previewHeading strong { font-size:14px; }
+  .advanced .preview a { font-size:14px; line-height:20px; padding:10px 0; font-weight:600; }
+  .advanced .preview small { font-size:12px; line-height:16px; font-weight:400; }
+  .advanced .suggestions { max-height:180px; }
+  .advanced .suggestions li { padding:8px; font-size:13px; }
+  .advanced .resultsBar { position:sticky; bottom:0; z-index:9; margin-top:auto; padding:12px 0 max(12px,env(safe-area-inset-bottom)); border-top:1px solid #edeef0; background:#fff; }
+  .advanced .viewResults { width:100%; margin:0; min-height:44px; border-radius:8px; background:#134e5e; color:#fff; font-size:14px; }
+  .advanced .feedback { order:1; padding:6px 0; }
+}

@@ -1,5 +1,24 @@
 .profileLayout { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,28%); align-items: start; gap: clamp(16px, 3vw, 40px); }
 .profileMain { min-width: 0; }
+.fileField {display:grid;gap:6px;justify-items:start}
+.fileDropzone {position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:180px;max-width:100%;aspect-ratio:1;border:2px dashed var(--dashboard-brand-line,#9bb9bd);border-radius:12px;background:var(--dashboard-surface-alt,#f1f8f8);color:var(--dashboard-ink,#163e4c);cursor:pointer;overflow:hidden;padding:12px;text-align:center;box-sizing:border-box}
+.field[data-cover] {grid-column:1/-1}
+.fileField[data-cover] {width:100%;min-width:0}
+.fileDropzone[data-cover] {width:100%;max-width:600px;min-height:0;aspect-ratio:2/1;gap:4px;padding:8px}
+.fileDropzone[data-cover] span {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fileDropzone[data-cover] svg {width:24px;height:24px}
+.coverHelp {font-size:12px;line-height:1.5;color:var(--dashboard-muted,#4a6671)}
+@media(max-width:520px){.fileDropzone[data-cover] svg {display:none}}
+.fileDropzone:focus-within {outline:2px solid var(--dashboard-info-text,#1674bd);outline-offset:2px}
+.fileDropzone img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fileDropzone:has(img) span,.fileDropzone:has(img) small {z-index:1;background:var(--dashboard-surface,#fff);color:var(--dashboard-ink,#163e4c);border-radius:4px;padding:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fileDropzone span {font-size:12px;overflow-wrap:anywhere}
+.fileDropzone small {font-size:11px}
+.fileDropzone svg {color:var(--dashboard-brand-ink,#167b86);width:28px;height:28px}
+.fileField>a {color:var(--dashboard-brand-ink,#18475a)}
+.panel .fileDropzone input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
+.field:has([role=combobox]),.field:has(.chips) {grid-column:1/-1}
+.panel .chips button {font-size:11px;line-height:1.35;min-height:26px;border-radius:99px;padding:3px 8px;min-width:0}
 .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 1.3rem 0; padding: 8px; background: #eff5f3; border-radius: 12px; }
 .panel .steps button { flex: 1 1 110px; display: flex; justify-content: flex-start; gap: 7px; border: 0; background: transparent; font-size: .82rem; line-height: 1.3; }
 .steps button span { display: grid; flex-shrink: 0; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; }
@@ -120,6 +139,10 @@
 .picker select { text-overflow: ellipsis; }
 .picker details summary { cursor: pointer; font-size: .82rem; }
 .picker :global(.MuiChip-root) { max-width: 100%; }
+.panel :global(.MuiChip-root) {background:var(--dashboard-brand-soft,#eaf3f6);color:var(--dashboard-brand-ink,#18475a);border:1px solid var(--dashboard-brand-line,#b8cfd7)}
+.panel :global(.MuiChip-root.MuiChip-clickable):hover,.panel :global(.MuiChip-root.Mui-focusVisible) {background:var(--dashboard-surface-hover,#edf5f7)}
+.panel :global(.MuiChip-root) :global(.MuiChip-deleteIcon) {color:var(--dashboard-brand-ink,#18475a)}
+.panel :global(.MuiChip-root) :global(.MuiChip-deleteIcon):hover {color:var(--dashboard-ink,#163e4c)}
 .tabs,
 .chips,
 .actions {
@@ -219,3 +242,91 @@
 .panel .tabs button {
   min-height: 40px;
 }
+
+/* Account and role forms use the marketplace's teal, ink and white surfaces. */
+.panel {--profile-brand:#18475a;--profile-ink:var(--dashboard-ink,#163e4c);--profile-line:var(--dashboard-line,#dbe4e4);--surface:var(--dashboard-surface,#fff);--ink:var(--profile-ink);--accent:var(--profile-brand);border-color:var(--profile-line);background:var(--surface);color:var(--profile-ink);padding:clamp(14px,2vw,24px);box-shadow:0 3px 12px #163e4c05}
+.profileLayout {gap:20px;grid-template-columns:minmax(0,1fr) minmax(200px,25%)}
+.editorHeader {display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--profile-line)}
+.editorHeader h2 {margin:0;font-size:23px;letter-spacing:-.4px}
+.editorHeader p {margin:4px 0 0;font-size:12px;color:var(--dashboard-muted,#62747d)}
+.editorIcon {display:grid;place-items:center;width:46px;height:46px;flex:none;border:1px solid #cadfe4;border-radius:12px;background:#edf6f8;color:#197d91}
+.steps {margin:16px 0;padding:6px;gap:5px;border:1px solid var(--profile-line);background:var(--dashboard-surface-alt,#f5f8f9)}
+.panel .steps button {min-height:40px;padding:7px 9px;border-radius:8px;color:#4e6975;font-size:12px;font-weight:600;flex:1 1 110px}
+.panel .steps button[aria-current=step] {background:var(--profile-brand);color:white;box-shadow:0 2px 5px #163e4c14}
+.steps button span {width:23px;height:23px;font-size:11px;border-color:#c5d6dc;background:#fff;color:#18475a}
+.steps button[aria-current=step] span {border-color:#ffffff60;background:#ffffff20;color:white}
+.panel>div>.profileMain>form>fieldset {padding:16px;border-color:var(--profile-line);background:var(--surface);border-radius:12px}
+.panel legend:not([aria-hidden=true]>legend) {font-size:15px;color:var(--profile-ink)}
+.fields {gap:14px}
+.fields>.field:has(.picker) {grid-column:auto}
+.field {gap:5px}
+.field>input {width:100%;box-sizing:border-box;min-height:40px;font-size:13px}
+.panel .chips button[aria-pressed=true] {background:#18475a;color:white;border-color:#18475a}
+.fieldLabel {display:flex;align-items:center;gap:3px;min-height:22px}
+.fieldLabel label {font-size:12px;line-height:1.4;font-weight:600;color:var(--profile-ink)}
+.fieldLabel label small {font-size:10px;font-weight:400;color:#6d7e85}
+.fieldLabel label b {font-weight:600;color:#b04a3d}
+.fieldLabel button {flex:none}
+.field[data-inline-action] :global(.MuiOutlinedInput-root) {padding-inline-end:4px}
+.panel .mapsLocateButton {flex:none;gap:5px;min-width:0;min-height:32px;padding:6px 9px;margin:3px 0;border:1px solid var(--profile-line);border-radius:6px;background:var(--dashboard-surface-alt,var(--surface));color:var(--profile-ink);font-size:11px;line-height:1.3;white-space:nowrap}
+.panel .mapsLocateButton:hover {background:var(--dashboard-active-bg,#eaf3f5);border-color:var(--profile-brand)}
+.mapLocationNote {display:block;margin:5px 0 9px;color:var(--dashboard-muted,#62747d);font-size:11px;line-height:1.5}
+.panel :global(.MuiOutlinedInput-root),.panel :global(.MuiAutocomplete-inputRoot) {font-family:inherit;font-size:13px;min-height:40px;border-radius:8px;background:var(--surface)}
+.panel :global(.MuiOutlinedInput-notchedOutline) {border-color:#b8cbd2}
+.panel :global(.MuiOutlinedInput-root.Mui-focused) :global(.MuiOutlinedInput-notchedOutline) {border-color:#297d91}
+.panel :global(.MuiInputBase-root) input {border:0;background:transparent;border-radius:0;padding:10px 12px;font-size:13px;line-height:1.4}
+.panel :global(.MuiInputBase-root) textarea {border:0;background:transparent;border-radius:0;padding:12px 14px;box-sizing:border-box;font-size:13px;line-height:1.6;min-height:84px}
+.panel :global(.MuiNativeSelect-select) {padding:10px 30px 10px 12px;font-size:13px;border:0;background:transparent}
+.panel .field input::placeholder,.panel textarea::placeholder {color:#83959e;opacity:1}
+.panel .actions {gap:8px;margin:16px 0 0}
+.panel .actions>button {min-height:39px;border-radius:8px;padding:8px 16px;font-size:12px;box-shadow:none}
+.panel .actions>button[type=submit] {background:var(--profile-brand);color:white}
+.panel .actions>button[type=submit]:hover {background:#103b4b}
+.panel .actions>button[value=continue] {background:var(--dashboard-surface-alt,#eaf3f6);color:var(--profile-ink);border:1px solid #b8cfd7}
+.verificationActions {display:flex;flex-wrap:wrap;margin-block-start:12px}
+.panel .verificationSubmit {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:9px 16px;border:1px solid var(--dashboard-brand-line,#42616d);border-radius:8px;background:var(--profile-brand,#18475a);color:#fff;font-size:12px;font-weight:650;line-height:1.5;text-transform:none;box-shadow:none}
+.panel .verificationSubmit:hover:not(:disabled) {background:#103b4b}
+.panel .verificationSubmit:disabled {background:var(--dashboard-surface-alt,#eaf3f6);color:var(--dashboard-muted,#526176);opacity:1}
+.verificationSpinner {animation:verificationSpin 1s linear infinite}
+@keyframes verificationSpin {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.verificationSpinner {animation:none}}
+.marketLocation {grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px 12px;border:1px solid #d3e3e7;border-radius:8px;background:var(--dashboard-surface-alt,#f2f8fa);font-size:12px}
+.marketLocation svg {flex:none;color:#16818b}
+.marketLocation span {font-size:11px;color:var(--dashboard-muted,#516e79)}
+.panel .addressSearch {position:relative;margin:0 0 14px;padding:10px 12px 12px;border:1px solid #d4e3e7;background:var(--dashboard-surface-alt,#f7fafb);border-radius:10px}
+.addressSearch legend {display:flex;align-items:center;gap:4px}
+.addressRow {display:flex;align-items:center;gap:8px;min-width:0}
+.addressRow>svg {flex:none;color:#278194}
+.addressRow>:global(.MuiInputBase-root) {flex:1;min-width:0}
+.panel .addressRow>button {display:inline-flex;align-items:center;gap:6px;font-size:11px;white-space:nowrap;color:#18475a;padding:8px;min-height:38px}
+.addressDropdown {position:absolute;left:12px;right:12px;top:100%;z-index:8;margin-top:4px;max-height:240px;overflow-y:auto;border:1px solid #cfdee3;border-radius:10px;background:var(--surface,#fff);box-shadow:0 8px 24px #173c4c26;scrollbar-width:thin}
+.addressDropdown ul {list-style:none;margin:0;padding:4px}
+.panel .addressDropdown button {display:flex;align-items:center;gap:9px;width:100%;border:0;border-radius:6px;padding:11px 10px;background:var(--surface,#fff);color:var(--profile-ink,#18475a);font:inherit;font-size:12px;line-height:1.5;text-align:start;cursor:pointer}
+.addressDropdown button svg {flex:none;color:#19818a}
+.panel .addressDropdown button:hover,.panel .addressDropdown button[aria-selected=true] {background:var(--dashboard-surface-hover,#edf5f7)}
+.panel .addressDropdown p {font-size:12px;padding:10px;margin:0;color:#617780}
+.addressDropdown::-webkit-scrollbar {width:5px}
+.addressDropdown::-webkit-scrollbar-thumb {background:#abc6cc;border-radius:8px}
+.panel .progressRail {border-color:var(--profile-line);background:linear-gradient(155deg,var(--dashboard-surface-alt,#f0f7fa),var(--surface,#fff) 70%);color:var(--profile-ink)}
+.panel .progressRail h3 {font-size:14px}
+.panel .progressRail button {background:#edf4f7;color:#266478}
+@media(max-width:1000px){.profileLayout {grid-template-columns:minmax(0,1fr)}.progressRail {order:2}}
+@media(max-width:520px){.editorHeader h2 {font-size:20px}.editorIcon {width:40px;height:40px}.panel .steps button {flex-basis:105px;font-size:11px}.addressRow {flex-wrap:wrap}.addressRow>:global(.MuiInputBase-root) {flex-basis:calc(100% - 30px)}.panel .addressRow>button {margin-inline-start:23px;padding:0;min-height:28px}.fields {gap:12px}.panel>div>.profileMain>form>fieldset {padding:12px}}
+.steps {flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:5px;gap:3px}
+.panel .steps button {flex:0 0 auto;min-height:32px;min-width:0;padding:5px 8px;font-size:11px;line-height:1.25;white-space:nowrap}
+.steps button span {width:19px;height:19px;font-size:10px}
+.steps::-webkit-scrollbar {height:3px}
+.steps::-webkit-scrollbar-thumb {background:#b8cfd7;border-radius:4px}
+.whatsappPreference {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.panel .whatsappChoice {margin:0;padding:9px 10px;border:1px solid #cce2d8;border-radius:9px;background:var(--dashboard-surface-alt,#f2faf6);min-width:0}
+.panel .whatsappChoice legend {display:flex;align-items:center;gap:6px;max-width:100%;font-size:12px;line-height:1.5;font-weight:600;white-space:normal}
+.whatsappChoice legend svg {color:#198b61;flex:none}
+.whatsappChoice>div {display:flex;gap:16px}
+.whatsappChoice label {display:inline-flex;align-items:center;font-size:12px;gap:3px}
+.whatsappChoice :global(.MuiRadio-root) {padding:3px;color:#699b89}
+.whatsappChoice :global(.MuiRadio-root.Mui-checked) {color:#198b61}
+.whatsappChoice :global(.MuiRadio-root) svg {width:18px;height:18px}
+.whatsappPreference>.field {min-width:0}
+.whatsappPreference>.field>small {font-size:11px;color:var(--dashboard-muted,#62747d)}
+.fileField[data-cover] {max-width:100%;overflow:hidden}
+@media(max-width:650px){.whatsappPreference {grid-template-columns:minmax(0,1fr)}.panel .steps button {flex-basis:auto;font-size:10px;padding:5px 6px;gap:5px}}

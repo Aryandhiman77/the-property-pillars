@@ -121,6 +121,12 @@
     "disclaimer": "Listings and RERA details require independent verification."
   },
   "Site": {
+    "searchMaterialsPlaceholder": "Search materials, categories or brands",
+    "searchProfessionalsPlaceholder": "Search professionals, services or location",
+    "searchDealersPlaceholder": "Search dealers, agencies or location",
+    "searchJobsPlaceholder": "Search job title, company or location",
+    "searchWorkersPlaceholder": "Search workers, trades or location",
+    "searchProjectsPlaceholder": "Search project, builder or location",
     "appBadge": "Mobile App",
     "appSearch": "Smart Property Search",
     "appSearchHint": "Find your ideal property quickly",
@@ -344,7 +350,7 @@
     "notifications": "Notifications",
     "profile": "Profile",
     "overview": "Overview",
-    "billing": "Payments & invoices",
+    "billing": "Plans & Billing",
     "workspace": "Account",
     "footerTagline": "Property, construction, finance and workforce—connected.",
     "footerDisclaimer": "Listings and RERA details require independent verification.",

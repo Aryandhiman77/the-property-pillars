@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "建材・カテゴリー・ブランドを検索",
+    "searchProfessionalsPlaceholder": "専門家・サービス・地域を検索",
+    "searchDealersPlaceholder": "不動産業者・仲介会社・地域を検索",
+    "searchJobsPlaceholder": "職種・会社・勤務地を検索",
+    "searchWorkersPlaceholder": "職人・技能・地域を検索",
+    "searchProjectsPlaceholder": "プロジェクト・開発業者・地域を検索",
     "appBadge": "モバイルアプリ",
     "appSearch": "物件検索",
     "appSearchHint": "希望の物件をすばやく検索",

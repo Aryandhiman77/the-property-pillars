@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "搜索建材、类别或品牌",
+    "searchProfessionalsPlaceholder": "搜索专业人士、服务或地点",
+    "searchDealersPlaceholder": "搜索房产经纪人、机构或地点",
+    "searchJobsPlaceholder": "搜索职位、公司或地点",
+    "searchWorkersPlaceholder": "搜索工人、工种或地点",
+    "searchProjectsPlaceholder": "搜索项目、开发商或地点",
     "appBadge": "移动应用",
     "appSearch": "智能找房",
     "appSearchHint": "快速找到理想的房源",

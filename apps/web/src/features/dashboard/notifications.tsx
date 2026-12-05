@@ -4,7 +4,7 @@ import MuiButton from "@mui/material/Button";
 
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useTranslations} from "next-intl";
-import {ArrowRight, Bell, Check, CheckCheck} from "lucide-react";
+import {ArrowRight, Bell, Check, CheckCheck,Phone} from "lucide-react";
 import {apiRequest} from "@/lib/api/client";
 import {adminStatusLabel} from "@/features/admin";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
@@ -13,6 +13,7 @@ import styles from "./dashboard.module.css";
 type NotificationEntry = {
   id: string; title: string; action: string; status: string | null; createdAt: string; readAt: string | null;
   collection: string; collectionLabel: string; itemId: string;
+  message?:string;contactPhone?:string;
 };
 type NotificationPage = {entries: NotificationEntry[]; nextCursor: string | null};
 
@@ -61,9 +62,10 @@ function NotificationRow({entry, onRead}: {entry: NotificationEntry; onRead: (en
   return <li className={styles.notificationRow}>
     <span className={styles.notificationSymbol}>{entry.readAt ? <CheckCheck size={17} aria-hidden="true" /> : <Bell size={17} aria-hidden="true" />}</span>
     <div>
-      <strong>{entry.title}</strong>
+      <strong>{entry.message||entry.title}</strong>
       <small>{entry.collectionLabel} · {entry.status ? adminStatusLabel(entry.status) : adminStatusLabel(entry.action)}</small>
       <time dateTime={entry.createdAt}>{date.format(new Date(entry.createdAt))}</time>
+      {entry.contactPhone&&/^\+[1-9]\d{6,14}$/.test(entry.contactPhone)&&<a href={"tel:"+entry.contactPhone} className={styles.secondaryButton}><Phone size={14} aria-hidden="true"/>Contact that user</a>}
       {error && <small role="alert">Could not mark as read. Try again.</small>}
     </div>
     {!entry.readAt && <MuiButton aria-label={`Mark ${entry.title} as read`} title="Mark as read" className={styles.notificationRead} disabled={busy} type="button"

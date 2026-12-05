@@ -1,5 +1,11 @@
 {
   "Site": {
+    "searchMaterialsPlaceholder": "మెటీరియల్స్, వర్గాలు లేదా బ్రాండ్లను వెతకండి",
+    "searchProfessionalsPlaceholder": "నిపుణులు, సేవలు లేదా ప్రదేశాన్ని వెతకండి",
+    "searchDealersPlaceholder": "డీలర్లు, ఏజెన్సీలు లేదా ప్రదేశాన్ని వెతకండి",
+    "searchJobsPlaceholder": "ఉద్యోగం, కంపెనీ లేదా ప్రదేశాన్ని వెతకండి",
+    "searchWorkersPlaceholder": "పనివారు, వృత్తులు లేదా ప్రదేశాన్ని వెతకండి",
+    "searchProjectsPlaceholder": "ప్రాజెక్ట్, బిల్డర్ లేదా ప్రదేశాన్ని వెతకండి",
     "appBadge": "మొబైల్ యాప్",
     "appSearch": "ఆస్తి శోధన",
     "appSearchHint": "మీకు నచ్చిన ఆస్తిని కనుగొనండి",

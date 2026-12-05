@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listingCurrencyCodes } from "@the-property-pillar/contracts";
+import { listingCurrencyCodes, propertyTypeLabel } from "@the-property-pillar/contracts";
 import { sanitizePropertyHtml } from "../workspace/property-content.js";
 import { specSchema } from "../properties/domain.js";
 export const name = z.string().trim().min(1).max(160);
@@ -40,7 +40,7 @@ export const basic = z
     name,
     legalName: name.nullable(),
     category: z.enum(categories).nullable(),
-    projectType: name.nullable(),
+    projectType: name.transform(propertyTypeLabel).nullable(),
     shortDescription: text.nullable(),
     aboutHtml: z.string().max(20000).transform(sanitizePropertyHtml).nullable(),
     highlights: z.array(name).max(40),

@@ -1,0 +1,2 @@
+.currency { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:30px; max-width:100%; padding:4px 8px; border:1px solid var(--market-line,#dae3e3); border-radius:8px; background:var(--dashboard-surface,transparent); color:inherit; font-size:12px; line-height:1.4; white-space:nowrap; box-sizing:border-box; }
+.currency > :global(.fi) { width:18px; height:14px; flex:none; background-size:contain; }
