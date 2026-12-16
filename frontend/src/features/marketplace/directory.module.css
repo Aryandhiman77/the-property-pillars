@@ -334,7 +334,8 @@ a.contactNumber:hover { text-decoration: underline; }
   max-height: calc(100dvh - 26px);
   margin: auto;
   padding: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--directory-line);
   border-radius: 16px;
@@ -344,13 +345,13 @@ a.contactNumber:hover { text-decoration: underline; }
 }
 .enquiryDialog::backdrop { background: rgb(22 42 36 / 53%); }
 body:has(.enquiryDialog[open]) { overflow: hidden; }
-.enquiryPanel { position: relative; padding: 20px; overflow-wrap: anywhere; }
+.enquiryPanel { position: relative; min-width:0; padding: 20px; overflow-wrap: anywhere; }
 .enquiryClose { flex: 0 0 40px; display: grid; width: 40px; height: 40px; place-items: center; border-radius: 9px; }
 .enquiryClose:hover { background: var(--directory-tint); }
 .enquiryForm, .enquiryNotice { display: grid; gap: 12px; }
-.enquiryForm label { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
+.enquiryForm label { display: grid; min-width:0; gap: 5px; font-size: .875rem; font-weight: 650; }
 .enquiryPhone { display: grid; gap: 5px; }
-.enquiryForm :is(input, label > select) { width: 100%; min-height: 42px; padding: 7px 10px; border: 1px solid var(--directory-line); border-radius: 8px; background: #fff; color: var(--directory-ink); font: inherit; font-weight: 450; }
+.enquiryForm :is(input:not([type="checkbox"]):not([type="radio"]), label > select) { width: 100%; min-width:0; min-height: 42px; padding: 7px 10px; border: 1px solid var(--directory-line); border-radius: 8px; background: #fff; color: var(--directory-ink); font: inherit; font-weight: 450; }
 .enquiryForm :is(input, select)[aria-invalid="true"] { border-color: #ad3728; }
 .enquiryForm button { justify-self: end; }
 .enquiryNotice { justify-items: start; }
@@ -745,7 +746,9 @@ body:has(.enquiryDialog[open]) { overflow: hidden; }
   align-items: flex-start;
   gap: 8px;
 }
-.enquiryConsent input { flex: none; margin-block-start: .22em; }
+.enquiryForm .enquiryConsent input { flex:0 0 18px; width:18px; height:18px; min-height:18px; padding:0; margin:3px 0 0; accent-color:var(--market-accent,#174b59); }
+.enquiryConsent span { min-width:0; flex:1; font-size:.82rem; font-weight:450; line-height:1.5; overflow-wrap:normal; }
+.enquiryForm textarea { width:100%; min-width:0; box-sizing:border-box; resize:vertical; }
 
 .resultsList[data-grid] .rowCard { display:flex; flex-direction:column; }
 .resultsList[data-grid] .cardPreview { min-height:155px; }

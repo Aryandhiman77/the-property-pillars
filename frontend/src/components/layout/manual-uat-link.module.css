@@ -10,5 +10,9 @@
   font-size: .75rem;
   font-weight: 650;
   white-space: nowrap;
+  border:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
 }
 .link:hover { background: var(--dashboard-surface-hover, var(--market-accent-soft, #eef6f1)); }

@@ -28,6 +28,8 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef("");
   const pending = useRef(false);
+  const revealAfterEnquiry = useRef(false);
+  const verifiedForEnquiry=useRef(false),refreshOnClose=useRef(false),contactHandoff=useRef(false);
   const inlineFormHeight=useRef(0);
   const inlineDraft=useRef<Record<string,string>>({});
   const mobile = useMobilePrompt();
@@ -52,6 +54,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   const directoryPhoto = photoKind === "professionals" || photoKind === "materials";
   const path = "/public/properties/" + encodeURIComponent(id);
   const professionalContact = Boolean(professionalTitle);
+  function refreshVerifiedSession(){if(refreshOnClose.current){refreshOnClose.current=false;void auth?.refresh();}}
 
   useEffect(() => {
     if (photos || loading || !canEnquire) return;
@@ -74,6 +77,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
 
   useEffect(() => {
     if (auth?.state === "guest") {
+      verifiedForEnquiry.current=false;
       setPhone("");
       setWhatsapp("");
       setSubmitted(false);
@@ -102,7 +106,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   }
 
   async function loadNumber(channel: "phone" | "whatsapp" = "phone") {
-    if (!signedIn) {openForm(); return;}
+    if (!signedIn) {revealAfterEnquiry.current=true;setContactChannel(channel);openForm(true); return;}
     setContactChannel(channel);
     if(disclosure?.[channel]){setContactOpen(true);return;}
     setContactOpen(true);
@@ -126,6 +130,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       else setNotice(t("contactLoadError"));
     } catch (cause) {
       if (cause instanceof ApiClientError && cause.status === 401) {setContactOpen(false);openForm();}
+      else if(professionalContact&&cause instanceof ApiClientError&&cause.code==="CALLBACK_PHONE_REQUIRED"){setContactOpen(false);revealAfterEnquiry.current=true;openForm(true);setError("Verify your mobile number to share it with this professional.");}
       else setNotice(cause instanceof ApiClientError&&cause.code==="CALLBACK_PHONE_REQUIRED"?cause.message:t("contactLoadError"));
     } finally {
       setChecking(false);
@@ -156,15 +161,24 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
     pending.current = true;
     setSending(true);
     try {
-      if (!signedIn) {
+      if (!signedIn&&!verifiedForEnquiry.current) {
         const scope = directInquiryTitle ? "workspace:serviceInquiries"
           : (directoryPhoto ? "photos:" : photoKind === "projects" ? "project:" : "property:") + id;
         const verified = Boolean(await mobile.verify({scope, requestId: requestId.current, identity: {fullName: name, phone: contactPhone!, visitorType}}));
         if (!verified) return;
+        verifiedForEnquiry.current=true;refreshOnClose.current=true;
+      }else if(professionalContact&&revealAfterEnquiry.current&&!normalizeContactPhone(profilePhone)){
+        if(!await mobile.verify({mode:"profile",identity:{phone:contactPhone!}}))return;
+        refreshOnClose.current=true;
       }
       const endpoint = directoryPhoto ? `/public/${photoKind}/${encodeURIComponent(id)}/photo-enquiries`
         : photoKind === "projects" ? "/public/new-projects/" + encodeURIComponent(id) + "/enquiries" : path + "/enquiries";
       const emailAddress = values.get("email") || undefined;
+      if(professionalContact&&revealAfterEnquiry.current){
+        const details=await apiRequest<ContactDisclosure>("/public/contact-reveals/professionals/"+encodeURIComponent(id)+"?locale="+encodeURIComponent(locale),{method:"POST",body:{message,consentAccepted:values.get("consentAccepted")==="on"}});
+        revealAfterEnquiry.current=false;setPhone(details.phone??"");setDisclosure({...details,advertiser:{id:advertiser?.id??id,name:professionalTitle!,role:"PROFESSIONAL"}});
+        setSubmitted(true);contactHandoff.current=true;dialog.current?.close();setContactOpen(true);toast.success(successTitle);return;
+      }
       if (directInquiryTitle) {
         const result = await apiRequest<{phone?: string}>("/workspace/serviceInquiries", {method: "POST", body: {
           title: directInquiryTitle,
@@ -264,7 +278,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       </label>
       <label className={styles.enquiryConsent}>
         <input {...fieldAttributes(formId, "consentAccepted", fieldErrors.consentAccepted)} type="checkbox" required disabled={sending}/>
-        {materialTitle ? "Share my contact details and request with this material vendor." : workerTitle?"Share my contact details and message with this skilled worker.":"Share my contact details and message with this professional."}
+        <span>{materialTitle ? "Share my contact details and request with this material vendor." : workerTitle?"Share my contact details and message with this skilled worker.":"Share my contact details and message with this professional."}</span>
       </label>
       {fieldError("consentAccepted")}
     </> : <small>{labels("sharing")}</small>}
@@ -281,7 +295,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       : <p>{materialTitle ? "The material vendor can reply using the contact details you provided." : directInquiryTitle ? `${directInquiryTitle} can reply using the contact details you provided.` : "The advertiser can reply using the contact details you provided."}</p>}
   </div>;
   return <div className={renderActions?actionsClassName:iconOnly?styles.iconContact:photos ? styles.photoRequestArea : row ? styles.rowContact : styles.propertyContact}>
-    {renderActions?renderActions({enquire:()=>{setSubmitted(false);openForm(true);},reveal:channel=>void loadNumber(channel),busy:checking||loading||sending,canEnquire}):iconOnly?<button type="button" className={triggerClassName} aria-label={triggerLabel||"View advertiser contact details"} aria-haspopup="dialog" disabled={checking||loading} onClick={()=>void loadNumber()}>{checking?<LoaderCircle size={17} className={styles.contactSpinner}/>:<Phone size={18}/>}</button>:inline ? <>
+    {renderActions?renderActions({enquire:()=>{revealAfterEnquiry.current=false;setSubmitted(false);openForm(true);},reveal:channel=>void loadNumber(channel),busy:checking||loading||sending,canEnquire}):iconOnly?<button type="button" className={triggerClassName} aria-label={triggerLabel||"View advertiser contact details"} aria-haspopup="dialog" disabled={checking||loading} onClick={()=>void loadNumber()}>{checking?<LoaderCircle size={17} className={styles.contactSpinner}/>:<Phone size={18}/>}</button>:inline ? <>
       <section className={styles.surface+" "+styles.propertyContactAside}>{profileCard}<div className={styles.phoneSummary}>
         {number || (masked
           ? <p className={styles.contactNumber}><Phone size={17} aria-hidden="true" /><bdi>{masked.replaceAll("•", "*")}</bdi></p>
@@ -307,7 +321,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       {!open && notice && <small role="status">{notice}</small>}
     </>}
     {open && <dialog ref={dialog} className={styles.enquiryDialog} aria-label={enquiryTitle}
-      onClose={() => {rememberInlineDraft();setOpen(false);}} onCancel={(event) => {if (sending) event.preventDefault();}}
+      onClose={() => {rememberInlineDraft();setOpen(false);if(!contactHandoff.current)refreshVerifiedSession();}} onCancel={(event) => {if (sending) event.preventDefault();}}
       onClick={(event) => {if (!sending && event.target === event.currentTarget) dialog.current?.close();}}>
       <div className={styles.enquiryPanel}>
         <header className={styles.enquiryHeading}>
@@ -318,7 +332,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       </div>
     </dialog>}
     {mobile.dialog}
-    {contactOpen&&<AdvertiserContactDialog id={id} locale={locale} channel={contactChannel} details={disclosure} loading={checking} error={notice} onRetry={()=>void loadNumber(contactChannel)} onClose={()=>setContactOpen(false)} onFeedback={contactFeedback=>setDisclosure(current=>({...current,contactFeedback}))} onEnquire={canEnquire?()=>{setContactOpen(false);setSubmitted(false);openForm(true);}:undefined}/>}
+    {contactOpen&&<AdvertiserContactDialog id={id} locale={locale} channel={contactChannel} details={disclosure} loading={checking} error={notice} onRetry={()=>void loadNumber(contactChannel)} onClose={()=>{setContactOpen(false);contactHandoff.current=false;refreshVerifiedSession();}} onFeedback={contactFeedback=>setDisclosure(current=>({...current,contactFeedback}))} onEnquire={canEnquire?()=>{setContactOpen(false);setSubmitted(false);openForm(true);}:undefined}/>}
   </div>;
 }
 

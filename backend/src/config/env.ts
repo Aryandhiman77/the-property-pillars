@@ -25,6 +25,8 @@ const environmentFields = z.object({
     API_HOST: z.string().min(1).default("127.0.0.1"),
     API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
     LOCAL_ACCOUNT_SWITCH_ENABLED: booleanFromString.default(false),
+    ADMIN_ACCOUNT_SWITCH_ENABLED: booleanFromString.default(false),
+    ADMIN_ACCOUNT_SWITCH_ACCOUNTS: z.string().default("[]"),
     MAPBOX_GEOCODING_TOKEN: optionalNonEmptyString(),
     REDIS_URL: optionalNonEmptyString(),
     ROUTING_PROVIDER: z.literal("osrm").default("osrm"),

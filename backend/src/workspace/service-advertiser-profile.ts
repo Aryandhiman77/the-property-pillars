@@ -19,7 +19,7 @@ export async function serviceAdvertiserProfile(tenantId:string,id:string){
   const choices=profile?.choices??[],unique=(values:string[])=>[...new Set(values)];
   const data=rows.map(row=>({...row,data:row.data as Prisma.JsonObject}));
   const contacts=data.map(row=>{
-    const permitted=row.data.publicContactConsent===true||profile?.verification==="VERIFIED"&&row.data.publicContactConsent!==false;
+    const permitted=row.data.publicContactConsent===true||(Boolean(professional)||profile?.verification==="VERIFIED")&&row.data.publicContactConsent!==false;
     const phone=permitted?normalizeContactPhone(text(row.data.phone)||text(row.data.contactPhone)||user.phone||""):undefined;
     const whatsapp=permitted?normalizeContactPhone(professional?.whatsapp||vendor?.whatsapp||worker?.whatsapp||text(row.data.whatsappPhone)||""):undefined;
     return {id:row.id,kind:config.directory,phone:Boolean(phone),masked:phone?.replace(/\d(?=\d{3})/g,"*"),whatsapp:Boolean(whatsapp),phoneEnquiry:false,whatsappEnquiry:false,whatsappUrl:whatsapp?"https://wa.me/"+whatsapp.replace(/\D/g,""):undefined};

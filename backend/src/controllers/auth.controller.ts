@@ -11,6 +11,7 @@ import { authService } from '../services/auth.service.js';
 import { requestPasswordResetCode, completePasswordReset } from '../services/password-reset.service.js';
 import { sessionService, type IssuedSession } from '../services/session.service.js';
 import { ApiError } from '../utils/api-error.js';
+import {adminSwitchCookie,adminSwitchCookieOptions} from '../helpers/admin-switch-cookie.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
 export async function replaceBrowserSession(
@@ -72,6 +73,9 @@ export const resetPassword: RequestHandler = asyncHandler(async (request, respon
 export const logout: RequestHandler = asyncHandler(async (request, response): Promise<void> => {
   const token = getSessionCookie(request);
   if (token) await sessionService.revokeToken(token);
+  const grant=request.cookies?.[adminSwitchCookie];
+  if(typeof grant==="string")await sessionService.revokeToken(grant);
+  response.clearCookie(adminSwitchCookie,adminSwitchCookieOptions);
   clearSessionCookie(response);
   sendSuccess(response, { loggedOut: true });
 });

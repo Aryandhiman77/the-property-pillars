@@ -230,7 +230,7 @@ export function AdvertiserProfile({
                 {website&&<a className={css.website} href={website} target="_blank" rel="noopener noreferrer"><Globe size={18}/>Visit website</a>}
               </div>
               {socialLinks.length>0&&<nav className={css.socialLinks} aria-label="Social media">{socialLinks.map(({label,href,Icon})=><a key={label} href={href} target="_blank" rel="noopener noreferrer"><Icon size={17} aria-hidden="true"/>{label}</a>)}</nav>}
-              {!p.worker&&p.contact.id?(p.directory?<ListingActions kind={p.directory} id={p.contact.id} title={p.name} locale={locale} hasPhone={p.contact.phone}/>:<PropertyContact
+              {!p.worker&&p.contact.id?(p.directory?<ListingActions kind={p.directory} id={p.contact.id} title={p.name} locale={locale} hasPhone={p.contact.phone} maskedPhone={p.contact.masked}/>:<PropertyContact
                 key={p.contact.id}
                 id={p.contact.id}
                 locale={locale}

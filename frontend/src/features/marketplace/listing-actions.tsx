@@ -45,8 +45,8 @@ function SaveJob({id}:{id:string}) {
   }}>{saved?"Remove saved job":"Save job"}</MuiButton>{error&&<small role="alert">{error}</small>}</>;
 }
 
-export function ListingActions({kind, id, title, locale, phone, whatsapp, acceptingApplications,hasPhone}: {
-  kind: DirectoryKey; id: string; title: string; locale: string; phone?: string; whatsapp?: string; acceptingApplications?: boolean;hasPhone?:boolean;
+export function ListingActions({kind, id, title, locale, phone, whatsapp, acceptingApplications,hasPhone,maskedPhone}: {
+  kind: DirectoryKey; id: string; title: string; locale: string; phone?: string; whatsapp?: string; acceptingApplications?: boolean;hasPhone?:boolean;maskedPhone?:string;
 }) {
   const [feedback, setFeedback] = useState("");
   const applicationsClosed = kind === "jobs" && acceptingApplications === false;
@@ -68,7 +68,7 @@ export function ListingActions({kind, id, title, locale, phone, whatsapp, accept
 
   return (
     <div className={styles.actions}>
-      {kind === "professionals" && <PropertyContact id={id} locale={locale} professionalTitle={title} />}
+      {kind === "professionals" && <PropertyContact id={id} locale={locale} professionalTitle={title} masked={hasPhone?(maskedPhone||"Mobile number available"):undefined} />}
       {kind === "workers" && <WorkerListingContact id={id} title={title} locale={locale}/>}
       {kind === "materials" && <PropertyContact id={id} locale={locale} materialTitle={title} triggerLabel="Request this material" />}
       {kind==="jobs" && <SaveJob id={id}/>}
@@ -76,7 +76,7 @@ export function ListingActions({kind, id, title, locale, phone, whatsapp, accept
       {action && <Link className={styles.primaryButton} href={publicTaskHref(locale, action.path, params)}>
         <Send size={16} aria-hidden="true" />{action.label}
       </Link>}
-      {kind!=="workers"&&(directPhone||hasPhone)&&<TrackedPhone kind={kind} id={id} locale={locale} masked={directPhone||undefined}/>}
+      {kind!=="workers"&&kind!=="professionals"&&(directPhone||hasPhone)&&<TrackedPhone kind={kind} id={id} locale={locale} masked={directPhone||undefined}/>}
       {whatsAppNumber && <a href={"https://wa.me/" + whatsAppNumber} target="_blank" rel="noopener noreferrer" className={styles.secondaryButton}>WhatsApp</a>}
       {kind === "dealers" && !directPhone && !whatsAppNumber && <a href="#dealer-properties" className={styles.secondaryButton}><Send size={16} aria-hidden="true" /> Enquire about a listing</a>}
       <MuiButton onClick={() => void copyLink()} type="button" className={styles.clearButton}><Copy size={16} aria-hidden="true" />Copy page link</MuiButton>

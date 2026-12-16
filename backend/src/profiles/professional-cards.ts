@@ -136,12 +136,9 @@ export function professionalCardData(
         ? null
         : (details?.reraNumber ?? undefined),
     verified: profile.verification === "VERIFIED",
-    hasPhone:
-      profile.verification === "VERIFIED" && Boolean(profile.user.phone),
+    hasPhone: Boolean(profile.user.phone),
     contactPhoneMasked:
-      profile.verification === "VERIFIED"
-        ? profile.user.phone?.replace(/\d(?=\d{0,4}$)/g, "X")
-        : undefined,
+      profile.user.phone?.replace(/\d(?=\d{3})/g, "X"),
     approximateDistanceKm: professionalDistanceKm(origin, point),
   };
 }

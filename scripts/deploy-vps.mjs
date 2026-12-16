@@ -3,7 +3,7 @@
  * Preview commands without changes: node scripts/deploy-vps.mjs --plan
  */
 import {spawnSync} from "node:child_process";
-import {readFile,mkdir,writeFile,access} from "node:fs/promises";
+import {readFile,mkdir,writeFile,access,unlink} from "node:fs/promises";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseEnv} from "node:util";
@@ -100,6 +100,11 @@ if(!plan) {
   const fileEnv=parseEnv(await readFile(resolve(root,".env"),"utf8"));
   const publicUrl=process.env.TPP_PUBLIC_URL||fileEnv.NEXT_PUBLIC_SITE_URL;
   if(publicUrl?.startsWith("https://"))await check(publicUrl.replace(/\/$/,"")+"/api/v1/locations/delivery-cities?country=IN&q=Mumbai",d=>d.data?.some(c=>c.name==="Mumbai"));
+  const liveVerification=resolve(root,".deployment/verify-live-once");
+  if(await access(liveVerification).then(()=>true,()=>false)){
+    run(process.execPath,["--env-file=.env","--import","tsx","backend/scripts/check-production-live.mjs"]);
+    await unlink(liveVerification);
+  }
   console.log("\nSeed, build and PM2 reload completed. Web build: "+release);
 }
 

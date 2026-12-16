@@ -24,7 +24,7 @@ export async function propertyContactDetails(tenantId:string,listingId:string){
     listing:{id:item.id,title:item.title,postedAt:item.publicAt,...Object.fromEntries(["city","locality","price","currency","areaValue","areaUnit","bedrooms","listingIntent"].flatMap(key=>typeof data[key]==="string"||typeof data[key]==="number"?[[key,data[key]]]:[]))}};
 }
 
-export async function recordMobileReveal(session:WorkspaceSession,recipientId:string,listingId:string|null,title:string,locale="en"){
+export async function recordMobileReveal(session:WorkspaceSession,recipientId:string,listingId:string|null,title:string,locale="en",requirement?:string){
   if(session.userId===recipientId)return;
   const key=createHash("sha256").update(JSON.stringify(["mobile-reveal",session.tenantId,session.userId,recipientId,listingId])).digest("hex");
   return db.$transaction(async tx=>{
@@ -43,7 +43,7 @@ export async function recordMobileReveal(session:WorkspaceSession,recipientId:st
     const existing=await tx.workspaceItem.findUnique({where:{tenantId_enquiryRequestKey:{tenantId:session.tenantId,enquiryRequestKey:key}},select:{id:true,data:true}});
     if(existing)return existing;
     const property=["DEALER","BUILDER","OWNER"].includes(target.role);
-    const message=`${viewer.fullName} viewed your mobile number.`;
+    const message=`${viewer.fullName} viewed your mobile number.`+(requirement?.trim()?"\n\n"+requirement.trim():"");
     return tx.workspaceItem.create({data:{tenantId:session.tenantId,enquiryRequestKey:key,ownerId:viewer.id,targetUserId:target.id,parentId:listingId,
       collection:property?"PROPERTY_INQUIRIES":"SERVICE_INQUIRIES",status:"PENDING",title,
       data:{...(relation&&listingId?{[relation]:listingId}:{}),inquiryType:"CALLBACK",fullName:viewer.fullName,phone:callback,...(viewer.emailVerifiedAt&&viewer.email?{email:viewer.email}:{}),message,source:"CONTACT_REVEAL",visitorType:viewer.role,consentAccepted:true,consentAcceptedAt:new Date().toISOString()},
@@ -75,10 +75,12 @@ contactReveals.post("/public/contact-reveals/:kind/:id",requireSession,asyncHand
     res.set("Cache-Control","private, no-store");sendSuccess(res,{phone:result.phone,service:result.service});return;
   }
   const data=listing.data as {publicContactConsent?:boolean;phone?:string;contactPhone?:string};
-  const profile=data.publicContactConsent!==false?await db.domainProfile.findFirst({where:{userId:listing.ownerId,verification:"VERIFIED",user:{tenantId:session.tenantId,status:"ACTIVE",role:{in:["DEALER","BUILDER","PROFESSIONAL","VENDOR","BLUE_COLLAR_WORKER"]}}},select:{user:{select:{phone:true}}}}):null;
+  const profile=data.publicContactConsent!==false?await db.domainProfile.findFirst({where:{userId:listing.ownerId,...(kind==="professionals"?{role:"PROFESSIONAL" as const,verification:{not:"SUSPENDED" as const}}:{verification:"VERIFIED" as const}),user:{tenantId:session.tenantId,status:"ACTIVE",role:{in:["DEALER","BUILDER","PROFESSIONAL","VENDOR","BLUE_COLLAR_WORKER"]}}},select:{user:{select:{phone:true}}}}):null;
   const phone=data.publicContactConsent===true?normalizeContactPhone(data.phone||data.contactPhone||profile?.user.phone||""):profile?normalizeContactPhone(profile.user.phone||""):undefined;
   if(!phone)throw new ApiError(404,"CONTACT_UNAVAILABLE","Send an inquiry to request contact details.");
-  await recordMobileReveal(session,listing.ownerId,listing.id,listing.title,String(req.query.locale||"en"));
+  const enquiry=parseInput(z.object({message:z.string().trim().max(1000).optional(),consentAccepted:z.literal(true).optional()}).strict(),req.body??{});
+  if(enquiry.message&&!enquiry.consentAccepted)throw new ApiError(422,"CONSENT_REQUIRED","Agree to share your enquiry and contact details.");
+  await recordMobileReveal(session,listing.ownerId,listing.id,listing.title,String(req.query.locale||"en"),enquiry.message);
   res.set("Cache-Control","private, no-store");sendSuccess(res,{phone});
 }));
 contactReveals.post("/public/accounts/:id/contact",requireSession,asyncHandler(async(req,res)=>{

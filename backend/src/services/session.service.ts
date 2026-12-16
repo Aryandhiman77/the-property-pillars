@@ -25,10 +25,11 @@ export class SessionService {
     userId: string;
     tenantId: string;
     role: AppRole;
-  } & ({passwordHash: string} | {googleSubject: string} | {verifiedPhone: string})): Promise<IssuedSession> {
+    lifetimeMs?: number;
+  } & ({passwordHash: string} | {googleSubject: string} | {verifiedPhone: string} | {adminSwitch:{adminId:string;sessionId:string}})): Promise<IssuedSession> {
     const sessionId = randomUUID();
     const expiresAt = new Date(
-      Date.now() + env.SESSION_TTL_DAYS * 24 * 60 * 60 * 1_000,
+      Date.now() + Math.max(60_000,Math.min(input.lifetimeMs??Infinity,env.SESSION_TTL_DAYS * 24 * 60 * 60 * 1_000)),
     );
     const token = await createSessionToken({
       sessionId,
@@ -40,7 +41,14 @@ export class SessionService {
     const tokenHash = digestSessionToken(token);
     const credential = 'passwordHash' in input ? Prisma.sql`"passwordHash" = ${input.passwordHash}`
       : 'googleSubject' in input ? Prisma.sql`"googleSubject" = ${input.googleSubject}`
-        : Prisma.sql`"phone" = ${input.verifiedPhone} AND "phoneVerifiedAt" IS NOT NULL`;
+        : 'verifiedPhone' in input ? Prisma.sql`"phone" = ${input.verifiedPhone} AND "phoneVerifiedAt" IS NOT NULL`
+        : Prisma.sql`EXISTS (SELECT 1 FROM "Session" admin_session JOIN "User" admin_user ON admin_user.id=admin_session."userId"
+            WHERE admin_session.id=${input.adminSwitch.sessionId} AND admin_user.id=${input.adminSwitch.adminId}
+              AND admin_session."tenantId"=${input.tenantId} AND admin_user."tenantId"=${input.tenantId}
+              AND admin_user.role='ADMIN' AND admin_user.status='ACTIVE' AND admin_session."activeRole"='ADMIN'
+              AND admin_session."revokedAt" IS NULL
+              AND EXTRACT(EPOCH FROM admin_session."expiresAt")*1000>${Date.now()}
+              AND EXTRACT(EPOCH FROM admin_session."createdAt")*1000>${Date.now()-20*60*1000})`;
     const user = await prisma.$transaction(async (tx) => {
       // Serialize session issuance with password changes for the same account.
       const [current] = await tx.$queryRaw<{ fullName: string; profileLogoUrl: string | null }[]>`
@@ -57,6 +65,7 @@ export class SessionService {
         tokenHash,
         activeRole: input.role,
         demo: false,
+        createdAt: new Date(),
         expiresAt,
       } });
       return current;

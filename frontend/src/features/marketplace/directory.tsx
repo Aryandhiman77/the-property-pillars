@@ -566,7 +566,7 @@ function ListingDetails({item, kind, locale}: {item: Listing; kind: DirectoryKey
         <aside className={styles.surface} aria-label="Listing actions" id="property-actions" ref={contact}>
           <h2>{job ? "Apply for this role" : price ? <>{price}{priceQualifier && <small>{priceQualifier}</small>}</> : "Listing actions"}</h2>
           <ListingActions kind={kind} id={item.id} title={item.title} locale={locale} phone={display(item.data.phone)} whatsapp={display(item.data.whatsappPhone)}
-            hasPhone={item.data.hasPhone===true}
+            hasPhone={item.data.hasPhone===true} maskedPhone={display(item.data.contactPhoneMasked)}
             acceptingApplications={item.data.acceptingApplications !== false} />
           {(["jobs", "materials", "professionals", "workers"] as const).map(target => kind === target &&
             <ReportProblem key={target} target={target} id={item.id} title={item.title}/>)}
