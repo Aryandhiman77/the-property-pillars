@@ -4,9 +4,11 @@ const {existsSync, readFileSync} = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const {parseEnv} = require("node:util");
+const {createRequire} = require("node:module");
 
 const root = path.resolve(__dirname, "..");
-const api = path.join(root, "apps", "api");
+const api = path.join(root, "backend");
+const apiRequire = createRequire(path.join(api, "package.json"));
 const host = "127.0.0.1";
 const webPort = process.env.UAT_WEB_PORT || "3000";
 const apiPort = 4021;
@@ -57,11 +59,11 @@ function prepare() {
     GOOGLE_OAUTH_CLIENT_ID: "", GOOGLE_OAUTH_CLIENT_SECRET: "", GOOGLE_OAUTH_REDIRECT_URI: "",
   });
   for (const args of [
-    [path.join(api, "node_modules", "prisma", "build", "index.js"), "migrate", "deploy"],
-    [path.join(api, "node_modules", "tsx", "dist", "cli.mjs"), path.join(api, "src", "scripts", "create-panel-accounts.ts"), accountFile],
-    [path.join(api,"node_modules","tsx","dist","cli.mjs"),path.join(api,"src","scripts","backfill-properties.ts")],
-    [path.join(api,"node_modules","tsx","dist","cli.mjs"),path.join(api,"src","scripts","backfill-projects.ts")],
-    ...(process.argv.includes("--seed-plans") ? [[path.join(api, "node_modules", "tsx", "dist", "cli.mjs"), path.join(api, "src", "scripts", "seed-listing-plans.ts")]] : []),
+    [apiRequire.resolve("prisma/build/index.js"), "migrate", "deploy"],
+    [apiRequire.resolve("tsx/cli"), path.join(api, "src", "scripts", "create-panel-accounts.ts"), accountFile],
+    [apiRequire.resolve("tsx/cli"),path.join(api,"src","scripts","backfill-properties.ts")],
+    [apiRequire.resolve("tsx/cli"),path.join(api,"src","scripts","backfill-projects.ts")],
+    ...(process.argv.includes("--seed-plans") ? [[apiRequire.resolve("tsx/cli"), path.join(api, "src", "scripts", "seed-listing-plans.ts")]] : []),
   ]) {
     const result = spawnSync(process.execPath, args, {cwd: api, stdio: "inherit"});
     if (result.status !== 0) throw new Error("Manual UAT database setup failed.");
@@ -114,7 +116,7 @@ async function openPanel(req, res, accounts, origin) {
 
 async function start() {
   const accounts = prepare();
-  const {app} = await import("../apps/api/dist/app.js");
+  const {app} = await import("../backend/dist/app.js");
   const server = http.createServer((req, res) => {
     const origin = `http://${req.headers["x-forwarded-host"]}`;
     if (!webOrigins.includes(origin) || !req.url?.startsWith("/") || req.url.startsWith("//")) return send(res, 403);

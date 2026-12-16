@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 
 const root = new URL("../", import.meta.url);
 process.loadEnvFile(fileURLToPath(new URL(".env", root)));
-const require = createRequire(new URL("apps/api/package.json",root));
+const require = createRequire(new URL("backend/package.json",root));
 const {PrismaClient} = require("@prisma/client");
 const db = new PrismaClient();
 const folder = new URL("seed-data/", root);

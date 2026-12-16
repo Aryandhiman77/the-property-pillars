@@ -1,0 +1,6 @@
+Generation mode: built-in image_gen (imagegen skill).
+Asset: construction-materials-v1.webp
+Original: C:/Users/HP/.codex/generated_images/01a21bf3-9ca2-77a0-beb8-2652b9f93fa1/exec-d3177faa-4dd2-4ee8-b7eb-42e5cdf7e8dd.png
+Optimized to WebP, maximum width 2000px, quality 85.
+
+Use case: ads-marketing. Asset type: wide construction-materials banner for a property marketplace product-listing page, displayed beneath its page title. Create a polished photorealistic editorial still life of neatly stacked unbranded cement bags, red clay bricks and grey concrete blocks, bundled steel reinforcement bars, a few ceramic tile samples, PVC pipes and a paint bucket. Clean contemporary construction-supply showroom setting, natural soft daylight, warm cream stone backdrop and subtle deep teal accents matching an elegant real-estate website. Wide panoramic composition, crisp realistic materials, balanced grouping across the central and right portions, calm breathing room, premium but practical. No people, no buildings as the main subject, no written text, no logos, no labels, no watermark. Landscape banner composition suitable for a 4:1 crop without cutting off important materials.

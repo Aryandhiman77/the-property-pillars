@@ -2,7 +2,7 @@ import {readFile, writeFile} from "node:fs/promises";
 import {createRequire} from "node:module";
 
 const root = new URL("../", import.meta.url);
-const require = createRequire(new URL("apps/api/package.json", root));
+const require = createRequire(new URL("backend/package.json", root));
 const {PrismaClient} = require("@prisma/client");
 const db = new PrismaClient();
 let input = "";

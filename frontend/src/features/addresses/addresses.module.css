@@ -1,0 +1,455 @@
+.book,
+.editor {
+  color: var(--market-ink, #183440);
+  min-width: 0;
+}
+.book {
+  padding: 18px;
+  border: 1px solid var(--market-line, #dce3e8);
+  border-radius: 12px;
+  margin-top: 14px;
+  background: var(--market-paper, #fff);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.heading h3,
+.heading h4 {
+  margin: 0;
+  font-size: 17px;
+}
+.heading p,
+.book > p {
+  font-size: 13px;
+  color: var(--market-muted, #627681);
+  margin: 6px 0;
+}
+.bookHeading {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.bookHeading h3 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.bookHeading p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.book .bookAddButton {
+  min-height: 34px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(24 52 64 / 5%);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.book .bookAddButton:hover {
+  border-color: var(--market-accent-ink, #18475a);
+  background: var(--market-soft, #f1f6f7);
+  box-shadow: 0 2px 5px rgb(24 52 64 / 7%);
+}
+.emptyState {
+  min-height: 190px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px dashed var(--market-line, #d6dfe5);
+  border-radius: 8px;
+  background: var(--address-empty-surface, #f7f9fa);
+}
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--address-icon-surface, #e0edf1);
+  color: var(--market-accent-ink, #315f6d);
+}
+.emptyState h4 {
+  margin: 0;
+  color: var(--market-ink, #263640);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.emptyState p {
+  margin: 4px 0 12px;
+  color: var(--market-muted, #657781);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.emptyState .bookAddButton {
+  min-height: 30px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+.primary,
+.secondary,
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font: 600 13px/1.4 var(--body-font, Arial, sans-serif);
+  cursor: pointer;
+}
+.primary {
+  background: var(--market-accent-ink, #18475a);
+  color: #fff;
+  border: 1px solid transparent;
+}
+.secondary {
+  background: var(--market-paper, #fff);
+  color: var(--market-accent-ink, #18475a);
+  border: 1px solid var(--market-line, #cedce3);
+}
+.edit {
+  border: 0;
+  background: transparent;
+  color: var(--market-accent-ink, #18475a);
+  padding: 4px 7px;
+}
+.list {
+  display: grid;
+  gap: 12px;
+}
+.address {
+  border: 1px solid var(--market-line, #dce3e8);
+  border-radius: 10px;
+  background: var(--market-paper, #fff);
+  padding: 13px;
+  font-size: 13px;
+  min-width: 0;
+}
+.address[data-selected] {
+  border-color: var(--market-accent-ink, #18475a);
+  box-shadow: 0 0 0 1px var(--market-accent-ink, #18475a);
+}
+.address p {
+  margin: 7px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.address a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--market-accent-ink, #18475a);
+}
+.addressTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.addressTop>strong,.addressTop>label{min-width:0;overflow-wrap:anywhere;flex:1 1 120px}
+.addressTop>button{flex-shrink:0}
+.addressTop label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.addressTop small {
+  background: var(--market-soft, #eaf4f1);
+  border-radius: 20px;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+.addressTop .edit {
+  margin-left: auto;
+}
+.editor > fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.field :global(.MuiInputBase-root) {
+  font-weight: 400;
+}
+.field small,
+.error {
+  color: var(--danger, #bc3434);
+  font-size: 12px;
+}
+.error {
+  line-height: 1.5;
+}
+.note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--market-muted, #627681);
+}
+.field small.note {
+  color: var(--market-muted, #627681);
+}
+.location {
+  margin-block: 18px;
+  padding-block: 16px;
+  border-block: 1px solid var(--market-line, #dce3e8);
+}
+.map {
+  min-width: 0;
+  margin-block: 12px;
+}
+.map iframe {
+  max-height: none;
+}
+.map :global([class*="googleWorkMap"]) {
+  height: 280px;
+}
+.map :global([class*="workMapFrame"]) {
+  height: clamp(280px, 45vh, 380px);
+}
+.editor [hidden] {
+  display: none !important;
+}
+.pinLink {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.pinLink :global(.MuiFormControl-root),
+.pinLink :global(.MuiInputBase-root) {
+  flex: 1;
+  min-width: 0;
+}
+.pinLink > button {
+  flex: none;
+  padding: 7px 12px;
+}
+.defaultChoice {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+}
+.defaultChoice > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--market-muted, #627681);
+}
+.defaultButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--market-line, #cedce3);
+  border-radius: 7px;
+  background: var(--market-paper, #fff);
+  color: var(--market-accent-ink, #18475a);
+  padding: 5px 9px;
+  font: 600 11px/1.4 var(--body-font, Arial, sans-serif);
+  cursor: pointer;
+}
+.defaultButton[aria-pressed="true"] {
+  background: var(--market-soft, #eaf4f1);
+  border-color: var(--market-accent-ink, #18475a);
+}
+.addressTop .edit[aria-haspopup="menu"] {
+  margin-left: 0;
+}
+.addressMenu {
+  background: var(--market-paper, #fff) !important;
+  color: var(--market-ink, #183440) !important;
+}
+.addressMenu :global(.MuiMenuItem-root) {
+  font-size: 12px;
+  min-height: 34px;
+}
+:global([data-theme="dark"]) .addressMenu {
+  background: #1f2632 !important;
+  color: #edf2f7 !important;
+}
+@media (max-width: 400px) {
+  .pinLink {
+    flex-wrap: wrap;
+  }
+  .pinLink > button {
+    margin-left: auto;
+  }
+  .pinLink :global(.MuiFormControl-root) {
+    flex-basis: 100%;
+  }
+  .location .heading {
+    gap: 8px;
+  }
+  .location .heading h4 {
+    font-size: 14px;
+  }
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.check input {
+  accent-color: var(--market-accent-ink, #18475a);
+  margin-top: 3px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.dialog {
+  max-height: calc(100dvh - 32px) !important;
+  overflow-y: auto !important;
+  background: var(--market-paper, #fff) !important;
+  color: var(--market-ink, #183440) !important;
+}
+.dialogBody {
+  padding: 22px;
+  min-width: 0;
+}
+.book :is(button, a, input):focus-visible,
+.editor :is(button, a, input):focus-visible {
+  outline: 2px solid var(--market-accent-ink, #18475a);
+  outline-offset: 3px;
+}
+.book button:disabled,
+.editor button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+@media (max-width: 600px) {
+  .bookHeading {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .bookHeading > div {
+    width: 100%;
+  }
+  .bookHeading > button {
+    align-self: flex-end;
+  }
+  .emptyState {
+    min-height: 240px;
+    padding: 25px 14px;
+  }
+  .book .bookAddButton {
+    min-height: 40px;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .book {
+    padding: 13px;
+  }
+  .dialogBody {
+    padding: 16px;
+  }
+  .primary,
+  .secondary {
+    min-height: 40px;
+  }
+}
+.heading > div {
+  min-width: 0;
+  flex: 1;
+}
+.heading > button {
+  flex-shrink: 0;
+}
+.heading h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.5vw, 22px);
+  line-height: 1.35;
+}
+.workForm {
+  padding: 0 !important;
+}
+.workForm textarea {
+  font-weight: 400 !important;
+}
+:global([data-theme="dark"]) .book,
+:global([data-theme="dark"]) .editor,
+:global([data-theme="dark"]) .dialog {
+  --market-paper: #1f2632;
+  --market-ink: #edf2f7;
+  --market-muted: #bac6d2;
+  --market-line: #435064;
+  --market-soft: #2c3745;
+  --market-accent-ink: #a2d8e5;
+  --address-empty-surface: #242e3b;
+  --address-icon-surface: #314654;
+  color: var(--market-ink);
+  color-scheme: dark;
+}
+:global([data-theme="dark"]) .book,
+:global([data-theme="dark"]) .dialog {
+  background: #1f2632 !important;
+}
+:global([data-theme="dark"]) .book .primary,
+:global([data-theme="dark"]) .editor .primary,
+:global([data-theme="dark"]) .dialog .primary {
+  background: #145669;
+  color: #fff;
+}
+:global([data-theme="dark"]) .editor :global(.MuiInputBase-root) {
+  background: #202834;
+  color: #edf2f7;
+}
+:global([data-theme="dark"]) .editor :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: #54647a;
+}
+:global([data-theme="dark"]) .editor input::placeholder {
+  color: #a8b7c6;
+  opacity: 1;
+}
+.workForm textarea,
+.workForm select {
+  background: var(--market-paper, #fff);
+  color: var(--market-ink, #183440);
+}
+.addressTop .delete,.actions .delete,.delete{color:#b93842;border-color:#e5b4b9}
+.delete:hover:not(:disabled){background:#fff0f1;color:#972c36}
+.delete:disabled{opacity:.55;cursor:wait}
+:global([data-theme="dark"]) .delete{color:#ffadb5;border-color:#89535a}
+:global([data-theme="dark"]) .delete:hover:not(:disabled){background:#452b33;color:#ffd3d7}

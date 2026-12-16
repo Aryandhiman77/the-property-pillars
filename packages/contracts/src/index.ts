@@ -33,19 +33,35 @@ export const articleTopicLabels: Record<ArticleTopic, string> = {
 
 export const siteLocales = ["en", "es", "fr", "de", "pt", "zh", "ja", "ar", "hi", "pa", "gu", "ta", "mr", "te", "kn", "bn"] as const;
 
+/** English uses the site root; other supported languages keep their prefix. */
+export function localePrefix(locale: string) {
+  return locale === "en" || !siteLocales.some((value) => value === locale) ? "" : `/${locale}`;
+}
+
+export function localeHome(locale: string) {
+  return localePrefix(locale) || "/";
+}
+
+export function unlocalizedPath(pathname: string) {
+  const parts = pathname.split("/");
+  if (siteLocales.some((locale) => locale === parts[1])) parts.splice(1, 1);
+  return parts.join("/") || "/";
+}
+
 export function safeLoginReturn(value: unknown, fallbackLocale = "en") {
   const locale = siteLocales.some((option) => option === fallbackLocale) ? fallbackLocale : "en";
-  const fallback = `/${locale}`;
+  const fallback = localeHome(locale);
   if (typeof value !== "string" || value.length > 800 || !value.startsWith("/") || value.startsWith("//") || /[\u0000-\u001f\u007f\\]/.test(value)) return fallback;
   const base = "https://login-return.invalid";
   try {
     const url = new URL(value, base);
     const segments = url.pathname.split("/").slice(1);
     if (segments.at(-1) === "") segments.pop();
-    const [destinationLocale, section] = segments;
-    if (url.origin !== base || !siteLocales.some((option) => option === destinationLocale) || section === "login" ||
+    const section = unlocalizedPath(url.pathname).split("/")[1] ?? "";
+    if (url.origin !== base || ["login", "api", "_next", "__uat", "auth"].includes(section) ||
         segments.some((part) => !/^[a-zA-Z0-9_-]+$/.test(part))) return fallback;
-    return url.pathname + url.search + url.hash;
+    const pathname = url.pathname === "/en" || url.pathname.startsWith("/en/") ? unlocalizedPath(url.pathname) : url.pathname;
+    return pathname + url.search + url.hash;
   } catch {
     return fallback;
   }
@@ -61,7 +77,8 @@ export const listingCurrencyCodes = [
   "UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL",
 ].join(" ").split(" ");
 
-export * from "./property-listing.js";
+export * from "./property-listing.ts";
+export * from "./skilled-services.ts";
 
 export const AREA_UNITS = [
   "GAJ",
@@ -227,15 +244,67 @@ export type Currency = (typeof CURRENCIES)[number];
 
 export const materialCategories = [
   {value: "CEMENT", label: "Cement", aliases: ["Cement & Concrete", "Concrete"]},
+  {value: "READY_MIX_CONCRETE", label: "Ready-mix concrete", aliases: ["RMC", "Ready mixed concrete"]},
   {value: "TMT_STEEL", label: "TMT steel", aliases: ["Steel", "TMT", "Steel & TMT", "Steel bars", "TMT bars"]},
+  {value: "STRUCTURAL_STEEL", label: "Structural steel", aliases: ["Steel beams", "Steel columns", "Angles", "Channels", "Joists"]},
+  {value: "METAL_SHEETS", label: "Metal sheets, plates & coils", aliases: ["Steel sheets", "Aluminium sheets", "GI sheets", "MS plates", "Metal coils"]},
+  {value: "STEEL_PIPES", label: "Steel pipes & tubes", aliases: ["MS pipes", "GI pipes", "SS pipes", "Metal tubes"]},
   {value: "BRICKS_BLOCKS", label: "Bricks and blocks", aliases: ["Bricks/Blocks", "Bricks & Blocks", "Bricks", "Blocks", "AAC blocks"]},
+  {value: "SAND", label: "Sand", aliases: ["M sand", "Manufactured sand", "River sand", "Plastering sand"]},
+  {value: "AGGREGATE", label: "Aggregates & crushed stone", aliases: ["Aggregate", "Aggregates", "Gravel", "Stone chips", "Bajri"]},
+  {value: "FLY_ASH", label: "Fly ash & supplementary cement materials", aliases: ["GGBS", "Slag", "Silica fume", "Pozzolans"]},
+  {value: "LIME", label: "Lime", aliases: ["Hydrated lime", "Quicklime", "Chuna"]},
   {value: "TILES", label: "Tiles", aliases: ["Tile", "Tiles & Flooring", "Flooring"]},
+  {value: "MARBLE", label: "Marble", aliases: ["Marble slabs", "Marble tiles"]},
+  {value: "GRANITE", label: "Granite", aliases: ["Granite slabs", "Granite tiles"]},
+  {value: "NATURAL_STONE", label: "Natural stone", aliases: ["Sandstone", "Limestone", "Slate", "Kota stone"]},
+  {value: "WOOD_VINYL_FLOORING", label: "Wood, laminate & vinyl flooring", aliases: ["Wooden flooring", "Laminate flooring", "Vinyl flooring", "SPC flooring", "LVT flooring"]},
   {value: "PAINTS", label: "Paints", aliases: ["Paint"]},
+  {value: "WALL_PUTTY", label: "Wall putty & primers", aliases: ["Putty", "Wall primer", "Cement primer"]},
+  {value: "PLASTERS_MORTARS", label: "Plasters & mortars", aliases: ["Ready mix plaster", "Dry mix mortar", "Block jointing mortar"]},
+  {value: "GYPSUM_DRYWALL", label: "Gypsum & drywall", aliases: ["Gypsum / Drywall", "Gypsum boards", "Plasterboard", "Drywall boards"]},
+  {value: "FALSE_CEILINGS", label: "False ceilings & ceiling systems", aliases: ["Ceiling tiles", "Suspended ceiling", "Ceiling channels"]},
+  {value: "CLADDING_PANELS", label: "Cladding & wall panels", aliases: ["ACP", "Aluminium composite panels", "Wall cladding", "HPL cladding"]},
+  {value: "WATERPROOFING", label: "Waterproofing materials", aliases: ["Waterproofing", "Waterproof membranes", "Damp proofing"]},
+  {value: "INSULATION", label: "Thermal & acoustic insulation", aliases: ["Insulation", "Glass wool", "Rock wool", "Mineral wool", "Acoustic panels", "XPS", "EPS"]},
+  {value: "ADHESIVES", label: "Adhesives, sealants & grouts", aliases: ["Adhesives", "Tile adhesive", "Sealants", "Grouts", "Bonding agents"]},
+  {value: "CONSTRUCTION_CHEMICALS", label: "Construction chemicals", aliases: ["Concrete admixtures", "Curing compounds", "Repair mortar", "Anchoring chemicals"]},
   {value: "ELECTRICALS", label: "Electricals", aliases: ["Electrical", "Electrical supplies"]},
+  {value: "LIGHTING", label: "Lighting & fixtures", aliases: ["LED lights", "Luminaires", "Light fittings", "Outdoor lighting"]},
+  {value: "SOLAR_PRODUCTS", label: "Solar products", aliases: ["Solar panels", "Solar water heaters", "Solar inverters"]},
+  {value: "HVAC_VENTILATION", label: "HVAC & ventilation materials", aliases: ["Air conditioning", "Ducting", "Ventilation", "Exhaust fans"]},
   {value: "PLUMBING", label: "Plumbing", aliases: ["Pipes", "Plumbing supplies"]},
   {value: "SANITARYWARE", label: "Sanitaryware", aliases: ["Sanitary ware", "Sanitary"]},
+  {value: "WATER_TANKS", label: "Water tanks & storage", aliases: ["Water tanks", "Storage tanks", "Overhead tanks"]},
+  {value: "PUMPS", label: "Pumps & pumping equipment", aliases: ["Water pumps", "Submersible pumps", "Booster pumps"]},
+  {value: "PLYWOOD_BOARDS", label: "Plywood & boards", aliases: ["Plywood / Boards", "Plywood", "MDF", "HDF", "Particle boards", "Blockboards"]},
+  {value: "TIMBER", label: "Timber & wood", aliases: ["Timber", "Lumber", "Sawn wood"]},
+  {value: "LAMINATES_VENEERS", label: "Laminates & veneers", aliases: ["Decorative laminates", "Veneers", "Sunmica"]},
+  {value: "GLASS", label: "Glass & glazing", aliases: ["Glass", "Toughened glass", "Laminated glass", "Glazing"]},
+  {value: "DOORS_WINDOWS", label: "Doors & windows", aliases: ["Doors/Windows", "Doors", "Windows", "uPVC windows", "Door frames", "Window frames"]},
+  {value: "HARDWARE", label: "Building & architectural hardware", aliases: ["Hardware", "Door handles", "Hinges", "Locks", "Architectural hardware"]},
+  {value: "ROOFING", label: "Roofing materials", aliases: ["Roofing", "Roof sheets", "Roof tiles", "Roofing shingles"]},
+  {value: "FABRICATION_MATERIALS", label: "Fabrication materials", aliases: ["Fabrication Materials", "Metal fabrication", "Welding materials"]},
+  {value: "TOOLS_FASTENERS", label: "Tools & fasteners", aliases: ["Tools & Fasteners", "Hand tools", "Power tools", "Nuts", "Bolts", "Screws", "Anchors"]},
+  {value: "FENCING_GATES_RAILINGS", label: "Fencing, gates & railings", aliases: ["Fencing", "Gates", "Railings", "Wire mesh", "Chain link"]},
+  {value: "PAVERS_KERBSTONES", label: "Pavers & kerbstones", aliases: ["Paving blocks", "Paver blocks", "Kerb stones", "Interlocking pavers"]},
+  {value: "BITUMEN", label: "Bitumen & road materials", aliases: ["Bitumen", "Asphalt", "Bitumen emulsion", "Road construction"]},
+  {value: "GEOTEXTILES", label: "Geotextiles & geosynthetics", aliases: ["Geotextiles", "Geogrids", "Geomembranes"]},
+  {value: "PRECAST_PRODUCTS", label: "Precast concrete products", aliases: ["Precast slabs", "Precast panels", "Concrete pipes", "Manhole covers"]},
+  {value: "SAFETY_EQUIPMENT", label: "Construction safety equipment", aliases: ["PPE", "Safety helmets", "Safety harnesses", "Safety nets"]},
+  {value: "KITCHEN_ESSENTIALS", label: "Kitchen sinks & fittings", aliases: ["Kitchen sinks", "Kitchen fittings", "Kitchen essentials"]},
   {value: "OTHER", label: "Other materials", aliases: ["General", "Building materials"]},
 ] as const;
+
+/** Shared guest choices and master-catalogue search aliases.
+ * Coverage checked against https://www.birlapivot.com/category and
+ * https://www.moglix.com/all-categories on 2026-12-08.
+ */
+export function searchMaterialCategories(query: string) {
+  const normalize = (text: string) => text.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const term = normalize(query);
+  return materialCategories.filter(({value, label, aliases}) => [value, label, ...aliases].some(text => normalize(text).includes(term)));
+}
 
 export const materialUnits = [
   {value: "BAG", label: "Bag", aliases: ["Bags", "50 kg bag"]},
@@ -276,10 +345,12 @@ export function materialOptionValue<T extends string>(options: readonly Material
 export type DeliveryCity = {id: string; name: string; countryCode: string; region: string};
 export const MAX_RESUME_BYTES = 10 * 1024 * 1024;
 
+export const materialPublicationStatuses = ["DRAFT", "PUBLISHED", "PAUSED", "OUT_OF_STOCK"] as const;
+
 export const workspaceSubmissionStatuses = {
   properties: "PENDING_REVIEW",
   dealerProfiles: "PENDING_VERIFICATION",
-  materialProducts: "PENDING_REVIEW",
+  materialProducts: "PUBLISHED",
   materialRfqs: "OPEN",
   serviceProfiles: "PENDING_REVIEW",
   jobs: "PENDING_REVIEW",
@@ -349,9 +420,11 @@ export type ApiResponse<T> =
   | { data: T; meta: ResponseMeta; error?: never }
   | { data?: never; meta?: Pick<ResponseMeta, "timestamp">; error: ApiError };
 
-export * from "./listing-moderation.js";
+export * from "./listing-moderation.ts";
 
-export * from "./role-profiles.js";
-export * from "./profile-url.js";
-export * from "./site-pages.js";
-export * from "./material-catalogue.js";
+export * from "./role-profiles.ts";
+export * from "./profile-url.ts";
+export * from "./site-pages.ts";
+export * from "./material-catalogue.ts";
+export * from "./inquiries.ts";
+export * from "./addresses.ts";

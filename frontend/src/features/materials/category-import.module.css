@@ -1,0 +1,13 @@
+.importer {border:1px solid var(--dashboard-line,#cddcde);border-radius:12px;padding:14px;margin-block:16px;background:var(--dashboard-surface,#fff)}
+.importer summary {display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:700;font-size:15px}
+.importer p {font-size:13px;line-height:1.6;margin:12px 0}
+.actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block:12px}
+.actions button {display:inline-flex;gap:7px;min-height:36px;font-size:12px}
+.actions label,.csv {display:grid;gap:6px;font-size:12px;font-weight:650;min-width:0}
+.csv textarea {font:12px/1.6 ui-monospace,monospace;min-width:0}
+.errors {color:var(--dashboard-danger-text,#a12a39);font-size:13px;line-height:1.7}
+.table {max-height:300px;overflow:auto;border:1px solid var(--dashboard-line,#cddcde);border-radius:8px}
+.table table {width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.table td,.table th {padding:9px 12px;border-bottom:1px solid var(--dashboard-line,#cddcde);overflow-wrap:anywhere}
+.table th {position:sticky;top:0;background:var(--dashboard-surface-alt,#f2f7f7)}
+@media(max-width:500px){.importer {padding:11px}.actions {align-items:stretch;flex-direction:column}.actions button {width:100%}.table td,.table th {padding:7px}}

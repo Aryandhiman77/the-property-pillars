@@ -1,0 +1,52 @@
+.editor {border:1px solid var(--market-line,#dce7e6);border-radius:16px;background:var(--market-paper,#fff);box-shadow:0 4px 18px #193d4508;overflow:hidden;font-family:var(--body-font,Arial,sans-serif)}
+.editor[role="dialog"] {overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--market-accent-line,#9db4bb) transparent}
+.editor[role="dialog"]::-webkit-scrollbar {width:5px}
+.editor[role="dialog"]::-webkit-scrollbar-thumb {background:var(--market-accent-line,#9db4bb);border-radius:999px}
+.form[data-material-form] {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:22px;color:var(--market-ink,#142f3c);background:var(--market-paper,#fff)}
+.layout {display:grid;min-width:0;gap:19px;grid-column:1/-1}
+.identity {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.identity>div,.details>div {min-width:0}
+.title {position:relative}
+.supplier {position:absolute;inset-block-start:0;inset-inline-end:0;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:#e0f0e9;color:#0b6253;font-size:10px;font-weight:700;line-height:1.3}
+.product {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;padding-top:14px;border-top:1px solid var(--market-line,#dce7e6)}
+.details {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;align-content:start;min-width:0}
+.wide {grid-column:1/-1}
+.photos {min-width:0;border-inline-start:1px solid var(--market-line,#dce7e6);padding-inline-start:24px}
+.photos header,.sectionHeading {display:flex;gap:12px;align-items:center}
+.photos header>svg,.sectionHeading>svg {flex:none;color:#086d61}
+.photos h2,.sectionHeading h2 {font-family:inherit;font-size:16px;font-weight:750;line-height:1.3;margin:0;color:var(--market-ink,#142f3c)}
+.photos p,.sectionHeading p {font-size:11px;line-height:1.5;margin:2px 0 0;color:var(--market-muted,#60717a)}
+.photoControl {margin-top:14px;min-width:0}
+.photoControl input[type="file"] {box-sizing:border-box;min-width:0;max-width:100%;padding:0;border:0}
+.photoControl>div>span {display:none}
+.form[data-material-form] .photoControl :global([class*="imageDropzone"]) {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;min-height:174px;padding:22px 14px;border:1px dashed #80aba6;border-radius:9px;background:linear-gradient(135deg,#f5faf8,#eff7f6);text-align:center;cursor:pointer}
+.photoControl :global([class*="imageDropzone"])>svg {width:31px;height:31px;color:#137568}
+.photoControl :global([class*="desktopUploadLabel"]) {font-size:12px;font-weight:650}
+.photoControl :global([class*="imagePreviews"]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0;padding:0}
+.photoControl :global([class*="imagePreviews"])>li {min-width:0}
+.photoControl :global([class*="uploadThumb"]) {width:100%;height:78px}
+.sectionHeading {padding:10px 16px;border-radius:10px;background:linear-gradient(110deg,#edf6f2,#e7f2f0)}
+.delivery {min-width:0;display:grid;gap:12px}
+.deliveryGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;align-items:start}
+.contact {grid-column:1/-1;max-width:560px;width:100%}
+.publication {border-top:1px solid var(--market-line,#dce7e6);padding-top:16px}
+.publication>label {max-width:480px}
+.publication small {color:var(--market-muted,#60717a);font-size:11px;line-height:1.5}
+.priceField :global(.MuiOutlinedInput-root) {padding-inline-start:0;overflow:hidden}
+.priceField [role="group"] {border:0;border-inline-end:1px solid var(--market-line,#dce7e6);border-radius:0;min-height:32px;padding:6px 9px;background:var(--market-accent-soft,#edf5f3);flex:none;font-size:11px}
+.form[data-material-form] label {font-family:var(--body-font,Arial,sans-serif);font-size:12px;line-height:1.4}
+.form[data-material-form] :global([class*="field"]) {gap:5px}
+.form[data-material-form] :global([class*="field"])>span {font-size:12px;line-height:1.4}
+.form[data-material-form] :is(input:not([type="checkbox"]):not([type="file"]),select,textarea) {min-width:0;min-height:34px;box-sizing:border-box;padding:7px 10px;font-size:12px;line-height:1.4;border-radius:7px}
+.form[data-material-form] textarea {min-height:76px}
+.form[data-material-form] :global(.MuiInputBase-root) {font-size:12px;min-height:34px}
+.form[data-material-form] :global([class*="toggleField"]) {padding:7px 10px;min-height:34px;box-sizing:border-box;border-color:var(--market-line,#dce7e6);border-radius:8px}
+.form[data-material-form] :global([class*="toggleField"]) strong {font-size:12px}
+.form[data-material-form] :global([class*="toggleField"]) small {display:none}
+.form[data-material-form] :global([class*="toggleField"]) input {width:15px;height:15px;accent-color:#087068}
+.form[data-material-form] :global([class*="formActions"]) {position:static;display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;padding-top:15px;border-top:1px solid var(--market-line,#dce7e6);margin-top:0}
+.form[data-material-form] :global([class*="formActions"]) button {min-height:38px;padding:8px 17px;border-radius:9px;font-family:var(--body-font,Arial,sans-serif);font-size:12px;font-weight:650}
+.form[data-material-form] :global([class*="formActions"]) button[value="draft"] {order:-1;border:1px solid #6d9899;color:#164d54;background:var(--market-paper,#fff)}
+.form[data-material-form] :global([class*="formActions"]) :global(.MuiButton-contained) {background:linear-gradient(135deg,#08656b,#07454d);color:#fff}
+@media(max-width:800px){.identity {grid-template-columns:1fr;gap:14px}.product {grid-template-columns:1fr;gap:20px}.photos {border-inline-start:0;border-top:1px solid var(--market-line,#dce7e6);padding-inline-start:0;padding-top:16px}.deliveryGrid {grid-template-columns:repeat(2,minmax(0,1fr))}.contact {max-width:none}.photos h2,.sectionHeading h2 {font-size:15px}}
+@media(max-width:500px){.form[data-material-form] {padding:15px;gap:14px}.layout {gap:16px}.details {gap:12px 10px}.deliveryGrid {grid-template-columns:1fr;gap:12px}.sectionHeading {padding:10px 12px;gap:10px}.supplier {font-size:9px;padding:3px 7px}.form[data-material-form] :is(input:not([type="checkbox"]):not([type="file"]),select) {min-height:40px}.form[data-material-form] :global([class*="formActions"]) {gap:8px}.form[data-material-form] :global([class*="formActions"]) button {flex:1;min-height:42px;padding-inline:10px}}

@@ -1,0 +1,2 @@
+ALTER TABLE "UserAddress" ADD COLUMN "county" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "UserAddress" ADD COLUMN "pinConfirmed" BOOLEAN NOT NULL DEFAULT true;

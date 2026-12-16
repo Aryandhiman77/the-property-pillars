@@ -1,0 +1,3 @@
+export type MaterialCategory={id:string;name:string;code:string;imageUrl:string|null;productImage:string|null;count:number};
+export type SimilarSupplier={id:string;name:string;logo:string|null;verified:boolean;about:string;location:string;categories:string[];productCount:number;rating:number|null;reviewCount:number;completedOrders:number;materialId:string;materialTitle:string};
+export type SupplierDetails={categories:MaterialCategory[];rating:number|null;reviewCount:number;completedOrders:number;delivery:boolean|null;deliveryRadius:number|null;businessType:string|null;documentCount:number;similar:SimilarSupplier[]};

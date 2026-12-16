@@ -1,0 +1,34 @@
+"use client";
+import {localePrefix} from "@the-property-pillar/contracts";
+import Image from 'next/image';
+import Link from 'next/link';
+import {useState} from 'react';
+import {ArrowRight,Layers} from 'lucide-react';
+import {useListingQuery} from '@/features/marketplace/use-listing-query';
+import {useSiteLocation} from '@/features/location/site-location';
+import {scopedLocationHref,discoveryLocationScopeParams} from '@/features/location/discovery-location';
+import {imageSource} from '@/lib/image-source';
+import type {MaterialCategory} from './supplier-types';
+import css from './material-category-grid.module.css';
+
+const categoryFallback=(code:string)=>/CEMENT/.test(code)?'cement':/STEEL|TMT|REBAR/.test(code)?'steel':/BRICK|BLOCK/.test(code)?'bricks':/TILE|MARBLE|GRANITE|FLOOR/.test(code)?'tiles':/PAINT|PRIMER/.test(code)?'paints':/ELECTRIC|WIRE|LIGHT/.test(code)?'electrical':null;
+const categoryPhotos={cement:'65 362 465 172',steel:'567 362 465 172',bricks:'1070 362 465 172',tiles:'65 636 465 143',paints:'567 636 465 143',electrical:'1070 636 465 143'};
+export function MaterialCategoryImage({category}:{category:Pick<MaterialCategory,'name'|'code'|'imageUrl'|'productImage'>}){
+  const [failed,setFailed]=useState<string[]>([]),fallback=categoryFallback(category.code),sources=[imageSource(category.imageUrl),...(!fallback?[imageSource(category.productImage),'/images/daylight/building-materials-still-life.webp']:[])];
+  const source=sources.find(src=>src&&!failed.includes(src));
+  return source?<Image src={source} alt={category.name} fill unoptimized sizes="(max-width:600px) 140px,180px" onError={()=>setFailed(old=>[...old,source])}/>:fallback?<svg viewBox={categoryPhotos[fallback]} preserveAspectRatio="xMidYMid slice" role="img" aria-label={category.name} style={{width:'100%',height:'100%',display:'block'}}><image href="/images/material-categories/catalogue.jpg" width="1600" height="901"/></svg>:<Layers size={32} aria-hidden="true"/>;
+}
+export function MaterialCategoryGrid({categories,locale,compact=false,advertiser,locationQuery=""}:{categories:MaterialCategory[];locale:string;compact?:boolean;advertiser?:string;locationQuery?:string}){
+  return <div className={css.grid} data-compact={compact||undefined}>{categories.map(category=><Link key={category.id} href={`${localePrefix(locale)}/materials?${new URLSearchParams([...new URLSearchParams(locationQuery),["category",category.code],...(advertiser?[["mSupplier",advertiser]]:[])])}`} className={css.category}>
+    <span className={css.image}><MaterialCategoryImage category={category}/></span><strong>{category.name}</strong>{!compact&&<small>{category.count.toLocaleString(locale)} {category.count===1?'material':'materials'}</small>}
+  </Link>)}</div>;
+}
+export function MaterialCategorySection({locale}:{locale:string}){
+  const {place}=useSiteLocation();
+  const path='/public/materials/categories?'+discoveryLocationScopeParams(place);
+  const [attempt,retry]=useState(0),result=useListingQuery<MaterialCategory[]>(path,{retry:attempt,waitForLocation:true});
+  const categories=result.data,error=result.error?.message??'';
+  return <section className={`market-width ${css.section}`} id="material-categories" aria-labelledby="material-category-heading"><header><div><span className={css.eyebrow}>Build with the right materials</span><h2 id="material-category-heading">Browse material categories</h2><p>Explore construction supplies by category, with live listing counts.</p></div><Link href={scopedLocationHref(`${localePrefix(locale)}/materials`,place)}>View all materials<ArrowRight size={17}/></Link></header>
+    {categories?<>{categories.length?<MaterialCategoryGrid categories={categories.slice(0,20)} locale={locale}/>:<p>No materials are listed in this location yet.</p>}</>:<p role={error?'alert':'status'}>{error||'Loading material categories…'}{error&&<button type="button" onClick={()=>retry(n=>n+1)}>Retry categories</button>}</p>}
+  </section>;
+}

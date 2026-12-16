@@ -1,0 +1,23 @@
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+    restart: unless-stopped
+    command: [osrm-routed, --algorithm, mld, --threads, "2", --verbosity, WARNING, /data/region.osrm]
+    ports:
+      - "127.0.0.1:${OSRM_PORT:-5000}:5000"
+    volumes:
+      - type: bind
+        source: ${OSRM_DATA_DIR:?Select a prepared version with scripts/osrm-runtime.mjs start}
+        target: /data
+        read_only: true
+      - ./deploy/osrm-healthcheck.sh:/healthcheck.sh:ro
+    cpus: 2
+    mem_limit: 2g
+    logging:
+      driver: none
+    healthcheck:
+      test: [CMD, bash, /healthcheck.sh]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s

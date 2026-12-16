@@ -1,6 +1,6 @@
 # VPS data seed and deployment
 
-Run commands from the repository root, not from apps/api. Node.js 22.13+ is required; Node.js 24 works with the pinned pnpm version.
+Run commands from the repository root, not from backend. Node.js 22.13+ is required; Node.js 24 works with the npm workspace setup.
 
 ## After pushing locally and pulling on the VPS
 
@@ -19,7 +19,7 @@ If the VPS still uses Node.js 20, first run:
 
 The deployment command:
 
-1. Installs the root pnpm workspace with the existing lockfile, including build dependencies, then builds the shared contracts needed by the seeder.
+1. Installs the root npm workspace with the existing lockfile, including build dependencies, then builds the shared contracts needed by the seeder.
 2. Generates Prisma Client and applies committed migrations using migrate deploy.
 3. Checks the bundled city and nearby-place catalogues.
 4. Seeds canonical India country/state/city options, then accounts, role profiles and their linked listings.
@@ -38,10 +38,10 @@ Use the same values for subsequent deployments. .deployment/active-web-build rec
 
 ## Data included in Git
 
-- apps/api/data/marketplace-seed.json.gz: compressed JSON with sourced owner/dealer/builder profiles and listing records, plus the collected professional/vendor registrations.
-- apps/api/data/marketplace-seed.manifest.json: counts, export date and SHA-256 checksum.
-- apps/api/data/delivery-cities.json.gz: the existing GeoNames city catalogue.
-- apps/api/data/nearby-places.json.gz: the existing nearby-place catalogue.
+- backend/data/marketplace-seed.json.gz: compressed JSON with sourced owner/dealer/builder profiles and listing records, plus the collected professional/vendor registrations.
+- backend/data/marketplace-seed.manifest.json: counts, export date and SHA-256 checksum.
+- backend/data/delivery-cities.json.gz: the existing GeoNames city catalogue.
+- backend/data/nearby-places.json.gz: the existing nearby-place catalogue.
 
 Commit the bundle and manifest together when pushing. The ignored seed-data directory and raw website scrape files are not required on the VPS. Images stay as URLs; the seed does not download image binaries. Local upload files, sessions, OTPs, password hashes, administrator credentials and enquiry records are excluded.
 
@@ -55,8 +55,8 @@ Reports, including skipped records and errors, are written privately under tmp/s
 
 ## Preview or run only the seed
 
-    npx --yes pnpm@11.10.0 --filter @the-property-pillar/api seed:preview
-    npx --yes pnpm@11.10.0 --filter @the-property-pillar/api seed:marketplace
+    npm run seed:preview --workspace=@the-property-pillar/api
+    npm run seed:marketplace --workspace=@the-property-pillar/api
 
 The preview validates the bundle without modifying the database; contact conflicts are determined during the transactional import. To inspect deployment commands without executing them:
 
@@ -66,14 +66,14 @@ The preview validates the bundle without modifying the database; contact conflic
 
 After collecting or updating sourced professional/material registrations:
 
-    npx --yes pnpm@11.10.0 --filter @the-property-pillar/api seed:export
+    npm run seed:export --workspace=@the-property-pillar/api
 
 This exports seed-* accounts from the local database and reads seed-data/professionals-materials/registration.json. It does not export unrelated registered members or administrator records. Push the regenerated bundle and manifest.
 
 Tests:
 
-    npx --yes pnpm@11.10.0 --filter @the-property-pillar/api seed:test
-    npx --yes pnpm@11.10.0 --filter @the-property-pillar/api seed:rehearsal
+    npm run seed:test --workspace=@the-property-pillar/api
+    npm run seed:rehearsal --workspace=@the-property-pillar/api
 
 The rehearsal creates its own temporary local PostgreSQL database, applies migrations, imports twice, checks ownership and contact constraints, checks that existing edits survive, then removes only that temporary test database. It requires a local database role allowed to create databases.
 

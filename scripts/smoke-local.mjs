@@ -330,7 +330,7 @@ async function main() {
   const campaignStart = new Date(Date.now() + 10 * 60 * 1_000).toISOString();
   const campaignEnd = new Date(Date.now() + 8 * 24 * 60 * 60 * 1_000).toISOString();
   async function uploadPhoto(actor, name, purpose) {
-    const body = await readFile(new URL(`../apps/web/public/images/daylight/${name}`, import.meta.url));
+    const body = await readFile(new URL(`../frontend/public/images/daylight/${name}`, import.meta.url));
     const {data} = await api(actor, "/uploads", {method: "POST", body, contentType: "image/webp", headers: {"X-Upload-Purpose": purpose}, expected: 201});
     const photo = await fetch(origin + data.url, {headers: {Cookie: actor.cookie}, signal: AbortSignal.timeout(20_000)});
     assert.equal(photo.status, 200);
@@ -656,7 +656,7 @@ async function main() {
     reviewNote: `Smoke ${runId}: job reviewed.`,
   });
   await api(seeker, "/uploads/resumes", {method: "POST", body: Buffer.alloc(10 * 1024 * 1024 + 1), expected: 413});
-  const PDFDocument = createRequire(new URL("../apps/api/package.json", import.meta.url))("pdfkit");
+  const PDFDocument = createRequire(new URL("../backend/package.json", import.meta.url))("pdfkit");
   const résumé = new PDFDocument();
   const chunks = [];
   résumé.on("data", (chunk) => chunks.push(chunk));

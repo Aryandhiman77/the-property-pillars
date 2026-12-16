@@ -1,0 +1,23 @@
+.filters {padding:12px 15px;color:var(--market-ink,#172f3c);font-size:12px}
+.chips {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.chips button {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--market-line,#b7cbd0);border-radius:99px;color:var(--market-ink,#18475a);background:var(--market-paper,#fff);font:inherit;font-size:11px;line-height:1.4;cursor:pointer}
+.chips button[aria-pressed=true] {color:white;background:#18475a;border-color:#18475a}
+.chips button svg {color:#ab7b26}
+.chips button[aria-pressed=true] svg {color:inherit}
+.keyword {display:grid;gap:6px;font-weight:650;padding-bottom:12px}
+.keyword input,.search {border:1px solid var(--market-line,#cad8dc);border-radius:8px;background:var(--market-paper,#fff);color:inherit}
+.keyword input {width:100%;min-height:34px;padding:7px 9px;font:inherit;font-weight:400}
+.group {border-top:1px solid var(--market-line,#d8e2e5);padding:10px 0}
+.group summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:12px;font-weight:700;list-style:none;gap:8px}
+.group summary::-webkit-details-marker {display:none}
+.group summary svg {color:var(--market-muted,#63828e);transition:transform .15s}
+.group[open] summary svg {transform:rotate(180deg)}
+.search {display:flex;align-items:center;gap:6px;margin-top:9px;padding:6px 8px;font-weight:400}
+.search input {width:100%;min-width:0;outline:0;border:0;background:transparent;color:inherit;font:inherit;font-size:11px}
+.values {max-height:170px;overflow-y:auto;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#9db4bb transparent;display:grid;gap:6px;margin-top:9px;padding-right:5px}
+.values::-webkit-scrollbar {width:5px}
+.values::-webkit-scrollbar-thumb {background:#9db4bb;border-radius:99px}
+.values label {display:flex;align-items:center;gap:7px;cursor:pointer;line-height:1.4;font-size:11px}
+.values input {width:13px;height:13px;accent-color:var(--market-accent-ink,#164759);margin:0;flex-shrink:0}
+.values label span {flex:1;min-width:0}
+.values small {font-size:10px;color:var(--market-muted,#63828e);font-variant-numeric:tabular-nums}

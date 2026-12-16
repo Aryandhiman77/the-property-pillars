@@ -8,8 +8,8 @@ Create a polished, professional, clean, trustworthy and mobile-first experience 
 
 1. NON-NEGOTIABLE ARCHITECTURE AND SAFETY
 
-- Keep the existing Next.js App Router frontend in apps/web.
-- Keep the existing Express 5 + TypeScript + Prisma/PostgreSQL backend in apps/api.
+- Keep the existing Next.js App Router frontend in frontend.
+- Keep the existing Express 5 + TypeScript + Prisma/PostgreSQL backend in backend.
 - Do not replace either app with Vite, a static SPA, Supabase, Firebase, Lovable Cloud, a new database, or a second auth system.
 - Preserve the current secure JWT/session model. Authentication is represented by a secure HttpOnly same-site cookie. Frontend code must never read, display, log, persist or place the JWT in localStorage/sessionStorage.
 - All browser API calls remain same-origin and relative to /api/v1, with credentials: "same-origin". Do not hardcode localhost, a production domain, an API origin, account credentials, fake users, tokens, Razorpay secrets or Razorpay key IDs.
@@ -26,17 +26,17 @@ Before editing, inspect and follow these source-of-truth files and implementatio
 - ThePropertyPillar_Master_Blueprint_v2_Updated (1) (1).md
 - UI_UX_PRODUCT_SPECIFICATION.md
 - PROJECT_EXPLANATION_HINGLISH.txt
-- apps/web/src/config/marketplace.ts
-- apps/web/src/i18n/config.ts
-- apps/web/src/features/auth
-- apps/web/src/features/marketplace
-- apps/web/src/features/dashboard/role-config.ts
-- apps/web/src/features/dashboard/collection-config.ts
-- apps/web/src/features/admin/admin-sections.ts
-- apps/web/src/lib/api/client.ts
-- apps/api/src/workspace/config.ts
-- apps/api/src/workspace/validation.ts
-- apps/api/src/billing
+- frontend/src/config/marketplace.ts
+- frontend/src/i18n/config.ts
+- frontend/src/features/auth
+- frontend/src/features/marketplace
+- frontend/src/features/dashboard/role-config.ts
+- frontend/src/features/dashboard/collection-config.ts
+- frontend/src/features/admin/admin-sections.ts
+- frontend/src/lib/api/client.ts
+- backend/src/workspace/config.ts
+- backend/src/workspace/validation.ts
+- backend/src/billing
 
 If this prompt mentions a planned interface not yet present in the repository, label it clearly as "interface direction — backend not yet available" and provide an honest unavailable/disabled state. Never mock a success response to make a flow appear complete.
 

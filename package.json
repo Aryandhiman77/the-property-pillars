@@ -1,32 +1,44 @@
 {
   "name": "the-property-pillar",
+  "author":"aryan",
   "version": "0.1.0",
   "private": true,
-  "description": "ThePropertyPillar.com monorepo",
-  "packageManager": "pnpm@11.10.0",
+  "description": "The Property Pillar frontend, backend and shared packages",
+  "packageManager": "npm@11.13.0",
+  "workspaces": ["frontend", "backend", "packages/*"],
   "engines": {
     "node": ">=22.13.0",
-    "pnpm": ">=11.0.0"
+    "npm": ">=10"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "dev:web": "turbo run dev --filter=@the-property-pillar/web",
-    "dev:api": "turbo run dev --filter=@the-property-pillar/api",
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "node scripts/dev.mjs frontend",
+    "dev:backend": "node scripts/dev.mjs backend",
+    "dev:web": "npm run dev:frontend",
+    "dev:api": "npm run dev:backend",
     "db:local": "node scripts/local-postgres.cjs",
     "db:local:stop": "node scripts/local-postgres.cjs stop",
-    "build": "turbo run build",
+    "tracking:local": "node scripts/local-redis.mjs",
+    "tracking:local:setup": "node scripts/local-redis.mjs setup",
+    "routing:local": "node scripts/local-osrm.mjs",
+    "routing:local:prepare": "node scripts/local-osrm.mjs prepare",
+    "build:shared": "npm run build --workspace=@the-property-pillar/config --workspace=@the-property-pillar/contracts",
+    "build:frontend": "npm run build:shared && npm run build --workspace=frontend",
+    "build:backend": "npm run build:shared && npm run build --workspace=backend",
+    "build": "npm run build:shared && npm run build --workspace=backend --workspace=frontend",
+    "postinstall": "npm run prisma:generate --workspace=backend && node scripts/sync-maplibre-worker.mjs --if-installed",
     "deploy:vps": "node scripts/deploy-vps.mjs",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "lint": "npm run build:shared && npm run lint --workspaces --if-present",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:shared && npm run test --workspaces --if-present",
     "smoke:local": "node scripts/smoke-local.mjs",
     "uat:local": "node scripts/manual-uat.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
+  "overrides": {"ws": "8.23.1", "engine.io-client": {"ws": "8.23.1"}},
   "devDependencies": {
     "prettier": "^3.4.2",
-    "turbo": "^2.3.3",
     "typescript": "^5.7.2"
   }
 }

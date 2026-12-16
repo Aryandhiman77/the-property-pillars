@@ -6,8 +6,8 @@ const rootEnvFile = path.join(__dirname, ".env");
 const rootEnvironment = fs.existsSync(rootEnvFile) ? parseEnv(fs.readFileSync(rootEnvFile, "utf8")) : {};
 const apiNodeEnvironment = process.env.TPP_API_NODE_ENV || rootEnvironment.NODE_ENV || "production";
 
-const apiDirectory = path.join(__dirname, "apps", "api");
-const webDirectory = path.join(__dirname, "apps", "web");
+const apiDirectory = path.join(__dirname, "backend");
+const webDirectory = path.join(__dirname, "frontend");
 
 const nodeInterpreter = process.env.TPP_NODE_BIN || process.execPath;
 const activeBuildFile = path.join(__dirname, ".deployment", "active-web-build");

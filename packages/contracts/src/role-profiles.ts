@@ -88,128 +88,10 @@ export function profileFieldRequired(field:ProfileField,values:Record<string,unk
     (values.reraRegistered===true&&["reraNumber","reraAuthority","reraCertificate"].includes(field.key)));
 }
 export const roleSections: Record<ProfileRole, ProfileSection[]> = {
-  BUYER: [
-    {
-      title: "Personal",
-      fields: [
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
-        {
-          key: "preferredLanguage",
-          label: "Preferred language",
-          kind: "language",
-        },
-      ],
-    },
-    {
-      title: "Property preferences",
-      fields: [
-        {
-          key: "lookingFor",
-          label: "Looking for",
-          kind: "many",
-          required: true,
-          options: ["Buy", "Rent", "Lease", "Investment"],
-        },
-        {
-          key: "categories",
-          label: "Property categories",
-          kind: "masters",
-          required: true,
-          master: "PROPERTY_CATEGORY",
-        },
-        {
-          key: "types",
-          label: "Preferred property types",
-          kind: "masters",
-          master: "PROPERTY_TYPE",
-          parent: "categories",
-        },
-        {
-          key: "configuration",
-          label: "Configuration",
-          kind: "many",
-          options: ["Studio", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"],
-        },
-        {
-          key: "possession",
-          label: "Possession",
-          kind: "select",
-          options: ["Ready to Move", "Under Construction", "New Launch", "Any"],
-        },
-        { key: "homeLoan", label: "Need a home loan", kind: "boolean" },
-      ],
-    },
-    {
-      title: "Budget",
-      fields: [
-        { key: "budgetMin", label: "Minimum budget", kind: "number" },
-        {
-          key: "budgetMax",
-          label: "Maximum budget",
-          kind: "number",
-          required: true,
-        },
-        {
-          key: "currency",
-          label: "Currency",
-          kind: "currency",
-          required: true,
-        },
-      ],
-    },
-    {
-      title: "Preferred locations",
-      fields: [
-        {
-          key: "country",
-          label: "Country",
-          kind: "master",
-          required: true,
-          master: "COUNTRY",
-        },
-        {
-          key: "state",
-          label: "State or province",
-          kind: "master",
-          required: true,
-          master: "STATE",
-          parent: "country",
-        },
-        {
-          key: "city",
-          label: "City",
-          kind: "master",
-          required: true,
-          master: "CITY",
-          parent: "state",
-        },
-        {
-          key: "localities",
-          label: "Preferred localities",
-          kind: "masters",
-          master: "LOCALITY",
-          parent: "city",
-        },
-        {
-          key: "currentCity",
-          label: "Current city",
-          kind: "master",
-          master: "CITY",
-        },
-      ],
-    },
-    {
-      title: "Alerts",
-      fields: [
-        {
-          key: "alertChannels",
-          label: "Alert preferences",
-          kind: "many",
-          options: ["Email", "WhatsApp", "SMS"],
-        },
-      ],
-    },
-  ],
+  BUYER: [{title:"Personal",fields:[
+    {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
+    {key:"preferredLanguage",label:"Preferred language",kind:"language"},
+  ]}],
   OWNER: [
     {
       title: "Ownership",
@@ -577,6 +459,14 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
   ],
   PROFESSIONAL: [
     {
+      title: "Account",
+      fields: [
+        {key:"useMobileForWhatsapp",label:"Use mobile number for WhatsApp",kind:"boolean"},
+        {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
+        {key:"googleMapsUrl",label:"Google Maps link",kind:"url",required:true},
+      ],
+    },
+    {
       title: "Practice",
       fields: [
         {
@@ -593,17 +483,13 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           master: "PROFESSIONAL_CATEGORY",
         },
         {
-          key: "subcategory",
-          label: "Subcategory",
-          kind: "master",
-          master: "PROFESSIONAL_SUBCATEGORY",
-          parent: "category",
+          key: "designation", label: "Designation", kind: "text",
+          required: true,
         },
-        { key: "designation", label: "Designation", kind: "text" },
-        { key: "about", label: "About the practice", kind: "long" },
+        { key: "serviceFocus", label: "Service specialization", kind: "text", required: true },
+        { key: "about", label: "About the practice", kind: "long", required: true },
         { key: "logo", label: "Business logo", kind: "file", use: "IMAGE" },
         { key: "cover", label: "Cover photo", kind: "file", use: "IMAGE" },
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
         {
           key: "preferredLanguage",
           label: "Preferred language",
@@ -631,6 +517,8 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "years",
           required: true,
         },
+        { key: "reraRegistered", label: "RERA registered", kind: "boolean" },
+        { key: "reraNumber", label: "RERA registration number", kind: "text" },
         {
           key: "projectsCompleted",
           label: "Projects completed",
@@ -722,11 +610,10 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           parent: "state",
         },
         {
-          key: "localitiesServed",
-          label: "Localities served",
-          kind: "masters",
-          master: "LOCALITY",
-          parent: "citiesServed",
+          key: "localityText",
+          label: "Localities / areas served",
+          kind: "text",
+          required: true,
         },
         { key: "radius", label: "Service radius (km)", kind: "number" },
         { key: "remote", label: "Remote consultation", kind: "boolean" },
@@ -959,11 +846,14 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
   ],
   BLUE_COLLAR_WORKER: [
     {
-      title: "Trade and rate",
+      title: "Account",
       fields: [
+        {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
+        {key:"googleMapsUrl",label:"Google Maps link",kind:"url"},
+        {key:"workerAddress",label:"Worker address",kind:"text"},
         {
           key: "trade",
-          label: "Primary trade",
+          label: "Work purpose",
           kind: "master",
           required: true,
           master: "TRADE",
@@ -976,105 +866,22 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           required: true,
         },
         {
-          key: "availability",
-          label: "Availability",
-          kind: "select",
-          required: true,
-          options: ["Available Now", "Busy", "Available From Date"],
-        },
-        {
           key: "rateType",
           label: "Rate type",
           kind: "select",
           options: ["Hourly", "Daily", "Weekly", "Per Job", "Negotiable"],
-        },
-        { key: "availableFrom", label: "Available from", kind: "date" },
-      ],
-    },
-    {
-      title: "Experience",
-      fields: [
-        {
-          key: "skillLevel",
-          label: "Skill level",
-          kind: "select",
-          required: true,
-          options: ["Helper", "Semi-Skilled", "Skilled", "Expert / Supervisor"],
-        },
-        { key: "yearsExperience", label: "Years of experience", kind: "years" },
-        {
-          key: "additionalTrades",
-          label: "Additional trades",
-          kind: "masters",
-          master: "TRADE",
-        },
-        {
-          key: "workPreference",
-          label: "Work preferences",
-          kind: "many",
-          options: [
-            "Residential",
-            "Commercial",
-            "Construction Site",
-            "Renovation",
-            "Maintenance",
-            "Industrial",
-          ],
-        },
-        { key: "ownTools", label: "Own tools", kind: "boolean" },
-        { key: "ownVehicle", label: "Own vehicle", kind: "boolean" },
-      ],
-    },
-    {
-      title: "Service area",
-      fields: [
-        { key: "country", label: "Country", kind: "master", master: "COUNTRY", required: true },
-        { key: "state", label: "State", kind: "master", master: "STATE", parent: "country", required: true },
-        { key: "city", label: "City", kind: "master", master: "CITY", parent: "state", required: true },
-        {
-          key: "localities",
-          label: "Localities",
-          kind: "masters",
-          master: "LOCALITY",
-          parent: "city",
-        },
-        { key: "radius", label: "How far can you travel for work? (km)", kind: "number" },
-        { key: "travel", label: "Willing to travel", kind: "boolean" },
-      ],
-    },
-    {
-      title: "Contact and portfolio",
-      fields: [
-        { key: "whatsapp", label: "WhatsApp number", kind: "phone" },
-        {
-          key: "preferredLanguage",
-          label: "Preferred language",
-          kind: "language",
-        },
-        { key: "languages", label: "Languages", kind: "languages" },
-        {
-          key: "channels",
-          label: "Contact preferences",
-          kind: "many",
-          options: ["Call", "WhatsApp", "Platform Enquiry"],
-        },
-        {
-          key: "portfolio",
-          label: "Work portfolio photo",
-          kind: "file",
-          use: "PORTFOLIO",
         },
       ],
     },
   ],
 };
 
-// Every marketplace role keeps its cover in the Account step. Logos belong to
-// the account itself, so a separate business-logo upload is never needed.
-for(const sections of Object.values(roleSections)){
+// Covers live in the Account step, except on skilled worker profiles. Logos
+// belong to the account, so a separate business-logo upload is never needed.
+for(const [role,sections] of Object.entries(roleSections)){
   let account=sections.find(section=>["Account","Personal","Contact person"].includes(section.title));
   if(!account){account={title:"Account",fields:[]};sections.unshift(account);}
   const cover=sections.flatMap(section=>section.fields).find(field=>field.key==="cover")??{key:"cover",label:"Cover photo",kind:"file" as const,use:"IMAGE" as const};
   for(const section of sections)section.fields=section.fields.filter(field=>field.key!=="cover"&&field.key!=="logo");
-  account.fields.push(cover);
+  if(role!=="BLUE_COLLAR_WORKER")account.fields.push(cover);
 }

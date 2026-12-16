@@ -35,7 +35,7 @@ If this document conflicts with either source, the two source documents win unti
 
 These decisions resolve gaps without changing the product vision:
 
-- Use a pnpm monorepo with `apps/web` for Next.js and `apps/api` for Express.
+- Use an npm workspace with `frontend` for Next.js and `backend` for Express.
 - All business APIs live in the Node.js backend under `/api/v1`. Next.js route handlers are limited to frontend-native concerns such as dynamic OpenGraph image rendering.
 - PostgreSQL must be created with the quoted name `"the-property-pillar"` because the identifier contains hyphens.
 - `WHITE_COLLAR_SEEKER` covers both candidates and employers from the blueprint. A `jobAccountMode` value of `SEEKER`, `EMPLOYER` or `BOTH` controls the dashboard experience.
@@ -70,14 +70,13 @@ These decisions resolve gaps without changing the product vision:
 ### 3.1 Proposed repository shape
 
 ```text
-apps/
-  web/                  # Next.js 15 public site, dashboards, PWA and SSR
-  api/                  # Express REST API, workers, webhooks and OpenAPI
+frontend/               # Next.js 15 public site, dashboards, PWA and SSR
+backend/                # Express REST API, workers, webhooks and OpenAPI
 packages/
   ui/                   # Shared design-system components
   contracts/            # Shared Zod schemas/types generated from API contracts
   config/               # ESLint, TypeScript and Tailwind presets
-apps/api/prisma/
+backend/prisma/
   schema.prisma
   seed.ts
 docs/
@@ -2349,9 +2348,9 @@ Complete screen, form, key, API, status and panel contract before domain code.
 
 ### Phase 1 — Foundation
 
-- pnpm monorepo.
-- `apps/web` Next.js 15 + TypeScript + Tailwind + shadcn/ui + next-intl.
-- `apps/api` Node.js/Express + Prisma + PostgreSQL.
+- npm workspace.
+- `frontend` Next.js 15 + TypeScript + Tailwind + shadcn/ui + next-intl.
+- `backend` Node.js/Express + Prisma + PostgreSQL.
 - Database `the-property-pillar`.
 - Shared contracts, lint/type/test configuration.
 - Auth/OTP adapter interfaces, consent, role/capability authorization.

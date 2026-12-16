@@ -8,7 +8,7 @@ const api = "http://127.0.0.1:4000/api/v1";
 const {accounts} = JSON.parse(await readFile(new URL("tmp/panel-credentials.json", root), "utf8"));
 const admin = accounts.find(account => account.role === "ADMIN");
 if (!admin) throw new Error("Local panel administrator is missing.");
-const articles = JSON.parse(await readFile(new URL("apps/api/data/loan-articles.json", root), "utf8"));
+const articles = JSON.parse(await readFile(new URL("backend/data/loan-articles.json", root), "utf8"));
 let cookie = "";
 
 async function request(path, options = {}) {
@@ -47,7 +47,7 @@ try {
       }
       continue;
     }
-    const cover = await readFile(new URL("apps/web/public/images/" + image, root));
+    const cover = await readFile(new URL("frontend/public/images/" + image, root));
     const {url} = await request("/uploads", {method: "POST", body: cover,
       headers: {"Content-Type": "image/webp", "X-Upload-Purpose": "articles:coverImage", "X-Staged-Upload": "1"}});
     const saved = await sendJson("/workspace/articles", {...article, coverImage: url, countryCode: "IN", topic: "LOANS", status: "DRAFT"});

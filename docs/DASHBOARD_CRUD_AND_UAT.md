@@ -1,8 +1,8 @@
 # Dashboard CRUD aur manual testing
 
-Run `pnpm uat:local` alongside the development app. Open **Switch account** or go to [`/__uat`](http://127.0.0.1:3000/__uat) on the app's port. Choose a role to enter the test workspace. The test accounts share the local `manual_uat_workspace` PostgreSQL schema and its upload directory. Use **Return to regular site** in the launcher to resume your regular session. If you run the web app on a custom port, set `UAT_WEB_PORT` to that port before starting the UAT service.
+Run `npm run uat:local` alongside the development app. Open **Switch account** or go to [`/__uat`](http://127.0.0.1:3000/__uat) on the app's port. Choose a role to enter the test workspace. The test accounts share the local `manual_uat_workspace` PostgreSQL schema and its upload directory. Use **Return to regular site** in the launcher to resume your regular session. If you run the web app on a custom port, set `UAT_WEB_PORT` to that port before starting the UAT service.
 
-With the local web app on port 3000, run `pnpm --filter @the-property-pillar/api build` and then `pnpm uat:local` to restart the launcher. Its database and records survive restart. Payment checkout and outbound email are disabled in this UAT workspace.
+With the local web app on port 3000, run `npm run build --workspace=@the-property-pillar/api` and then `npm run uat:local` to restart the launcher. Its database and records survive restart. Payment checkout and outbound email are disabled in this UAT workspace.
 
 ## Chrome results from the earlier verification run
 
@@ -68,7 +68,7 @@ The workspace has no generic hard-delete route. Collection-specific Archive, Can
 | `loanInquiries` | Buyer, Owner, Dealer or Builder. `NEW`. | Admin logs internal follow-up and outcome. Applicant can close a new enquiry. Partner delivery remains outstanding. |
 | `grievances` | Any member role. `OPEN`. | Admin acknowledges, investigates and resolves. Requester can respond or close through authorized workflow states. |
 
-The full form field keys, statuses and relationships are in the [data-flow map](DATA_FLOW_MAP.md). [Workspace handler](../apps/api/src/workspace/router.ts) · [Schemas and permission rules](../apps/api/src/workspace/config.ts).
+The full form field keys, statuses and relationships are in the [data-flow map](DATA_FLOW_MAP.md). [Workspace handler](../backend/src/workspace/router.ts) · [Schemas and permission rules](../backend/src/workspace/config.ts).
 
 ## Account, uploads, notifications and payment writes
 

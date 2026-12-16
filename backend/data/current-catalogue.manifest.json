@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-16T09:14:32.507Z",
+  "sha256": "7f3b1497472a219f3e3ca9e209d05287037cfcfa88e9ef1b1784907acd44361a",
+  "compressedBytes": 789835,
+  "existingProfiles": 506,
+  "existingListings": 1232,
+  "newBusinessProfiles": 0,
+  "newMaterialListings": 0,
+  "newProfessionalServices": 0,
+  "excludedAccounts": 78,
+  "mergedAliases": 0,
+  "roles": {
+    "BUILDER": 69,
+    "VENDOR": 408,
+    "DEALER": 29
+  },
+  "collections": {
+    "BUILDER_PROJECTS": 87,
+    "MATERIAL_PRODUCTS": 976,
+    "PROPERTIES": 144,
+    "DEALER_PROFILES": 25
+  },
+  "publicProfileFiles": 2,
+  "contactConflicts": [
+    {
+      "field": "phone",
+      "accountIds": [
+        "seed-account-builder-320f285a1da781cf",
+        "seed-account-builder-f2b408de90769020"
+      ]
+    }
+  ],
+  "exclusions": {
+    "No eligible listings": {
+      "accounts": 14,
+      "listings": 0
+    },
+    "Missing valid contact": {
+      "accounts": 64,
+      "listings": 107
+    }
+  }
+}

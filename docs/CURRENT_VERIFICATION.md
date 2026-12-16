@@ -1,5 +1,8 @@
 # Current verification
 
+This is a historical report from November 2026. For the current npm commands and
+`frontend/` / `backend/` layout, follow the [root README](../README.md).
+
 19 November 2026 · `C:\Users\HP\Desktop\aryan\the-property-pillers`
 
 The pasted request takes precedence where it differs from older requirements. The checkout has no `PROJECT_CONTEXT.md`, applicable `AGENTS.md`, Git metadata or previous audit reports under `docs/`. The supplied [V2 blueprint](<../ThePropertyPillar_Master_Blueprint_v2_Updated (1) (1).md>), [project explanation](../PROJECT_EXPLANATION_HINGLISH.txt), [UI/UX specification](../UI_UX_PRODUCT_SPECIFICATION.md), and the root and API READMEs were used alongside the actual code. Without Git metadata, branch, uncommitted work and earlier diffs could not be independently established. The existing source and five migrations were preserved. The older wording about two gateways does not apply to the latest Razorpay-only requirement.

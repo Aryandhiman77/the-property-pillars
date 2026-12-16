@@ -8,7 +8,7 @@ const root = resolve(__dirname, "..");
 const runtime = join(root, "tmp", "local-postgres");
 const data = join(runtime, "data");
 const passwordFile = join(runtime, "password");
-const envFile = join(root, "apps", "api", ".env");
+const envFile = join(root, "backend", ".env");
 const windows = process.platform === "win32";
 const projectEnv = join(root, ".env");
 const localBin = existsSync(projectEnv) ? parseEnv(readFileSync(projectEnv, "utf8")).TPP_POSTGRES_BIN : undefined;

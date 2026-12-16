@@ -11,14 +11,14 @@ assert.ok(scanOnly || process.env.SMOKE_ALLOW_MUTATIONS === "true", "Mutation ch
 const require = createRequire(resolve(process.env.AUDIT_TOOL_DIR ?? "tmp/audit-tools", "package.json"));
 const {chromium} = require("playwright-core");
 const axe = require.resolve("axe-core/axe.min.js");
-const PDFDocument = createRequire(new URL("../apps/api/package.json", import.meta.url))("pdfkit");
+const PDFDocument = createRequire(new URL("../backend/package.json", import.meta.url))("pdfkit");
 const {accounts} = JSON.parse(await readFile(process.argv[3] ?? "tmp/panel-credentials.audit.json", "utf8"));
 const output = process.argv[4] ?? "tmp/public-form-verification.json";
 const token = randomUUID().slice(0, 8);
 const long = "Synthetic verification details for the isolated Property Pillar workspace and website.";
 const phone = "+442079460900";
 const future = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
-const picture = resolve("apps/web/public/images/daylight/architecture-hero.webp");
+const picture = resolve("frontend/public/images/daylight/architecture-hero.webp");
 const role = (value) => accounts.find((account) => account.role === value);
 const report = {origin: origin.origin, run: token, submissions: [], scans: [], auxiliary: [], errors: [], serverFailures: []};
 const expectedRoutes = [
@@ -150,7 +150,7 @@ async function submit({path, locale = "en", collection, account, status: expecte
     const actualPath = new URL(page.url()).pathname;
     assert.equal(actualPath, `/${locale}/${path}`);
     const accessLabel = locale === "en" ? "Sign in or register"
-      : JSON.parse(await readFile(new URL(`../apps/web/src/messages/${locale}.json`, import.meta.url), "utf8")).Site.signIn;
+      : JSON.parse(await readFile(new URL(`../frontend/src/messages/${locale}.json`, import.meta.url), "utf8")).Site.signIn;
     await page.getByRole("button", {name: accessLabel, exact: true}).waitFor();
     const isLoan = collection === "loanInquiries";
     const identity = `Audit ${label ?? collection} ${token}`;

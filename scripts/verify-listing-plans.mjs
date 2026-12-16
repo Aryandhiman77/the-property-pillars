@@ -99,7 +99,7 @@ export async function verifyListingPlans({
         },
         body: await readFile(
           new URL(
-            "../apps/web/public/images/daylight/architecture-hero.webp",
+            "../frontend/public/images/daylight/architecture-hero.webp",
             import.meta.url,
           ),
         ),

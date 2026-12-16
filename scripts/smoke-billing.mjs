@@ -34,10 +34,10 @@ function pass(label) {
 }
 
 function requireVerificationDatabase() {
-  process.loadEnvFile(join(repoRoot, "apps/api/.env"));
+  process.loadEnvFile(join(repoRoot, "backend/.env"));
   const override = process.env.BILLING_SMOKE_DATABASE_URL;
   const source = override ?? process.env.DATABASE_URL;
-  assert.ok(source, "DATABASE_URL is missing from apps/api/.env.");
+  assert.ok(source, "DATABASE_URL is missing from backend/.env.");
 
   const databaseUrl = new URL(source);
   assert.ok(
@@ -258,9 +258,9 @@ function cookieFrom(response) {
 }
 
 async function startApi() {
-  const appUrl = pathToFileURL(join(repoRoot, "apps/api/src/app.ts")).href;
+  const appUrl = pathToFileURL(join(repoRoot, "backend/src/app.ts")).href;
   const prismaUrl = pathToFileURL(
-    join(repoRoot, "apps/api/src/database/prisma.ts"),
+    join(repoRoot, "backend/src/database/prisma.ts"),
   ).href;
   const [{ app }, { prisma }] = await Promise.all([
     import(appUrl),
@@ -462,7 +462,7 @@ async function run() {
 
     const imageUrl = (await request(builder, "/uploads", {
       method: "POST",
-      body: await readFile(join(repoRoot, "apps/web/public/images/daylight/architecture-hero.webp")),
+      body: await readFile(join(repoRoot, "frontend/public/images/daylight/architecture-hero.webp")),
       headers: {"Content-Type": "image/webp", "X-Upload-Purpose": "builderProjects:mediaUrls"},
       expected: 201,
     })).data.url;
