@@ -76,7 +76,7 @@ export const startMobile: RequestHandler = asyncHandler(async (req, res) => {
     for (const key of ["mobile-phone:" + mobile, "mobile-ip:" + ipHash]) {
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
     }
-    if (env.NODE_ENV === "production") {
+    if (!env.verificationPreviewEnabled) {
       const hour = 60 * 60_000;
       const createdAt = {gt: new Date(now.getTime() - hour)};
       const [recent, ipLimit] = await Promise.all([
@@ -98,7 +98,7 @@ export const startMobile: RequestHandler = asyncHandler(async (req, res) => {
     await tx.mobileChallenge.create({data: {id, ...where, ipHash, browserHash: hash("mobile-browser", browser),
       codeHash: hash("mobile-code:" + id, code), expiresAt, ...(details ? {profile: details} : {})}});
   });
-  const previewCode = env.NODE_ENV !== "production";
+  const previewCode = env.verificationPreviewEnabled;
   try {if (!previewCode) await sendMobileCode(mobile, code);}
   catch (error) {
     await prisma.mobileChallenge.updateMany({where: {id}, data: {consumedAt: new Date()}});

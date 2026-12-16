@@ -164,12 +164,12 @@ export class AuthService {
       where: {
         id: user.id,
         status: user.status, email:user.email, emailVerifiedAt: null,
-        ...(env.NODE_ENV === "production" && {OR: [{emailVerificationExpiresAt: null}, {emailVerificationExpiresAt: {lte: new Date(Date.now() + verificationLifetimeMs - verificationResendDelayMs)}}]}),
+        ...(!env.verificationPreviewEnabled && {OR: [{emailVerificationExpiresAt: null}, {emailVerificationExpiresAt: {lte: new Date(Date.now() + verificationLifetimeMs - verificationResendDelayMs)}}]}),
       },
       data: verification.data,
     });
     if (updated.count === 0) {
-      if (env.NODE_ENV === "production") throw new ApiError(429, 'EMAIL_VERIFICATION_COOLDOWN', 'Wait one minute between verification emails, then try again.');
+      if (!env.verificationPreviewEnabled) throw new ApiError(429, 'EMAIL_VERIFICATION_COOLDOWN', 'Wait one minute between verification emails, then try again.');
       throw new ApiError(409, 'EMAIL_VERIFICATION_NOT_PENDING', 'Refresh your account to check the email verification status.');
     }
     try {

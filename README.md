@@ -46,6 +46,15 @@ manual UAT service remains available through its original route.
 Production builds remain available through `npm run build`, `npm run build:frontend`
 and `npm run build:backend`. `npm ci` installs the committed `package-lock.json`.
 
+Verification OTP previews follow `NODE_ENV` in the root `.env` (falling back to
+`backend/.env`, then the process environment). With `NODE_ENV=development`, mobile
+and email verification screens show the generated development code without sending
+SMS/email, including when PM2 keeps the application runtime in production mode.
+With `NODE_ENV=production`, verification codes are delivered through the configured
+providers and are never included in verification responses. Reload the API after
+changing this setting. This preview mode is explicitly for testing: it does not
+prove ownership of the entered phone number or email address.
+
 Use Node.js 22.13 or later, npm 10+, and PostgreSQL. On this Windows machine the
 installed PostgreSQL binaries can start a project-local cluster on port 55432.
 Set `TPP_POSTGRES_BIN` if your PostgreSQL binaries are in a different directory.

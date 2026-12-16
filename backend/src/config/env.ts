@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isIP } from "node:net";
 import { loadApiEnvironment, readConfiguredEnvironmentMode } from "./load-environment.js";
+import { shouldPreviewVerificationCode } from "./verification-mode.js";
 
 const booleanFromString = z.preprocess((value) => {
   if (typeof value === "boolean") return value;
@@ -150,6 +151,7 @@ const environmentSchema = environmentFields
   })
   .transform((value) => ({
     ...value,
+    verificationPreviewEnabled:shouldPreviewVerificationCode(value.NODE_ENV,readConfiguredEnvironmentMode()),
     locationTestingEnabled:value.NODE_ENV==="development"&&readConfiguredEnvironmentMode()==="development",
     JWT_SECRET: value.JWT_SECRET ?? TEST_JWT_SECRET,
     allowedOrigins: value.CORS_ORIGINS.split(",")

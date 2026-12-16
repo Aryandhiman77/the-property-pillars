@@ -73,11 +73,11 @@ export async function sendPasswordResetEmail(to: string, code: string): Promise<
 }
 
 export function requireVerificationDelivery() {
-  if (env.NODE_ENV === 'production') requireRegistrationEmail();
+  if (!env.verificationPreviewEnabled) requireRegistrationEmail();
 }
 
 export async function sendVerificationEmail(to: string, code: string): Promise<{developmentCode?: string; resendAfterSeconds: number}> {
-  if (env.NODE_ENV !== 'production') return {developmentCode: code, resendAfterSeconds: 0};
+  if (env.verificationPreviewEnabled) return {developmentCode: code, resendAfterSeconds: 0};
   const { transport, from } = requireRegistrationEmail();
   try {
     await transport.sendMail({

@@ -61,6 +61,6 @@ export async function MarketplaceFooter({locale}: {locale: string}) {
         </div>
       </div>
       <p className={styles.note}>{t("footerDisclaimer")} <Link href={prefix + "/info/disclaimer"}>Read the marketplace disclaimer</Link></p>
-      <p className={styles.copyright}>© {new Date().getFullYear()} The Property Pillar · <a href="https://www.geonames.org/" rel="noreferrer">Developed by ItSoftExpert</a></p>
+      <p className={styles.copyright}>© {new Date().getFullYear()} The Property Pillar · <a href="https://www.itsoftexpert.com/" rel="noreferrer">Developed by ItSoftExpert</a></p>
     </div></footer></>;
 }

@@ -58,7 +58,7 @@ async function accountForProof(tx: Prisma.TransactionClient, row: MobileChalleng
 }
 
 function enforceResendDelay(saved?: {sentAt:number}) {
-  if (env.NODE_ENV === "production" && saved && Date.now() - saved.sentAt < verificationResendDelayMs) {
+  if (!env.verificationPreviewEnabled && saved && Date.now() - saved.sentAt < verificationResendDelayMs) {
     throw new ApiError(429, "EMAIL_VERIFICATION_COOLDOWN", "Wait one minute before sending another verification email.");
   }
 }

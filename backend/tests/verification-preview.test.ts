@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {test} from "node:test";
+import {shouldPreviewVerificationCode} from "../src/config/verification-mode.js";
+
+test("verification previews follow explicit .env mode even with a production PM2 runtime",()=>{
+  assert.equal(shouldPreviewVerificationCode("production","development"),true);
+  assert.equal(shouldPreviewVerificationCode("production","production"),false);
+  assert.equal(shouldPreviewVerificationCode("development","production"),false);
+  assert.equal(shouldPreviewVerificationCode("development"),true);
+  assert.equal(shouldPreviewVerificationCode("production"),false);
+  assert.equal(shouldPreviewVerificationCode("test","production"),true);
+});
+
+test("development previews verify mobile/email with secure production cookies; production sends no preview",{skip:process.env.RUN_VERIFY_PREVIEW!=="1"},async t=>{
+  const processMode=process.env.NODE_ENV;
+  process.env.NODE_ENV="production";
+  const {env}=await import("../src/config/env.js");
+  assert(["127.0.0.1","localhost"].includes(new URL(env.DATABASE_URL).hostname));
+  const {prisma:db}=await import("../src/database/prisma.js");
+  const {app}=await import("../src/app.js");
+  const {sessionService}=await import("../src/services/session.service.js");
+  const {sendVerificationEmail}=await import("../src/services/registration-email.service.js");
+  const {default:request}=await import("supertest");
+  const original={NODE_ENV:env.NODE_ENV,PUBLIC_TENANT_ID:env.PUBLIC_TENANT_ID,verificationPreviewEnabled:env.verificationPreviewEnabled,TWILIO_ACCOUNT_SID:env.TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN:env.TWILIO_AUTH_TOKEN,TWILIO_MESSAGING_SERVICE_SID:env.TWILIO_MESSAGING_SERVICE_SID};
+  const tenant=await db.tenant.create({data:{name:"Isolated OTP preview verification"}});
+  Object.assign(env,{NODE_ENV:"production",PUBLIC_TENANT_ID:tenant.id,verificationPreviewEnabled:false,TWILIO_ACCOUNT_SID:undefined,TWILIO_AUTH_TOKEN:undefined,TWILIO_MESSAGING_SERVICE_SID:undefined});
+  t.after(async()=>{Object.assign(env,original);if(processMode===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=processMode;await db.tenant.delete({where:{id:tenant.id}});await db.$disconnect();});
+  const candidates=Array.from({length:100},(_,i)=>"+120255501"+String(i).padStart(2,"0"));
+  const used=new Set((await db.user.findMany({where:{phone:{in:candidates}},select:{phone:true}})).map(user=>user.phone));
+  const phone=candidates.find(value=>!used.has(value));assert(phone);
+  const user=await db.user.create({data:{tenantId:tenant.id,role:"BUYER",fullName:"Preview Test",email:randomUUID()+"@example.invalid",phone,passwordHash:"isolated-preview-fixture"}});
+  const issued=await sessionService.issue({tenantId:tenant.id,userId:user.id,role:user.role,passwordHash:user.passwordHash!});
+  const authCookie=env.SESSION_COOKIE_NAME+"="+issued.token;
+  const post=(path:string,cookie=authCookie)=>request(app).post("/api/v1"+path).set("Origin",env.allowedOrigins[0]!).set("Cookie",cookie);
+  const start=()=>post("/auth/mobile/start").send({phone,profile:true});
+  const unavailable=await start().expect(503);
+  assert.equal(unavailable.body.error.code,"SMS_UNAVAILABLE");
+  assert.equal(unavailable.body.data?.developmentCode,undefined);
+  env.verificationPreviewEnabled=shouldPreviewVerificationCode("production","development");
+  const preview=await start().expect(200);
+  assert.match(preview.body.data.developmentCode,/^\d{6}$/);
+  const cookies=preview.headers["set-cookie"] as unknown as string[];
+  const challengeCookie=cookies.find(value=>value.startsWith("tpp_mobile_challenge="));assert(challengeCookie);
+  assert.match(challengeCookie,/; Secure/);
+  await post("/auth/mobile/verify",authCookie+"; "+challengeCookie.split(";")[0]).send({challengeId:preview.body.data.challengeId,code:preview.body.data.developmentCode}).expect(200);
+  assert((await db.user.findUniqueOrThrow({where:{id:user.id}})).phoneVerifiedAt);
+  const email=await post("/account/email/code").send({}).expect(200);
+  assert.match(email.body.data.developmentCode,/^\d{6}$/);
+  await post("/account/email/verify").send({code:email.body.data.developmentCode}).expect(200);
+  assert((await db.user.findUniqueOrThrow({where:{id:user.id}})).emailVerifiedAt);
+  assert.deepEqual(await sendVerificationEmail("preview@example.invalid","123456"),{developmentCode:"123456",resendAfterSeconds:0});
+});
