@@ -1,3 +1,4 @@
+import {GlobalLanguageMenu} from "@/components/layout/global-language-menu";
 import type {Metadata} from "next";
 import {NextIntlClientProvider} from "next-intl";
 import {getMessages, setRequestLocale} from "next-intl/server";
@@ -49,6 +50,7 @@ export default async function LocaleLayout({
         <MaterialTheme rtl={locale === "ar"}>
           <NextIntlClientProvider messages={messages}>
             <RouteScroll />
+            <GlobalLanguageMenu/>
             <WebsiteTheme />
             <SiteLocationProvider countryOptions={countriesForLocale(locale)}>{children}</SiteLocationProvider>
           </NextIntlClientProvider>

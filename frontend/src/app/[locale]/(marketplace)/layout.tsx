@@ -1,3 +1,4 @@
+import {MarketplaceNavigationProvider,MarketplaceRouteContent} from "@/features/marketplace/navigation-loading";
 import type {ReactNode} from "react";
 import {notFound} from "next/navigation";
 import {setRequestLocale} from "next-intl/server";
@@ -14,11 +15,11 @@ export default async function MarketplaceLayout({children, params}: {children:Re
   if (!isAppLocale(locale)) notFound();
   setRequestLocale(locale);
   return <MarketplaceSessionProvider><PropertyShortlistProvider locale={locale}>
-    <div className="market">
+    <MarketplaceNavigationProvider><div className="market">
       <MarketplaceHeader locale={locale}/>
-      {children}
+      <MarketplaceRouteContent>{children}</MarketplaceRouteContent>
       <MarketplaceFooter locale={locale}/>
       <MarketplaceMobileNav locale={locale}/>
-    </div>
+    </div></MarketplaceNavigationProvider>
   </PropertyShortlistProvider></MarketplaceSessionProvider>;
 }

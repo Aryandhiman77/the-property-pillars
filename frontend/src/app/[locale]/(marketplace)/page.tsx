@@ -11,6 +11,7 @@ import {LoanCalculator} from "@/features/marketplace/loan-calculator";
 import {MarketSearch} from "@/features/home/market-search";
 import {BuildingMaterials} from "@/features/home/building-materials";
 import {MaterialCategorySection} from "@/features/materials/material-category-grid";
+import {MarketplaceShortcuts,QuickExplore} from "@/features/home/quick-explore";
 import {HomeMain} from "@/features/home/home-main";
 import {PropertyListingBanner} from "@/features/home/property-listing-banner";
 import {HeroCarousel} from "@/features/home/hero-carousel";
@@ -38,10 +39,12 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
           <CitySearchLinks locale={locale} label={t("cities")}/>
           </MarketSearch>
         </div>
+        <div className="market-home-shortcuts"><MarketplaceShortcuts locale={locale}/></div>
+        <QuickExplore locale={locale}/>
         <FeaturedProperties locale={locale} />
         <RecommendedProperties locale={locale} homepage />
         <HomeProperties locale={locale} />
-        <PropertyCategories locale={locale} />
+        <div className="market-secondary-property-types"><PropertyCategories locale={locale} /></div>
         <FeaturedAccounts locale={locale} />
         <TopBuilders locale={locale} />
         <BrowseByBudget locale={locale} />

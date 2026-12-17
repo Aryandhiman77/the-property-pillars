@@ -159,14 +159,22 @@ export function SiteLocationProvider({
             siteGpsPolicy,
             controller.signal,
           );
+          setLocationMessage("Location found. Loading your address...");
+          const addressController = new AbortController();
+          const cancelAddress = () => addressController.abort();
+          controller.signal.addEventListener("abort", cancelAddress, {once: true});
+          const addressTimeout = setTimeout(cancelAddress, 8000);
           const result = await apiRequest<Partial<LocationAddressDraft>>(
             "/locations/reverse-address",
             {
               method: "POST",
               body: { latitude: coords.latitude, longitude: coords.longitude },
-              signal: controller.signal,
+              signal: addressController.signal,
             },
-          ).catch(() => ({}) as Partial<LocationAddressDraft>);
+          ).catch(() => ({}) as Partial<LocationAddressDraft>).finally(() => {
+            clearTimeout(addressTimeout);
+            controller.signal.removeEventListener("abort", cancelAddress);
+          });
           if (controller.signal.aborted) return;
           const code = text(result.countryCode).toUpperCase();
           const candidate: LocationAddressDraft = {
@@ -315,6 +323,8 @@ export function SiteLocationProvider({
       const current = selectedPlace.current;
       acquireLocation(Boolean(current && current.source !== "GPS"));
     };
+    // Do not let a slow/unsupported Permissions API delay the actual GPS request.
+    requestLocation();
     void (async () => {
       try {
         permission = await navigator.permissions?.query({
@@ -324,12 +334,11 @@ export function SiteLocationProvider({
         /* Some browsers do not expose geolocation permission queries. */
       }
       if (!active) return;
-      permission?.addEventListener("change", requestLocation);
-      requestLocation();
+      permission?.addEventListener?.("change", requestLocation);
     })();
     return () => {
       active = false;
-      permission?.removeEventListener("change", requestLocation);
+      permission?.removeEventListener?.("change", requestLocation);
       activeLocation.current?.abort();
       pending.current = false;
     };

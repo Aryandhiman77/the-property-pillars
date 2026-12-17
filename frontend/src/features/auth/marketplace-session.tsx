@@ -7,7 +7,7 @@ import {createContext, useContext, useEffect, useRef, useState, type ReactNode} 
 import Link from "next/link";
 import Image from "next/image";
 import {useTranslations} from "next-intl";
-import {LayoutDashboard, LogIn, LogOut, UserRound} from "lucide-react";
+import {LayoutDashboard, LogIn, LogOut, UserRound, ChevronDown} from "lucide-react";
 import {ProfileTools} from "@/components/layout/profile-tools";
 import {Toaster} from "react-hot-toast";
 import {useSession} from "./use-session";
@@ -68,7 +68,8 @@ export function MarketplaceAccountLink({locale, label, header, children}: {local
         }
         setOpen(event.detail > 0 && matchMedia("(hover: hover)").matches ? true : !open);
       }}>
-      <Image src="/images/profile-avatar.webp" alt="" width={40} height={40} unoptimized />
+      {session?.logoUrl ? <Image src={session.logoUrl} alt="" width={40} height={40} unoptimized /> : session ? <span className="market-account-initials">{session.name.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("")}</span> : <Image src="/images/profile-avatar.webp" alt="" width={40} height={40} unoptimized />}
+      <ChevronDown className="market-account-chevron" size={13} aria-hidden="true"/>
     </MuiButton>
     {open && <div className="market-account-links" data-motion="popover">
       <Link href={href} onClick={event => {setOpen(false); signIn?.(event);}}><Icon size={16} aria-hidden="true" />{text}</Link>

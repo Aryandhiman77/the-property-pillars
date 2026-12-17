@@ -15,7 +15,7 @@ import {ProjectMetrics} from "@/features/projects/project-metrics";
 import {MaterialProductCard} from "@/features/materials/product-card";
 import {ProjectWorkbench} from "@/features/projects/workbench";
 import {ArchivedRecords} from "./archived-records";
-import {ServiceRealtimeBridge,serviceRefreshEvent} from "@/features/skilled-services/realtime";
+import {serviceRefreshEvent} from "@/features/skilled-services/realtime";
 import {ServiceRequestsDashboard} from "@/features/skilled-services/requests-dashboard";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import Link from "next/link";
@@ -209,7 +209,7 @@ export function DashboardApp({locale, initialView = "overview", initialRecord}: 
   }
 
   return (
-    <MarketplaceSessionScope auth={auth}><ServiceRealtimeBridge session={auth.session}/><WorkspaceDashboard
+    <MarketplaceSessionScope auth={auth}><WorkspaceDashboard
       initialView={initialView}
       initialRecord={initialRecord}
       key={auth.session.role}

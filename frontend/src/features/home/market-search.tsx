@@ -2,6 +2,7 @@
 
 import {localePrefix, unlocalizedPath} from "@the-property-pillar/contracts";
 import Link from "next/link";
+import {MarketplaceShortcuts} from "./quick-explore";
 import {SearchPreview} from "./search-preview";
 import {MobileBudgetRange} from "./mobile-budget-range";
 import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
@@ -40,7 +41,7 @@ type Recognition = {
   abort: () => void;
 };
 
-const scopeOrder = ["properties", "materials", "professionals", "dealers", "jobs", "workers", "projects"] as const satisfies readonly MarketplaceSearchScope[];
+const scopeOrder = ["properties", "materials", "professionals", "dealers", "builders", "jobs", "workers", "projects"] as const satisfies readonly MarketplaceSearchScope[];
 type SearchTab = typeof scopeOrder[number];
 
 type SearchProps = {locale: string; children?: ReactNode; compact?: boolean; advanced?: boolean};
@@ -158,30 +159,28 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   }, [routeQuery, compact, advanced, pathname]);
 
   useEffect(() => {
-    const element = host.current;
-    const marker = dockMarker.current;
-    const header = document.querySelector<HTMLElement>(".market-header-home");
-    if (advanced || compact || !element || !marker || !header) return;
-    const desktop = matchMedia("(min-width: 801px)");
-    let observer: IntersectionObserver | undefined;
-    function observe() {
-      observer?.disconnect();
-      if (!desktop.matches) {setPinned(false); return;}
-      const height = header!.getBoundingClientRect().height;
-      observer = new IntersectionObserver(([entry]) => {
-        const dock = !entry.isIntersecting && entry.boundingClientRect.top < height;
-        if (dock) setHeldHeight(element!.getBoundingClientRect().height);
-        restoreFocus.current = document.activeElement === input.current;
-        setPinned(dock);
-      }, {rootMargin: "-" + Math.ceil(height) + "px 0px 0px"});
-      observer.observe(marker!);
-    }
-    const resize = new ResizeObserver(observe);
-    resize.observe(header);
-    desktop.addEventListener("change", observe);
-    observe();
-    return () => {observer?.disconnect(); resize.disconnect(); desktop.removeEventListener("change", observe);};
-  }, [advanced, compact]);
+    const element=host.current,marker=dockMarker.current;
+    const header=document.querySelector<HTMLElement>(".market-header-home");
+    if(advanced||compact||!element||!marker||!header)return;
+    const desktop=matchMedia("(min-width:901px)");
+    let docked=false,anchorY=0,headerHeight=0,frame=0;
+    const update=()=>{
+      frame=0;
+      if(!desktop.matches){docked=false;setPinned(false);return;}
+      // Freeze the threshold while docked. Moving the form into the header must not move its own threshold.
+      if(!docked){anchorY=marker.getBoundingClientRect().top+window.scrollY;headerHeight=header.getBoundingClientRect().height;}
+      const distance=window.scrollY-(anchorY-headerHeight);
+      const next=docked?distance>=-20:distance>8;
+      if(next===docked)return;
+      if(next)setHeldHeight(element.getBoundingClientRect().height);
+      restoreFocus.current=document.activeElement===input.current;
+      docked=next;setPinned(next);
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+    const resize=new ResizeObserver(schedule);resize.observe(header);
+    window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule);desktop.addEventListener("change",schedule);update();
+    return()=>{cancelAnimationFrame(frame);resize.disconnect();window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);desktop.removeEventListener("change",schedule);};
+  },[advanced,compact]);
 
   useEffect(() => {
     if (!restoreFocus.current) return;
@@ -206,7 +205,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
 
   useEffect(() => {
     setFacets({});
-    if (!filtersOpen || scope === "properties" || scope === "projects") return;
+    if (!filtersOpen || scope === "properties" || scope === "projects" || scope === "builders") return;
     const abort = new AbortController();
     void apiRequest<Record<string, string[]>>(`/public/${currentScope.route}/facets`, {signal: abort.signal})
       .then((result) => {if (!abort.signal.aborted) setFacets(result);}, () => {});
@@ -214,7 +213,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   }, [filtersOpen, scope, currentScope.route]);
 
   useEffect(() => {
-    if (q.length < 2 || selected || !focused || (advanced && scope==="materials")) return;
+    if (q.length < 2 || selected || !focused || scope==="builders" || (advanced && scope==="materials")) return;
     const controller = new AbortController();
     const params = new URLSearchParams({q});
     if (country) params.set("country", country);
@@ -378,7 +377,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const kindLabels = {state: t("searchState"), city: t("searchCity"), locality: t("searchLocality"), project: t("searchProject"), listing: t("listingTitle")};
   const scopeLabels: Record<SearchTab, string> = {
     properties: t("properties"), materials: t("materials"), professionals: t("professionals"), dealers: t("dealers"),
-    jobs: t("jobs"), workers: t("workers"), projects: t("projects"),
+    jobs: t("jobs"), workers: t("workers"), projects: t("projects"), builders: t("propertyPosterBuilder"),
   };
   const target = pinned ? document.getElementById("market-header-search") : null;
   const headerSearch = compact || Boolean(target);
@@ -396,7 +395,11 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const hasSearch=q.length>=2 || places.length>0;
   const total=hasSearch&&previewCount?.query===queryString&&previewCount.route===currentScope.route?previewCount.total:null;
 
-  const scopeBar = <div className={styles.scopeBar} role="group" aria-label="Search categories">
+  const advancedScope=scope;
+  const scopeBar = advanced ? <MarketplaceShortcuts locale={locale} selection={advancedScope} onSelect={path=>{
+    if(path==="finance-services"){router.push(`${localePrefix(locale)}/finance-services`);return;}
+    changeScope(path as SearchTab);setPostedBy("");setFiltersOpen(false);setFocused(false);
+  }}/> : <div className={styles.scopeBar} role="group" aria-label="Search categories">
     {scopeOrder.map((key) => <MuiButton type="button" key={key} aria-pressed={scope === key} onClick={() => {
       changeScope(key);
     }}>{scopeLabels[key]}</MuiButton>)}
@@ -405,7 +408,8 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const locationTool = scope !== "materials" && <MuiButton className={styles.iconButton} type="button" title={t("useLocation")} aria-label={t("useLocation")} disabled={locationRequested}
     onClick={() => {if(!advanced)setFiltersOpen(true); setLocationRequested(true); if (!place) locate();}}><LocateFixed size={19} aria-hidden="true" /></MuiButton>;
 
-  const filterPanel = filtersOpen || (typing && focused) ? <div className={styles.filtersPanel} id={filtersId} role="group" aria-label="Search filters">
+  const filtersAllowed=!advanced||(propertySearch&&postedBy!=="BUILDER");
+  const filterPanel = (filtersOpen&&filtersAllowed) || (typing && focused) ? <div className={styles.filtersPanel} id={filtersId} role="group" aria-label="Search filters">
       {expanded && <ul role="listbox" id={listId} className={styles.suggestions} aria-label={t("searchSuggestions")}>
         {matches.map((suggestion, index) => <li key={`${suggestion.kind}:${suggestion.country}:${suggestion.value}:${suggestion.context}:${suggestion.id ?? ""}`}
           role="option" id={`${listId}-${index}`} aria-selected={active === index}
@@ -417,9 +421,9 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       {!expanded && focused && !selected && q.length >= 2 && (suggestionFailure === q || (suggestions?.term === q &&
         suggestions.country === country && suggestions.directory === currentScope.route && !matches.length)) &&
         <p className={styles.suggestionMessage} role="status">{suggestionFailure === q ? "Suggestions are temporarily unavailable. You can still search." : "No suggestions found. Press Search to see matching results."}</p>}
-      {filtersOpen && <>
+      {filtersOpen && filtersAllowed && <>
       {advanced && <div className={styles.drawerHeading}><strong>Refine search</strong><MuiButton type="button" onClick={clearFilters}>{t("clearFilters")}</MuiButton></div>}
-      {headerSearch && <div className={styles.panelMenu}>{scopeBar}<div className={styles.panelTools}>{locationTool}</div></div>}
+      {headerSearch && !advanced && <div className={styles.panelMenu}>{scopeBar}<div className={styles.panelTools}>{locationTool}</div></div>}
       {propertySearch && <div className={styles.intent} role="group" aria-label={t("listingType")}>
         {advanced && <MuiButton type="button" aria-pressed={!intent} onClick={() => setIntent("")}>{t("allIntents")}</MuiButton>}
         <MuiButton type="button" aria-pressed={intent === "SALE"} onClick={() => setIntent("SALE")}>{t("buy")}</MuiButton>
@@ -489,12 +493,10 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       setFiltersOpen(false);
       setFocused(false);
     }}}>
-    {!headerSearch && scopeBar}
+    {!headerSearch && !advanced && scopeBar}
     <div className={styles.searchRow}>
-      {advanced && <label className={styles.mobileScope}><MaterialSelect aria-label="Search category" value={scope} onChange={event=>changeScope(event.target.value as SearchTab)}>
-        {scopeOrder.map(key=><option key={key} value={key}>{scopeLabels[key]}</option>)}
-      </MaterialSelect></label>}
-      {!headerSearch && propertySearch && <MuiButton className={styles.category} type="button" aria-expanded={filtersOpen && typeOpen} aria-controls={panelId}
+      {advanced&&filtersAllowed&&<MuiButton className={styles.advancedFilterButton} type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={()=>{setFocused(false);setFiltersOpen(!filtersOpen);}}><SlidersHorizontal size={16}/>Filters</MuiButton>}
+      {!advanced && !headerSearch && propertySearch && <MuiButton className={styles.category} type="button" aria-expanded={filtersOpen && typeOpen} aria-controls={panelId}
         onClick={() => {setFiltersOpen(true); setTypeOpen(!filtersOpen || !typeOpen);}}>
         {segmentLabel[segment]} <ChevronDown size={17} aria-hidden="true" />
       </MuiButton>}
@@ -526,20 +528,16 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         <MuiButton variant="contained" className={`market-button ${styles.submit}`} type="submit" aria-label={t("search")}>{advanced ? <><Search className={styles.mobileSearchIcon} size={18} aria-hidden="true"/><span className={styles.searchText}>{t("search")}</span></> : headerSearch ? <ArrowRight size={17} aria-hidden="true" /> : t("search")}</MuiButton>
       </div>
     </div>
+    {advanced && scopeBar}
     {!headerSearch && scope !== "materials" && children}
-    {advanced && <div className={styles.filterRibbon}>
-      <MuiButton className={styles.filterToggle} data-active={activeFilterCount>0} type="button" aria-expanded={filtersOpen} aria-controls={filtersId}
-        onClick={()=>{setFocused(false);setFiltersOpen(!filtersOpen);}}><SlidersHorizontal size={15}/> Filters{activeFilterCount>0&&` (${activeFilterCount})`}</MuiButton>
-      <span>{propertySearch?(intent==="SALE"?t("buy"):intent==="RENT"?t("rent"):t("allIntents")):scopeLabels[scope]}</span>
-    </div>}
     {filterPanel}
     {advanced && hasSearch && <SearchPreview locale={locale} route={currentScope.route} query={queryString} onCount={updatePreviewCount} countOnly/>}
     {advanced && <div className={styles.resultsBar}><MuiButton type="submit" variant="contained" className={styles.viewResults}>{total!==null&&total!==undefined?(locale==="en"?`View all ${total} results`:`${t("viewResults")} (${total})`):t("viewResults")}</MuiButton></div>}
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
   </form>;
-  return <div className={advanced ? styles.advanced : styles.inlineSearch} ref={host} style={target ? {minHeight: heldHeight || 112} : undefined}>
+  return <div className={advanced ? styles.advanced : styles.inlineSearch} ref={host} data-home-search={!advanced&&!compact||undefined} style={target ? {minHeight: heldHeight || 112} : undefined}>
     {!advanced && !compact && <span className={styles.dockMarker} ref={dockMarker} aria-hidden="true" />}
-    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || searchLabel}</Link>}
+    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || (compact ? "Search marketplace" : searchLabel)}</Link>}
     {target ? createPortal(form, target) : form}
   </div>;
 }

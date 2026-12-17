@@ -384,3 +384,13 @@
 .confirmedWorkMap header button {min-height:36px;padding:7px 12px;border:1px solid var(--profile-line,#b8cbd2);border-radius:8px;background:var(--dashboard-surface,#fff);color:var(--profile-ink,#18475a);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 @media(max-width:520px){.googleWorkMap {height:340px}}
 @media(max-width:520px){.workerRateControl>span {min-width:66px;padding-inline:7px;font-size:11px}.workerRateControl>div:last-child {width:98px}.workerRateControl>div input {min-width:0;padding:10px 7px!important;font-size:13px}.workerRateControl>div:last-child select {padding-inline:8px 25px!important;font-size:12px}}
+
+@media (max-width: 640px) {
+  .panel { border: 0; border-radius: 0; box-shadow: none; padding: 12px; }
+  .profileLayout { width: 100%; min-width: 0; gap: 12px; }
+  .panel .profileMain form fieldset:not([aria-hidden="true"]) { border: 0; border-radius: 0; padding-inline: 0; box-shadow: none; }
+  .overviewRail,.progressRail { border: 0; border-radius: 0; box-shadow: none; }
+  .fileDropzone:not([data-cover]) { min-width: 88px; }
+}
+
+@media(max-width:640px){.panel[data-profile-role=BUYER]>.profileLayout{display:block}.panel[data-profile-role=BUYER]>.profileLayout>.progressRail{display:none}.panel[data-profile-role=BUYER] .editorHeader{margin-bottom:12px}.panel[data-profile-role=BUYER] .editorHeader h2{font-size:28px}.panel[data-profile-role=BUYER] .editorIcon,.panel[data-profile-role=BUYER] .editorHeader p{display:none}}

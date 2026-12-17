@@ -142,3 +142,7 @@
   .row .iconButton svg {width:18px;height:18px}
   .row .connect,.row .iconButton {min-height:44px}
 }
+
+.card.builder{border-color:var(--market-line,#dce4e3);box-shadow:0 3px 12px #1439400a;background:var(--market-paper,#fff)}.card.builder[data-featured]{background:linear-gradient(135deg,#fffdf7,#fff8e8);border-color:#e6d5a9}.builder:not([data-featured]) .builderAccent{display:none}.builder[data-featured] .agency{color:#967126;font-weight:650}
+
+.builder:not([data-featured]) .stats{background:var(--market-mist,#f1f5f4)}.builder .cover .featured{display:none}

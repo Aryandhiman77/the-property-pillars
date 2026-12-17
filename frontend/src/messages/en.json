@@ -121,6 +121,7 @@
     "disclaimer": "Listings and RERA details require independent verification."
   },
   "Site": {
+    "searchBuildersPlaceholder": "Search builders or location",
     "searchMaterialsPlaceholder": "Search materials, categories or brands",
     "searchProfessionalsPlaceholder": "Search professionals, services or location",
     "searchDealersPlaceholder": "Search dealers, agencies or location",

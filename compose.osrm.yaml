@@ -12,7 +12,7 @@ services:
         read_only: true
       - ./deploy/osrm-healthcheck.sh:/healthcheck.sh:ro
     cpus: 2
-    mem_limit: 2g
+    mem_limit: ${OSRM_MEMORY_LIMIT:-2g}
     logging:
       driver: none
     healthcheck:

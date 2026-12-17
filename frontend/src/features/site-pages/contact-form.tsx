@@ -36,11 +36,11 @@ export function ContactForm(){
   if(done)return <div className={styles.form} role="status"><Mail/><h2>Message received</h2><p>Our team will follow up using the contact details you provided.</p><button onClick={()=>setDone(false)}>Send another message</button></div>;
   return <form method="post" className={styles.form} onSubmit={submit} noValidate aria-busy={sending}>
     <h2><Mail size={22}/> Send us a message</h2><div className={styles.fields}>
-    <label>Name<input name="name" required autoComplete="name" maxLength={120} {...attrs("name")}/>{issue("name")}</label>
-    <label>Email address<input type="email" required name="email" autoComplete="email" maxLength={254} {...attrs("email")}/>{issue("email")}</label>
-    <label>Phone number (optional)<PhoneInput name="phone" {...attrs("phone")}/>{issue("phone")}</label>
-    <label>WhatsApp number<PhoneInput required name="whatsapp" {...attrs("whatsapp")}/>{issue("whatsapp")}</label></div>
-    <label>Message<textarea name="message" rows={5} required minLength={10} maxLength={4000} {...attrs("message")}/>{issue("message")}</label>
+    <label>Name<input name="name" placeholder="Enter your full name" required autoComplete="name" maxLength={120} {...attrs("name")}/>{issue("name")}</label>
+    <label>Email address<input type="email" placeholder="Enter your email address" required name="email" autoComplete="email" maxLength={254} {...attrs("email")}/>{issue("email")}</label>
+    <label>Phone number (optional)<PhoneInput name="phone" placeholder="Enter mobile number" {...attrs("phone")}/>{issue("phone")}</label>
+    <label>WhatsApp number<PhoneInput required placeholder="Enter WhatsApp number" name="whatsapp" {...attrs("whatsapp")}/>{issue("whatsapp")}</label></div>
+    <label>Message<textarea name="message" placeholder="Tell us how we can help" rows={5} required minLength={10} maxLength={4000} {...attrs("message")}/>{issue("message")}</label>
     {error&&<p role="alert">{error}</p>}<button type="submit" disabled={!ready || sending}><Send size={16}/>{sending?"Sending…":"Send message"}</button>
   </form>;
 }

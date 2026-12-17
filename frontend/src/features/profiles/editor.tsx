@@ -513,9 +513,9 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
   const whatsappPreference=section?.fields.some(field=>field.key==="useMobileForWhatsapp");
   const ready =
     p.completion.percentage === 100 &&
-    (worker?p.verification!=="SUSPENDED":["NOT_SUBMITTED", "REJECTED", "CHANGES_REQUIRED"].includes(p.verification));
+    p.verification!=="SUSPENDED";
   return (
-    <section ref={editor} className={styles.panel} aria-label="Role profile">
+    <section ref={editor} className={styles.panel} data-profile-role={p.role} aria-label="Role profile">
       <div className={styles.profileLayout}><div className={styles.profileMain}>
       <header className={styles.editorHeader}><div className={styles.editorIcon}>{p.role==="BUILDER"?<Building2 size={23}/>:<UserRound size={23}/>}</div><div><h2>
         {p.role === "BLUE_COLLAR_WORKER"
@@ -527,9 +527,9 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       </h2>
       <p>
         {p.account.fullName}
-        &middot; {worker?(p.listing?.listed?"listed":"not listed"):p.verification.replaceAll("_", " ").toLowerCase()}
+        &middot; {worker?(p.listing?.listed?"listed":"not listed"):(p.history[0]?.reason?.startsWith("Automated profile check completed")?"profile checked":p.verification==="SUSPENDED"?"restricted":"profile saved")}
       </p>{worker&&<span className={styles.workerAvailability} data-busy={values.availability==="Busy"||undefined} role="status">{values.availability==="Busy"?"Busy":"Available"}</span>}</div></header>
-      {p.history[0]?.reason && (
+      {p.history[0]?.reason && !p.history[0].reason.startsWith("Automated profile check completed") && (
         <small>Latest update &middot; {p.history[0].reason}</small>
       )}
       {sections.length>1&&<nav className={styles.steps} aria-label="Profile steps">
@@ -549,6 +549,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       </nav>}
       <div id="profile-account" hidden={index !== 0}>
         <AccountStepContext.Provider value={roleAccount ? {
+          role:p.role,completion:p.completion.percentage,
           hideLocation:["VENDOR","PROFESSIONAL","BLUE_COLLAR_WORKER"].includes(p.role),
           canContinue:sections.length>1,
           contactFields:worker?section!.fields.filter(field=>field.key==="whatsapp").map(field=>renderField(field)):undefined,
@@ -666,7 +667,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
           )}
         </div>
       </form>}
-      {ready && (
+      {ready && !["BUYER","OWNER"].includes(p.role) && (
         <div className={styles.verificationActions}>
         <MuiButton type="button" variant="contained" className={styles.verificationSubmit}
           startIcon={submitting ? <LoaderCircle size={17} className={styles.verificationSpinner} aria-hidden="true"/> :worker?<Globe size={17} aria-hidden="true"/>: <ShieldCheck size={17} aria-hidden="true"/>}
@@ -683,7 +684,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
                   body: { revision: p.revision },
                 }),
               );
-              toast.success(worker?"Your profile is now listed.":"Profile submitted for verification.");
+              toast.success(worker?"Your profile is now listed.":"Profile checked successfully.");
             } catch (e) {
               const labels:Record<string,string>={logoUrl:"profile photo",aboutMe:"About me",fullName:"full name",workerAddress:"worker address",trade:"work purpose"};
               setPublicationError(e instanceof ApiClientError&&e.listingIssues.length
@@ -696,7 +697,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
             }
           }}
         >
-          {worker?(submitting?"Checking profile…":p.listing?.listed?"Profile listed":"List my profile"):(submitting?"Submitting…":"Submit for verification")}
+          {worker?(submitting?"Checking profile…":p.listing?.listed?"Profile listed":"List my profile"):(submitting?"Submitting…":"Check my profile")}
         </MuiButton>
         {publicationError&&<p role="alert">{publicationError}</p>}
         </div>

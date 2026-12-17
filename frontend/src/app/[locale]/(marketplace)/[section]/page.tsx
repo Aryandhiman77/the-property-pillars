@@ -1,5 +1,6 @@
 import {localePrefix} from "@the-property-pillar/contracts";
 import {ProjectsDirectory} from "@/features/projects/public-pages";
+import {BuildersDirectory} from "@/features/marketplace/builders-directory";
 import {marketplaceMetadata} from "@/features/marketplace/metadata";
 
 export async function generateMetadata({params,searchParams}:{params:Promise<{locale:string;section:string}>;searchParams:Promise<TaskSearchParams>}) {
@@ -35,6 +36,7 @@ export default async function MarketplacePage({params, searchParams}: {
   const {city, intent, country, category, type, q} = query;
   if (!isAppLocale(locale)) notFound();
   setRequestLocale(locale);
+  if(section==="builders") return <MarketplaceShell><BuildersDirectory locale={locale}/></MarketplaceShell>;
   if(section==="projects") return <MarketplaceShell><ProjectsDirectory locale={locale} query={query}/></MarketplaceShell>;
   if (isPublicTask(section)) return <PublicTaskPage locale={locale} path={section} query={query} />;
   if (!isDirectory(section) && section !== "finance-services") notFound();

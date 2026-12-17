@@ -187,3 +187,5 @@
   .categoryPhoto { transition: none; }
 }
 
+
+@media(max-width:680px){.section .banner{position:relative;isolation:isolate;display:block;min-height:240px;overflow:hidden;border-radius:18px}.banner .photo{position:absolute;inset:0;z-index:-2;height:100%;min-height:0;width:100%}.banner::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fffaf5f5,#fffaf5d9 45%,#fffaf540)}.banner .copy{position:relative;max-width:85%;padding:25px 15px}.copy p{font-size:13px}.section .copy h2{font-size:30px}}

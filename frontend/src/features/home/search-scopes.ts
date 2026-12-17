@@ -5,6 +5,7 @@ import {propertyAmenityFields} from "@/config/property-amenities";
 export const marketplaceSearchScopes = {
   properties: {label: "Properties", route: "properties", placeholder: "searchPlaces", fixed: undefined},
   dealers: {label: "Property Dealers", route: "dealers", placeholder: "searchDealersPlaceholder", fixed: undefined},
+  builders: {label: "Builders", route: "builders", placeholder: "searchBuildersPlaceholder", fixed: undefined},
   projects: {label: "Builder Projects", route: "projects", placeholder: "searchProjectsPlaceholder", fixed: undefined},
   materials: {label: "Construction Materials", route: "materials", placeholder: "searchMaterialsPlaceholder", fixed: undefined},
   finance: {label: "Home Loans & EMI", route: "finance-services", fixed: undefined},

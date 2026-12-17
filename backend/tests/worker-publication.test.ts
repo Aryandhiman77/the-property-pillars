@@ -37,12 +37,10 @@ test('worker listing checks saved text/photo with Gemini and publishes without a
   assert.match(body.systemInstruction.parts[0].text,/only for adult sexual content/i);
   if(mode==='outage')return new Response(null,{status:429});
   if(mode==='malformed')return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'{}'}]}}]});
-  if(payload.review==='media'){assert.equal(body.contents[0].parts[1].inlineData.mimeType,'image/webp');assert(Buffer.from(body.contents[0].parts[1].inlineData.data,'base64').length>0);}
-  if(mode==='account-race'&&payload.review==='text')await prisma.user.update({where:{id:user.id},data:{aboutMe:'Concurrent saved account change '+randomUUID()}});
-  if(mode==='revision-race'&&payload.review==='text')await prisma.domainProfile.update({where:{id:profile.id},data:{revision:{increment:1}}});
-  const issues=mode==='adult-image'&&payload.review==='media'?[{field:'media',reason:'adult',excerpt:''}]
-    :mode==='adult-text'&&payload.review==='text'?[{field:'aboutMe',reason:'adult',excerpt:payload.fields.aboutMe}]:[];
-  return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({issues})}]}}]});
+  assert.equal(payload.review,'PROFILE');assert(body.contents[0].parts.some((part:{inlineData?:unknown})=>part.inlineData));
+  if(mode==='account-race')await prisma.user.update({where:{id:user.id},data:{aboutMe:'Concurrent saved account change '+randomUUID()}});
+  if(mode==='revision-race')await prisma.domainProfile.update({where:{id:profile.id},data:{revision:{increment:1}}});
+  return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({adult:mode.startsWith('adult'),issues:[],documents:[],rera:{status:'NOT_PROVIDED',message:'No RERA supplied'}})}]}}]});
  });
  const list=()=>request(app).post('/api/v1/profiles/me/list').set('Cookie',cookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision});
  const refresh=async()=>{profile=(await request(app).get('/api/v1/profiles/me').set('Cookie',cookie).expect(200)).body.data;};
@@ -54,8 +52,10 @@ test('worker listing checks saved text/photo with Gemini and publishes without a
   const otherCookie=env.SESSION_COOKIE_NAME+'='+(await sessionService.issue({tenantId:tenant.id,userId:buyer.id,role:buyer.role,passwordHash:buyer.passwordHash!})).token;
   await request(app).post('/api/v1/profiles/me/list').set('Cookie',otherCookie).set('Origin',env.allowedOrigins[0]).send({revision:0}).expect(403);
  });
+ await prisma.userAddress.create({data:{tenantId:tenant.id,userId:user.id,name:user.fullName,mobile:user.phone!,addressLine1:'12, Example Street',landmark:'Fixture landmark',city:'Ambala',state:'Haryana',countryCode:'IN',postalCode:'133001',latitude:30.33653203672225,longitude:76.86662660897655,pinConfirmed:true,isDefault:true}});
+ await refresh();
  const trade=await prisma.masterItem.create({data:{id:'worker-test-'+randomUUID(),tenantId:tenant.id,kind:'TRADE',code:'FIXTURE-TRADE',name:'Fixture Electrician',active:true}});
- profile=(await request(app).patch('/api/v1/profiles/me/BLUE_COLLAR_WORKER').set('Cookie',cookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision,section:'Account',values:{trade:trade.id,rate:900,currency:'INR',workerAddress:'12, Example Street, Ambala',googleMapsUrl:'https://www.google.com/maps?q=30.33653203672225,76.86662660897655'}}).expect(200)).body.data;
+ profile=(await request(app).patch('/api/v1/profiles/me/BLUE_COLLAR_WORKER').set('Cookie',cookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision,section:'Account',values:{trade:trade.id,rate:900,currency:'INR'}}).expect(200)).body.data;
  assert.equal(profile.completion.percentage,100);
  await t.test('a pending mobile number cannot create an incomplete public record',async()=>{
   await prisma.user.update({where:{id:user.id},data:{phone:null,pendingRegistrationPhone:user.phone}});await refresh();
@@ -68,15 +68,15 @@ test('worker listing checks saved text/photo with Gemini and publishes without a
  await t.test('clean text and photo publish for free without marking identity verified',async()=>{
   await freshCase('approve');profile=(await list().expect(200)).body.data;
   assert.equal(profile.listing.listed,true);assert.equal(profile.listing.status,'AVAILABLE');assert.equal(profile.verification,'NOT_SUBMITTED');assert.equal(await publicCount(),1);
-  assert(!('listingContentHash' in profile.values));assert(calls.some(call=>call.review==='media'));
+  assert(!('listingContentHash' in profile.values));assert(calls.some(call=>call.review==='PROFILE'));
   for(const call of calls)for(const key of ['email','phone','latitude','longitude','googleMapsUrl'])assert(!(key in call.fields));
   const publicProfile=await serviceAdvertiserProfile(tenant.id,user.id);assert(publicProfile);assert.equal(publicProfile.verified,false);assert.equal(publicProfile.contact.phone,true);
   const search=(await request(app).get('/api/v1/public/workers/search').expect(200)).body.data;assert.equal(search.total,1);assert(search.items[0].data.businessProfile.workerAvailability);assert.equal(search.items[0].data.businessProfile.verified,false);
   const before=calls.length;await list().expect(200);assert.equal(calls.length,before);assert.equal(await prisma.workspaceEvent.count({where:{tenantId:tenant.id,action:'WORKER_PROFILE_LISTED'}}),1);
  });
  await t.test('public content edits unlist until checked again',async()=>{
-  profile=(await request(app).patch('/api/v1/profiles/me/BLUE_COLLAR_WORKER').set('Cookie',cookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision,section:'Account',values:{workerAddress:'14, Example Street, Ambala'}}).expect(200)).body.data;
-  assert.equal(profile.listing.listed,false);assert.equal(await publicCount(),0);profile=(await list().expect(200)).body.data;assert.equal(profile.listing.listed,true);
+  profile=(await request(app).patch('/api/v1/profiles/me/BLUE_COLLAR_WORKER').set('Cookie',cookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision,section:'Account',values:{rate:1000}}).expect(200)).body.data;
+  await prisma.user.update({where:{id:user.id},data:{aboutMe:'Updated household service work.'}});await refresh();assert.equal(profile.listing.listed,false);assert.equal(await publicCount(),0);profile=(await list().expect(200)).body.data;assert.equal(profile.listing.listed,true);
  });
  await t.test('suspension and archive cannot be bypassed by listing',async()=>{
   await prisma.domainProfile.update({where:{id:profile.id},data:{verification:'SUSPENDED'}});await refresh();const before=calls.length;await list().expect(409);assert.equal(calls.length,before);

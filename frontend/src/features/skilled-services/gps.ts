@@ -13,6 +13,8 @@ export type GpsPolicy = {
   gpsMaxAge?: number;
   gpsTrackingMaxAccuracy?: number;
   allowApproximate?: boolean;
+  gpsTimeoutMs?: number;
+  gpsSettleMs?: number;
 };
 /** Start live updates from a usable measured position, then refine continuously. */
 export function liveTrackingGpsPolicy(policy: GpsPolicy = {}): GpsPolicy {
@@ -30,9 +32,10 @@ export class ServiceGpsError extends Error {
 export function acquireServiceLocation(
   policy: GpsPolicy = {},
   signal?: AbortSignal,
+  geolocation = globalThis.navigator?.geolocation,
 ): Promise<ServiceFix> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
+    if (!geolocation) {
       reject(
         new ServiceGpsError(
           "GPS is unavailable on this device. Your saved location has not changed.",
@@ -48,17 +51,22 @@ export function acquireServiceLocation(
       best: ServiceFix | undefined,
       lastFailureCode: number | undefined,
       done = false;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const timeoutMs = policy.gpsTimeoutMs ?? 12000;
     const finish = (error?: Error) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+      clearTimeout(settle);
+      if (watch !== undefined) { geolocation.clearWatch(watch); watch = undefined; }
       signal?.removeEventListener("abort", abort);
       if (error) reject(error);
       else resolve(best!);
     };
     const abort = () => finish(new DOMException("Cancelled", "AbortError"));
-    const timer = setTimeout(() => {
+    // Native GPS timeouts exclude time spent answering the permission prompt.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startDeadline = () => { timer ??= setTimeout(() => {
       if (
         best &&
         (policy.allowApproximate || best.accuracy <= (policy.gpsMaxAccuracy ?? 50)) &&
@@ -75,13 +83,14 @@ export function acquireServiceLocation(
             lastFailureCode ?? 3,
           ),
         );
-    }, 20000);
+    }, timeoutMs); };
     signal?.addEventListener("abort", abort, { once: true });
     try {
-      watch = navigator.geolocation.watchPosition(
-        (position) => {
+      const receive = (position: GeolocationPosition) => {
+          if (done) return;
           const c = position.coords;
           if (
+            !Number.isFinite(position.timestamp) ||
             Date.now() - position.timestamp > (policy.gpsMaxAge ?? 60000) ||
             position.timestamp > Date.now() + 1000 ||
             !Number.isFinite(c.accuracy) ||
@@ -92,6 +101,7 @@ export function acquireServiceLocation(
             c.accuracy <= 0
           )
             return;
+          startDeadline();
           const fix = {
             latitude: c.latitude,
             longitude: c.longitude,
@@ -108,9 +118,19 @@ export function acquireServiceLocation(
           )
             best = fix;
           if (policy.allowApproximate || best.accuracy <= (policy.gpsTargetAccuracy ?? 20)) finish();
-        },
-        (error) => {
+          else if (!settle && best.accuracy <= (policy.gpsMaxAccuracy ?? 50)) {
+            settle = setTimeout(() => {
+              settle = undefined;
+              if (best && Date.now() - best.deviceAt <= (policy.gpsMaxAge ?? 60000)) finish();
+            }, policy.gpsSettleMs ?? (best.accuracy <= 50 ? 1200 : 3000));
+          }
+        };
+      const failed = (error: GeolocationPositionError) => {
           lastFailureCode = error.code;
+          if (error.code !== 1) {
+            if (error.code === 3 && !best) { finish(new ServiceGpsError("Location pickup timed out. Try Use my location again or select the pin on the map.", undefined, 3)); return; }
+            startDeadline();
+          }
           if (error.code === 1)
             finish(
               new ServiceGpsError(
@@ -119,10 +139,12 @@ export function acquireServiceLocation(
                 1,
               ),
             );
-        },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-      );
-      if (done && watch !== undefined) navigator.geolocation.clearWatch(watch);
+        };
+      const options = {enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0};
+      watch = geolocation.watchPosition(receive, failed, options);
+      // A direct acquisition also works on browsers where the watch starts slowly.
+      if (!done) geolocation.getCurrentPosition?.(receive, failed, options);
+      if (done && watch !== undefined) geolocation.clearWatch(watch);
     } catch (error) {
       finish(
         error instanceof Error

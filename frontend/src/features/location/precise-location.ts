@@ -39,9 +39,9 @@ export function googleMapsCoordinates(link: unknown) {
   } catch {return null;}
 }
 
-export function preciseLocation({signal, geolocation, timeoutMs = 20000}: {
+export function preciseLocation({signal, geolocation, timeoutMs = 12000}: {
   signal?: AbortSignal;
-  geolocation?: Pick<Geolocation, "watchPosition" | "clearWatch">;
+  geolocation?: Pick<Geolocation, "watchPosition" | "clearWatch"> & Partial<Pick<Geolocation, "getCurrentPosition">>;
   timeoutMs?: number;
 } = {}): Promise<PreciseLocation> {
   return new Promise((resolve, reject) => {
@@ -49,9 +49,11 @@ export function preciseLocation({signal, geolocation, timeoutMs = 20000}: {
     if (!geo) {reject(new Error("Location is unavailable. Paste a Google Maps pin link instead.")); return;}
     if (signal?.aborted) {reject(new DOMException("Location request cancelled", "AbortError")); return;}
     let watch: number | undefined, finished = false, best: PreciseLocation | undefined, bestAt = 0;
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const cleanup = () => {
+      clearTimeout(settle);
       clearTimeout(timer);
-      if (watch !== undefined) geo.clearWatch(watch);
+      if (watch !== undefined) { geo.clearWatch(watch); watch = undefined; }
       signal?.removeEventListener("abort", abort);
     };
     const complete = (error?: Error) => {
@@ -62,25 +64,42 @@ export function preciseLocation({signal, geolocation, timeoutMs = 20000}: {
       else resolve(best!);
     };
     const abort = () => complete(new DOMException("Location request cancelled", "AbortError"));
-    const timer = setTimeout(() => {
+    // Start our refinement budget after a reading, not while permission is pending.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startDeadline = () => { timer ??= setTimeout(() => {
       if (best && best.accuracy <= 50 && Date.now() - bestAt <= 10000) complete();
       else complete(best
         ? new LocationAccuracyError(`Your device location is only accurate to about ±${Math.ceil(best.accuracy)} m. Enable precise location and retry outdoors, or paste a Google Maps pin link. The saved pin has not changed.`, best)
         : new Error("A fresh precise location could not be obtained. Enable precise location and retry, or paste a Google Maps pin link. The saved pin has not changed."));
-    }, timeoutMs);
+    }, timeoutMs); };
     signal?.addEventListener("abort", abort, {once: true});
     try {
-      watch = geo.watchPosition(({coords, timestamp}) => {
+      const receive = ({coords, timestamp}: GeolocationPosition) => {
         if (finished || !Number.isFinite(timestamp) || Date.now() - timestamp > 10000 || timestamp - Date.now() > 1000) return;
         const {latitude, longitude, accuracy} = coords;
         if (![latitude, longitude, accuracy].every(Number.isFinite) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || accuracy <= 0) return;
+        startDeadline();
         if (!best || Date.now() - bestAt > 10000 || accuracy < best.accuracy) {best = {latitude, longitude, accuracy}; bestAt = timestamp;}
         if (best.accuracy <= 20) complete();
-      }, error => {
+        else if (!settle && best.accuracy <= 50) {
+          settle = setTimeout(() => {
+            settle = undefined;
+            if (best && Date.now() - bestAt <= 10000) complete();
+          }, 1200);
+        }
+      };
+      const failed = (error: GeolocationPositionError) => {
+        if (error.code !== 1) {
+          if (error.code === 3 && !best) { complete(new Error("Location pickup timed out. Try again or select the pin on the map.")); return; }
+          startDeadline();
+        }
         if (error.code === 1) complete(new Error("Location permission was denied. Enable precise location in your browser/device settings, or paste a Google Maps pin link."));
         // Transient signal failures may recover before the overall deadline.
-      }, {enableHighAccuracy: true, maximumAge: 0, timeout: timeoutMs});
-      if (finished) geo.clearWatch(watch);
+      };
+      const options = {enableHighAccuracy: true, maximumAge: 0, timeout: timeoutMs};
+      watch = geo.watchPosition(receive, failed, options);
+      if (!finished) geo.getCurrentPosition?.(receive, failed, options);
+      if (finished && watch !== undefined) geo.clearWatch(watch);
     } catch (error) {complete(error instanceof Error ? error : new Error("Location could not be obtained."));}
   });
 }

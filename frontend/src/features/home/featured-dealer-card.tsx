@@ -51,11 +51,11 @@ export function FeaturedDealerCard({card,locale,variant="dealer",featured=true,d
       {card.verified&&<span className={styles.verified} aria-label="Verified" title="Verified"><BadgeCheck size={19} fill="currentColor" aria-hidden="true"/><span>Verified</span></span>}
     </div>
   </>;
-  return <article className={`${styles.card} ${styles.compact}${builder?` ${styles.builder}`:""}${directory?` ${styles.directory}`:""}${row?` ${styles.row}`:""}`} data-listing-id={card.href} data-directory={directory?'dealers':undefined} data-view={row?"list":"grid"} aria-label={card.name} onPointerMove={trackPointer}>
+  return <article className={`${styles.card} ${styles.compact}${builder?` ${styles.builder}`:""}${directory?` ${styles.directory}`:""}${row?` ${styles.row}`:""}`} data-featured={featured||undefined} data-listing-id={card.href} data-directory={directory?'dealers':undefined} data-view={row?"list":"grid"} aria-label={card.name} onPointerMove={trackPointer}>
     {row ? <div className={styles.visual}>{visual}</div> : visual}
     <div className={styles.body}>
       <div className={styles.names}><h3 title={card.name}>{profileHref?<Link href={profileHref}>{card.name}</Link>:card.name}</h3>
-        <p className={styles.agency} title={card.specialty}>{card.specialty||(builder?"Builder & developer":"Property dealer")}</p></div>
+        <p className={styles.agency} title={card.specialty}>{builder&&featured?"Featured":card.specialty||(builder?"Builder & developer":"Property dealer")}</p></div>
       <p className={styles.rating}>{rated?<><strong>{card.rating!.toFixed(1)}</strong><Star size={16} fill="currentColor" aria-hidden="true"/>
         {knownNumber(card.reviewCount)&&<span>({card.reviewCount.toLocaleString()} reviews)</span>}</>:<><Star size={16} aria-hidden="true"/><span className={styles.unavailable}>Rating not available</span></>}</p>
       <div className={styles.locationRow}>{locations.length>0&&<><MapPin className={styles.locationIcon} size={17} aria-hidden="true"/><ul className={styles.locations} aria-label="Areas served">{locations.map(location=><li key={location} title={location}>{location}</li>)}</ul></>}</div>

@@ -1,5 +1,6 @@
 import type {Metadata} from "next";
 const names:Record<string,string>={
+  builders:"Builders and developers",
   properties:"Properties for sale and rent",jobs:"Property and construction jobs",materials:"Building materials",
   projects:"Builder projects",dealers:"Property dealers",professionals:"Property professionals",workers:"Skilled workers",
   "post-property":"Post property for free","finance-services":"Home loans and EMI calculator",

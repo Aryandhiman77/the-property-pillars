@@ -15,7 +15,7 @@ import styles from "./featured-profile-section.module.css";
 
 const groups = {
   dealers: {title:"Featured Dealers", browse:"Browse dealers", path:"dealers", icon:House, cover:"/images/daylight/banners/dealers.webp"},
-  builders: {title:"Featured builders", browse:"Browse projects", path:"projects", icon:Building2, cover:"/images/daylight/banners/projects.webp"},
+  builders: {title:"Featured builders", browse:"Browse builders", path:"builders", icon:Building2, cover:"/images/daylight/banners/projects.webp"},
   professionals: {title:"Featured professionals", browse:"Browse professionals", path:"professionals", icon:DraftingCompass, cover:"/images/daylight/banners/professionals.webp"},
 };
 type Group = keyof typeof groups;
@@ -31,7 +31,7 @@ export function FeaturedProfileSection({group, locale, cards}:{
     <header className={styles.heading}>
       <div className={styles.title}>{group!=="dealers"&&<span className={styles.icon}><Icon size={22} aria-hidden="true"/></span>}
         <h2 id={"featured-"+group+"-title"}>{title}</h2></div>
-      <Link href={scopedLocationHref(`${localePrefix(locale)}/${group==="builders"?"properties":path}`,place,group==="builders"?{postedBy:"BUILDER"}:{featured:"1"})} className={styles.browse}>{group==="builders"?"Browse builder properties":browse}<ArrowUpRight size={16}/></Link>
+      <Link href={scopedLocationHref(`${localePrefix(locale)}/${path}`,place,{featured:"1"})} className={styles.browse}>{browse}<ArrowUpRight size={16}/></Link>
     </header>
     <HomeRail label={title.toLowerCase()} className={styles.rail}>
       {cards.map(card=>{

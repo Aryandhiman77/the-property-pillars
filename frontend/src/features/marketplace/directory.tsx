@@ -6,7 +6,7 @@ import Card from "@mui/material/Card";
 import MuiButton from "@mui/material/Button";
 import Pagination from "@mui/material/Pagination";
 
-import {ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Car, ChevronLeft, ChevronRight, CookingPot, Eye, Images, BriefcaseBusiness, House, Map, MapPin, Maximize, Play, Search, Sofa, Sparkles, Zap} from "lucide-react";
+import {SlidersHorizontal, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Car, ChevronLeft, ChevronRight, CookingPot, Eye, Images, BriefcaseBusiness, House, Map, MapPin, Maximize, Play, Search, Sofa, Sparkles, Zap} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import {useTranslations} from "next-intl";
@@ -898,6 +898,9 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   const [gridView, setGridView] = useState(initialNavigation.grid);
   const [query, setQuery] = useState(initialNavigation.keyword);
   const [searchedKeyword, setSearchedKeyword] = useState(initialNavigation.keyword.trim());
+  useEffect(()=>{const search=(event:Event)=>{setQuery(String((event as CustomEvent).detail??""));setPage(1);};window.addEventListener("tpp:listing-search",search);return()=>window.removeEventListener("tpp:listing-search",search);},[]);
+  useEffect(()=>{window.dispatchEvent(new CustomEvent("tpp:listing-search-state",{detail:query}));},[query]);
+
   const [city, setCity] = useState(initialNavigation.city);
   const [searchedCity, setSearchedCity] = useState(initialNavigation.city.trim());
   const [intent, setIntent] = useState(initialNavigation.intent);
@@ -908,6 +911,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   const [page, setPage] = useState(initialNavigation.page);
   const [sort, setSort] = useState(initialNavigation.sort);
   const propertyResults = !selected && kind === "properties";
+  useEffect(()=>{if(propertyResults&&!initialNavigation.intent&&matchMedia("(max-width:900px)").matches)setIntent("SALE");},[propertyResults,initialNavigation.intent]);
   const {place, countryOptions} = useSiteLocation();
   const [initialPreference,setInitialPreference]=useState(()=>typeof window!=="undefined"?readDiscoveryPreference(new URLSearchParams(window.location.search)):null);
   const hasUserSearch=Boolean(query.trim()||city.trim()||country||intent||category||propertyType||extraFilters||sort!=="match");
@@ -1057,6 +1061,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
 
   return (
     <>
+
       {!selected && kind === "materials" && <header className={design.heading}>
         <div><h1>{t("constructionMaterials")}</h1><p>{t("materialsDescription")}</p></div>
         <label className={design.resultsSearch}><Search size={18} aria-hidden="true"/><input type="search" aria-label="Search materials" placeholder="Search product, brand or specification" maxLength={120} value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label>
@@ -1070,6 +1075,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
         <p>Find your next property by location, budget and lifestyle.</p></div>
         <label className={design.resultsSearch}><Search size={19} aria-hidden="true"/><input type="search" aria-label="Search these properties" placeholder="Search locality, project or property" maxLength={120} value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label>
       </header>}
+      {!selected&&<div data-listing-controls className="mobile-listing-controls">{propertyResults&&<div className="mobile-property-tabs" aria-label="Property purpose">{["Buy","Rent","Commercial"].map(label=><button key={label} type="button" aria-pressed={label==="Commercial"?category==="COMMERCIAL":category!=="COMMERCIAL"&&(label==="Rent"?intent==="RENT":intent!=="RENT")} onClick={()=>{setCategory(label==="Commercial"?"COMMERCIAL":"");setIntent(label==="Rent"?"RENT":"SALE");setPage(1);}}>{label}</button>)}</div>}<div className="mobile-listing-search-row"><label><Search size={18}/><input type="search" aria-label="Search listings" placeholder={propertyResults?"Search locality or project":`Search ${kind}`} value={query} maxLength={120} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label><button type="button" onClick={()=>window.dispatchEvent(new Event("tpp:open-listing-filters"))}><SlidersHorizontal size={18}/>Filter</button></div></div>}
       {propertyResults && applied.has("landmark") && <div className={styles.resultChips}><MuiButton type="button" onClick={()=>{
         const next=new URLSearchParams(extraFilters);
         for(const key of ["landmark","landmarkKind","landmarkFrom"]) next.delete(key);
@@ -1100,7 +1106,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
           {propertyResults && <label>{t("listingType")}<MaterialSelect value={intent} onChange={e=>{setIntent(e.target.value);setPage(1);}}><option value="">Any</option><option value="SALE">{t("buy")}</option><option value="RENT">{t("rent")}</option><option value="LEASE">Lease</option></MaterialSelect></label>}
         </>} />}</aside>}
       <div className={styles.resultBody} id={!selected ? "property-results" : undefined}>
-      {!selected && <><div className={design.toolbar}><strong role="status">{failure?"":records ? t("results",{count:paging?.total ?? matches.length}) : t("loadingListings")}</strong>
+      {!selected && <><div data-listing-toolbar className={design.toolbar}><strong role="status">{failure?"":records ? t("results",{count:paging?.total ?? matches.length}) : t("loadingListings")}</strong>
         <div>{kind === "dealers" && <label>Sort by <select aria-label="Sort dealers" value={sort} onChange={event => {setSort(event.target.value);setPage(1);}}><option value="match">Best match</option><option value="newest">Newest</option><option value="name">Name A–Z</option><option value="listings">Most listings</option><option value="experience">Most experience</option></select></label>}{(propertyResults||kind==="materials"||kind==="workers") && <label>Sort by <select aria-label={kind==="materials"?"Sort materials":kind==="workers"?"Sort workers":undefined} value={sort} onChange={e=>{setSort(e.target.value);setPage(1);if(e.target.value.startsWith("price-")&&!applied.has("currency"))setQuick("currency",sortCurrency);}}>
         <option value="match">Best match</option><option value="newest">Newest</option><option value="price-low">Lowest price</option><option value="price-high">Highest price</option>{propertyResults&&<><option value="area-low">Smallest area</option><option value="area-high">Largest area</option></>}</select></label>}
           <ListingViewToggle grid={gridView} onChange={setGridView} /></div></div>

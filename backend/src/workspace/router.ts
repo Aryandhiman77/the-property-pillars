@@ -1206,15 +1206,17 @@ async function publicTenantId(req: WorkspaceRequest) {
   return tenant?.id;
 }
 
-router.get("/public/top-builders", asyncRoute(async (req,res) => {
+router.get(["/public/top-builders", "/public/builders/search"], asyncRoute(async (req,res) => {
+  const directory=req.path.endsWith("/builders/search");
+  const {q,page,limit,featured,verified}=z.object({q:z.string().trim().max(120).default(""),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(100).default(directory?24:12),featured:z.enum(["1"]).optional(),verified:z.enum(["1"]).optional()}).parse(req.query);
   const {place,country,...preference}=z.object({place:placeQuery,country:listingCountry.optional(),...discoveryPreferenceShape}).parse(req.query);
   const preferredNames=[...new Set([preference.nearCity,preference.nearCounty].filter((name):name is string=>Boolean(name)).flatMap(name=>discoveryCityNames(name,preference.nearCountry,preference.nearState)))];
   const localOrder=!place.length&&!country&&preferredNames.length?Prisma.sql`bool_or(lower(trim(w.data->>'city')) IN (${Prisma.join(preferredNames.map(name=>name.toLowerCase()))}) ${preference.nearCountry?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${preference.nearCountry}`:Prisma.empty} ${preference.nearState?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${preference.nearState}))`:Prisma.empty}) DESC,`:Prisma.empty;
   const locationSql=place.length?Prisma.sql`AND (${Prisma.join(place.map(p=>Prisma.sql`(lower(trim(w.data->>'city')) IN (${Prisma.join(discoveryCityNames(p.value,p.country,p.context).map(name=>name.toLowerCase()))}) ${p.country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${p.country}`:Prisma.empty} ${p.context?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${p.context}))`:Prisma.empty})`)," OR ")})`:country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${country}`:Prisma.empty;
   const tenantId = await publicTenantId(req);
-  if (!tenantId) {sendSuccess(res, []); return;}
-  const rows = await workspacePrisma.$queryRaw<{id:string}[]>`
-    SELECT u.id, u."fullName" AS name, u."profileLogoUrl" AS logo, count(*)::int AS count,
+  if (!tenantId) {sendSuccess(res, directory?{items:[],total:0,page,pageSize:limit}:[]); return;}
+  const rows = await workspacePrisma.$queryRaw<{id:string;total:number}[]>`
+    SELECT u.id, count(*) OVER()::int AS total, u."fullName" AS name, u."profileLogoUrl" AS logo, count(*)::int AS count,
       (array_agg(w.data->'mediaUrls'->>0 ORDER BY w."publicAt" DESC)
         FILTER (WHERE NULLIF(w.data->'mediaUrls'->>0,'') IS NOT NULL))[1] AS cover,
       COUNT(DISTINCT NULLIF(LOWER(TRIM(w.data->>'city')),''))::int AS cities,
@@ -1227,10 +1229,15 @@ router.get("/public/top-builders", asyncRoute(async (req,res) => {
     FROM "WorkspaceItem" w JOIN "User" u ON u.id = w."ownerId" AND u."tenantId" = w."tenantId"
     WHERE w."tenantId" = ${tenantId} AND w.collection = 'PROPERTIES' AND w.status = 'PUBLISHED'
       AND w."publicAt" IS NOT NULL AND u.role = 'BUILDER' AND u.status = 'ACTIVE'
+      AND NOT EXISTS(SELECT 1 FROM "DomainProfile" hidden WHERE hidden."userId"=u.id AND hidden.role='BUILDER' AND hidden.verification IN ('SUSPENDED','REJECTED'))
+      ${q?Prisma.sql`AND (u."fullName" ILIKE ${'%'+q+'%'} OR w.data->>'city' ILIKE ${'%'+q+'%'} OR EXISTS(SELECT 1 FROM "BuilderProfile" b JOIN "DomainProfile" p ON p.id=b."profileId" WHERE p."userId"=u.id AND b."brandName" ILIKE ${'%'+q+'%'}))`:Prisma.empty}
+      ${featured?Prisma.sql`AND u."featuredAt" IS NOT NULL`:Prisma.empty}
+      ${verified?Prisma.sql`AND EXISTS(SELECT 1 FROM "DomainProfile" p WHERE p."userId"=u.id AND p.role='BUILDER' AND p.verification='VERIFIED')`:Prisma.empty}
       ${locationSql}
-    GROUP BY u.id ORDER BY ${localOrder} count(*) DESC, u."fullName", u.id LIMIT 12`;
+    GROUP BY u.id ORDER BY ${localOrder} count(*) DESC, u."fullName", u.id LIMIT ${limit} OFFSET ${(page-1)*limit}`;
   const cards=await publicBuilderCardDetails(tenantId,rows.map(row=>row.id));
-  sendSuccess(res, rows.map(row=>({...row,...cards.get(row.id)})));
+  const items=rows.map(({total,...row})=>({...row,...cards.get(row.id)}));
+  sendSuccess(res, directory?{items,total:rows[0]?.total??0,page,pageSize:limit}:items);
 }));
 
 router.get("/public/listing-profiles/:owner", asyncRoute(async (req,res) => {

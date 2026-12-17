@@ -1,7 +1,7 @@
 import {prisma} from '../database/prisma.js';
 import type {AuthSessionContext} from '../types/auth.js';
 import {ApiError} from '../utils/api-error.js';
-import {moderatePublicContent} from '../workspace/listing-moderation.js';
+import {profileReviewSource,reviewWholeProfile} from './automated-review.js';
 import {bump,conflict,ensureProfile,snapshot} from './profile.js';
 import {syncWorkerListing,workerListingContent,workerListingInclude} from './worker-listing.js';
 import {nearestDeliveryCity} from '../locations/delivery-cities.js';
@@ -24,8 +24,10 @@ export async function listWorkerProfile(session:AuthSessionContext,revision:numb
  if(!source.user.phone)throw new ApiError(422,'VERIFY_MOBILE_BEFORE_LISTING','Verify and save your mobile number before listing your profile.');
  const review=workerListingContent(source);
  if(source.workerProfile?.latitude!=null&&source.workerProfile.longitude!=null)nearestDeliveryCity(source.workerProfile.latitude,source.workerProfile.longitude);
- if(current.listing?.listed&&source.workerProfile?.listingContentHash===review.hash)return current;
- await moderatePublicContent('skilled worker public profile',review.fields,review.attachments,{adultOnly:true});
+ const fullReview=await profileReviewSource(profile.id,session.tenantId);
+ const newFiles=fullReview.files.some(file=>!source.workerProfile?.listingCheckedAt||file.createdAt>source.workerProfile.listingCheckedAt);
+ if(current.listing?.listed&&source.workerProfile?.listingContentHash===review.hash&&!newFiles)return current;
+ await reviewWholeProfile(fullReview);
  return prisma.$transaction(async tx=>{
   // Account text/logo edits do not increment the role-profile revision.
   await tx.$queryRaw`SELECT id FROM "User" WHERE id=${session.userId} AND "tenantId"=${session.tenantId} FOR UPDATE`;
@@ -33,7 +35,7 @@ export async function listWorkerProfile(session:AuthSessionContext,revision:numb
   const fresh=await snapshot(tx,profile.id,session.tenantId);
   if(fresh.revision!==revision)throw conflict();
   const latest=await tx.domainProfile.findUniqueOrThrow({where:{id:profile.id},include:workerListingInclude});
-  if(latest.user.status!=='ACTIVE'||workerListingContent(latest).hash!==review.hash)throw conflict();
+  if(latest.user.status!=='ACTIVE'||workerListingContent(latest).hash!==review.hash||latest.user.updatedAt.getTime()!==fullReview.user.updatedAt.getTime())throw conflict();
   assertListable(fresh,fresh.listing?.status);
   await bump(tx,fresh,session.userId,fresh.verification,'Profile listed after automated adult-content check');
   await tx.$queryRaw`SELECT id FROM "WorkspaceItem" WHERE "ownerId"=${session.userId} AND "tenantId"=${session.tenantId} AND collection='WORKER_PROFILES' FOR UPDATE`;

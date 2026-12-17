@@ -45,7 +45,29 @@ Official v26.11.0 source/profile archive SHA-256:
 d08387e3cb2faad4acdcfaca6ebdacc7faab16e73662c2a6a9558b7450908372
 ```
 
-## Verification
+## Complete India deployment
+
+The country preparation workflow uses one uncut Geofabrik India PBF and the pinned OSRM MLD driving profile, so routes can cross state boundaries. Tiles and Google previews do not provide routing coverage. This workflow does not use a paid API or send service coordinates to a public routing server.
+
+```sh
+npm run routing:india:preflight
+npm run routing:india:prepare
+# Note the india-<timestamp> version printed after successful preparation.
+# Run the candidate alongside the current router, without selecting it yet:
+OSRM_PORT=5001 node scripts/osrm-runtime.mjs start --version=india-<timestamp> --project=tpp-routing-candidate
+OSRM_BASE_URL=http://127.0.0.1:5001 npm run routing:india:check -- --version=india-<timestamp>
+node scripts/osrm-runtime.mjs select --version=india-<timestamp>
+node scripts/osrm-runtime.mjs start
+npm run routing:india:check
+```
+
+These shell examples target a Linux host with Docker. Preparation currently budgets 24 GiB container RAM, at least 26 GiB free host RAM and 64 GiB free disk; serving budgets 12 GiB RAM. These are conservative operational budgets, not measured guarantees. Check actual peak usage and tune capacity before deployment. Preparation stops before downloading when resources are insufficient and never replaces the active dataset. Existing Windows/native regional routing continues to work; the India build uses the container workflow.
+
+Country readiness requests actual road geometry in Ambala, Delhi, Mumbai, Bengaluru, Chennai, Kolkata, Hyderabad, Guwahati, Srinagar, Kochi, Ahmedabad and Port Blair, plus an Ambala–Delhi interstate route. Selection requires a successful country check tied to the dataset source checksum and runtime image. These checks sample coverage rather than certify every road. Remote areas and disconnected islands still depend on OSM road connectivity and driving access; an impossible road route returns NoRoute instead of an invented connection. Preserve previous dataset versions for rollback. Public map downloads are free, but machine/storage costs still depend on the hosting plan.
+
+`npm run routing:test` tests the resource gate, coordinate ordering, nationwide readiness sequence and rejection of regional/no-route responses without needing an India download. A test pass does not mean the India graph has been prepared or activated.
+
+## Existing regional verification
 
 Real local engine checks returned 2,252.7 m / 264.5 s within Ambala Cantt, 54,492.8 m / 2,962.1 s between Ambala and Chandigarh, and 1,816 m / 166.1 s within Chandigarh. Coordinates used for these readiness checks are synthetic/public test locations, not customer records.
 

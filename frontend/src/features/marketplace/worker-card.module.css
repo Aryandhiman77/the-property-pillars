@@ -13,3 +13,5 @@
  .about{grid-area:3/1/4/-1}.details{grid-area:4/1/5/-1}.contactArea{grid-area:5/1/6/-1}
 }
 :global([data-theme=dark]) .card{--market-paper:#1f2632;--market-ink:#edf2f7;--market-muted:#bac6d2;--market-line:#435064;--market-soft:#2c3745;--market-accent-ink:#a2d8e5}:global([data-theme=dark]) .hire{background:#145669;color:#fff}
+
+.profileLink{position:relative;z-index:3;grid-column:1/-1;color:#086169;font-size:12px;font-weight:650;text-align:end;text-decoration:none;justify-self:end;padding:5px 0}

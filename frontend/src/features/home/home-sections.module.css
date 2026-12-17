@@ -161,3 +161,13 @@
 @media(max-width:600px){.builderRail{grid-auto-columns:min(84vw,304px)}.builderSection{padding:20px 14px}.builderHeading{padding-inline-end:84px}}
 .localRail{grid-auto-columns:minmax(280px,calc((100% - 32px)/3));align-items:stretch}
 @media(max-width:800px){.localRail{grid-auto-columns:minmax(270px,75vw)}}
+
+@media (min-width: 901px) {
+  .rail.categoryRail { grid-auto-columns: clamp(290px, 27vw, 360px); gap: 22px; }
+  .category { min-height: clamp(340px, 28vw, 380px); grid-template-rows: auto minmax(230px, 1fr); }
+  .categoryCopy { padding: 23px 23px 8px; }
+  .category h3 { font-size: 1.25rem; }
+  .category p { font-size: .92rem; }
+  .categoryImage { min-height: 230px; }
+  .compactSection .heading h2 { font-size: clamp(1.7rem, 2.2vw, 2rem); }
+}

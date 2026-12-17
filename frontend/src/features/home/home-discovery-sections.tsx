@@ -6,7 +6,7 @@ import MuiButton from "@mui/material/Button";
 import {useId, useState} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {Check, MapPin, ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, House} from "lucide-react";
+import {ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, House} from "lucide-react";
 import {articleTopics, propertyBudgetBoundaries, propertyBudgetTiers, propertyCategoryCards, type ArticleTopic} from "@the-property-pillar/contracts";
 import {useTranslations} from "next-intl";
 import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
@@ -30,14 +30,14 @@ function useHomeFeed<T>(path: string,waitForLocation=false) {
   return result.data??(result.error?null:undefined);
 }
 
-export function PropertyCategories({locale}: {locale: string}) {
+export function PropertyCategories({locale,title}: {locale: string;title?:string}) {
   const heading = useId();
   const t = useTranslations("HomeDiscovery");
   const {place} = useSiteLocation();
   const query = discoveryLocationScopeParams(place);
   const counts = useHomeFeed<Record<keyof typeof propertyCategoryCards, number>>("/public/properties/categories?" + query,true);
   return <section className={`market-width market-architecture-backdrop ${styles.section} ${styles.compactSection}`} aria-labelledby={heading}>
-    <header className={styles.heading}><div><h2 id={heading}>{t("categories")}</h2>{place?.city && <p>{place.city}</p>}</div></header>
+    <header className={styles.heading}><div><h2 id={heading}>{title??t("categories")}</h2>{place?.city && <p>{place.city}</p>}</div></header>
     <HomeRail className={styles.categoryRail} label="property categories">
       {categoryIds.map((id) => {
         const filters = new URLSearchParams();
@@ -47,7 +47,7 @@ export function PropertyCategories({locale}: {locale: string}) {
             {counts ? <p>{t("propertyCount", {count: counts[id]})}</p> : counts === undefined ? <Skeleton className={styles.countPlaceholder} /> : null}
           </div>
           <div className={styles.categoryImage} aria-hidden="true">
-            <Image src={`/images/property-categories/${id}.png`} alt="" fill sizes="(max-width: 340px) 82vw, (max-width: 963px) 260px, (max-width: 1185px) 27vw, 320px" />
+            <Image src={`/images/property-categories/${id}.png`} alt="" fill sizes="(max-width: 340px) 82vw, (max-width: 963px) 260px, (max-width: 1185px) 27vw, 360px" />
           </div>
         </Link>;
       })}
@@ -60,13 +60,6 @@ type BuilderCard = {id:string;name:string;logo:string|null;cover:string|null;cou
   location:string|null;established:number|null;verified:boolean;featured:boolean;coverUrl?:string;locations?:string[];agencyName?:string;saleCount?:number;rentCount?:number;yearsExperience?:number;
   coverSource?:"profile"|"office"|"property";coverFallbackUrl?:string;whatsappHref?:string;rating?:number;reviewCount?:number};
 
-function BuilderLogo({src,name}:{src:string;name:string}){
-  const [failed,setFailed]=useState("");
-  return <span className={styles.builderLogo}>{src && src!==failed
-    ? <Image src={src} width={66} height={66} alt="" unoptimized onError={()=>setFailed(src)}/>
-    : name.split(/\s+/).slice(0,2).map(word=>word[0]).join("")}</span>;
-}
-
 export function TopBuilders({locale,featuredOnly=false}: {locale: string;featuredOnly?:boolean}) {
   const {place}=useSiteLocation();
   const feed = useHomeFeed<BuilderCard[]>(scopedLocationHref("/public/top-builders",place),true);
@@ -74,39 +67,15 @@ export function TopBuilders({locale,featuredOnly=false}: {locale: string;feature
   if(featuredOnly&&!builders?.length)return null;
   if (builders === null || builders?.length === 0) return null;
   return <section className={`market-width ${styles.builderSection}`} aria-labelledby="top-builders">
-    <header className={styles.builderHeading}><h2 id="top-builders">{featuredOnly?"Featured builders":"Top builders"}</h2><p>Explore developers and their published properties.</p><Link href={scopedLocationHref(`${localePrefix(locale)}/properties`,place,{postedBy:"BUILDER"})}>View all builder properties <ArrowUpRight size={16}/></Link></header>
+    <header className={styles.builderHeading}><h2 id="top-builders">{featuredOnly?"Featured builders":"Top builders"}</h2><p>Explore developers and their published properties.</p><Link href={scopedLocationHref(`${localePrefix(locale)}/builders`,place)}>View all builders <ArrowUpRight size={16}/></Link></header>
     {builders ? <HomeRail className={styles.builderRail} label="top builders" headerControls>
       {builders.map(builder => {
-        if(builder.featured){
           const href=`${localePrefix(locale)}/advertisers/${encodeURIComponent(builder.id)}`;
-          return <FeaturedDealerCard key={builder.id} locale={locale} variant="builder" card={{name:builder.name,verified:builder.verified,contact:builder.contact,
+          return <FeaturedDealerCard key={builder.id} locale={locale} variant="builder" featured={builder.featured} card={{name:builder.name,verified:builder.verified,contact:builder.contact,
             logo:imageSource(builder.logo),cover:imageSource(builder.coverUrl)||imageSource(builder.cover),specialty:builder.agencyName,
             coverSource:builder.coverSource,coverFallback:imageSource(builder.coverFallbackUrl),whatsappHref:builder.whatsappHref,rating:builder.rating,reviewCount:builder.reviewCount,
             location:builder.location??undefined,locations:builder.locations,saleCount:builder.saleCount,rentCount:builder.rentCount,
             yearsExperience:builder.yearsExperience,propertyCount:builder.count,href,contactHref:href+"#property-actions"}}/>;
-        }
-        const cover=imageSource(builder.cover), logo=imageSource(builder.logo);
-        return <Link key={builder.id} className={styles.builderCard} href={`${localePrefix(locale)}/advertisers/${encodeURIComponent(builder.id)}#advertiser-properties`}>
-          <div className={styles.builderCover}><Image src={cover || "/images/daylight/banners/projects.webp"} fill sizes="(max-width:400px) 84vw, 320px" alt="" unoptimized={Boolean(cover)}/>
-            {builder.featured && <span className={styles.builderFeatured} data-shine="true">★ Featured</span>}
-            {builder.location && <span className={styles.builderLocation}><MapPin size={12} aria-hidden="true"/>{builder.location}</span>}
-          </div>
-          <div className={styles.builderBody}>
-            <div className={styles.builderIdentity}><BuilderLogo src={logo} name={builder.name}/>
-              <div className={styles.builderBrandInfo}>
-                <h3><span className={styles.builderName} title={builder.name}>{builder.name}</span>
-                  {builder.verified && <span className={styles.builderVerified} role="img" aria-label="Verified builder"><Check size={9} strokeWidth={3.5} aria-hidden="true"/></span>}
-                </h3>
-                <p className={styles.builderSubtitle}>{builder.verified ? "Verified developer" : builder.established ? "Est. " + builder.established : "Developer"}</p>
-              </div>
-            </div>
-            <div className={styles.builderStats}>
-              <div><strong>{builder.count}</strong><small>{builder.count === 1 ? "Property" : "Properties"}</small></div>
-              <div><strong>{builder.projects}</strong><small>{builder.projects === 1 ? "Project" : "Projects"}</small></div>
-              <div><strong>{builder.cities}</strong><small>{builder.cities === 1 ? "City" : "Cities"}</small></div>
-            </div>
-          </div>
-        </Link>;
       })}
     </HomeRail> : <SkeletonStatus label="Loading top builders"><Skeleton /></SkeletonStatus>}
   </section>;

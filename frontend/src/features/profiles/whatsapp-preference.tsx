@@ -13,7 +13,7 @@ export function WhatsappPreference({phone,verified,error:localError,onChange}:{p
   const required=value.sameAsMobile===true;
   const error=localError||value.error;
   return <div id="account-whatsapp-preference" className={styles.whatsappPreference}>
-    {verified&&<fieldset className={styles.whatsappChoice}>
+    {step?.role==="BUYER"?<label><input type="checkbox" checked={value.sameAsMobile===true} onChange={event=>value.choose(event.target.checked,phone)}/> Same as mobile number</label>:verified&&<fieldset className={styles.whatsappChoice}>
       <legend><MessageCircle size={16} aria-hidden="true"/>Do you want to use this mobile number for WhatsApp also?</legend>
       <div>{[true,false].map(same=><label key={String(same)}>
         <MaterialInput type="radio" name={id+"-same-mobile"} value={same?"yes":"no"} checked={value.sameAsMobile===same} onChange={()=>{onChange?.();value.choose(same,phone);}}/>{same?"Yes":"No"}

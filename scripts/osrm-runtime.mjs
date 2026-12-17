@@ -15,6 +15,7 @@ import { freemem, cpus } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import {regions, assertResources, checkIndiaRoutes} from "./osrm-regions.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
   base = resolve(root, ".runtime/osrm");
 const image =
@@ -29,23 +30,7 @@ const argumentsMap = Object.fromEntries(
     }),
 );
 const command = process.argv[2] || "help",
-  region = argumentsMap.region || "chandigarh";
-const regions = {
-  chandigarh: {
-    url: "https://download.openstreetmap.fr/extracts/asia/india/chandigarh.osm.pbf",
-    checksum:
-      "https://download.openstreetmap.fr/extracts/asia/india/chandigarh.osm.pbf.md5",
-    memory: "768m",
-    minimum: 768 * 1024 ** 2,
-  },
-  "north-india": {
-    url: "https://download.geofabrik.de/asia/india/northern-zone-latest.osm.pbf",
-    checksum:
-      "https://download.geofabrik.de/asia/india/northern-zone-latest.osm.pbf.md5",
-    memory: "4g",
-    minimum: 5 * 1024 ** 3,
-  },
-};
+  region = argumentsMap.region || "india";
 function run(args) {
   return new Promise((accept, reject) => {
     const child = spawn("docker", args, {
@@ -148,7 +133,7 @@ async function bounds(file) {
 }
 async function download(url, file) {
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(10 * 60 * 1000),
+    signal: AbortSignal.timeout(2 * 60 * 60 * 1000),
   });
   if (!response.ok) throw Error("Dataset download failed: " + response.status);
   await pipeline(
@@ -181,10 +166,10 @@ async function current(version) {
   return { directory, metadata };
 }
 await mkdir(base, { recursive: true });
-if (command === "prepare") {
+if (command === "preflight" || command === "prepare") {
   const config = regions[region];
   if (!config)
-    throw Error("Choose --region=chandigarh or --region=north-india");
+    throw Error("Choose --region=india|chandigarh|north-india");
   const disk = await statfs(base),
     available = disk.bavail * disk.bsize;
   console.log(
@@ -195,13 +180,10 @@ if (command === "prepare") {
       region,
     }),
   );
-  if (
-    freemem() < config.minimum ||
-    available < (region === "north-india" ? 12 : 1) * 1024 ** 3
-  )
-    throw Error(
-      "Insufficient free resources. Preprocess on another machine; do not stop unrelated services.",
-    );
+  assertResources(region, freemem(), available);
+  if (command === "preflight") process.exit(0);
+  if (region === "india" && argumentsMap.activate)
+    throw Error("Prepare India first, test it on a separate port with check --region=india, then select the verified version.");
   const version =
       region + "-" + new Date().toISOString().replace(/[^0-9]/g, ""),
     directory = resolve(base, version);
@@ -250,6 +232,8 @@ if (command === "prepare") {
     ]);
   const manifest = {
     version,
+    region,
+    runtimeMemory: config.runtimeMemory,
     source: config.url,
     downloadedAt: new Date().toISOString(),
     sha256: sha.digest("hex"),
@@ -276,16 +260,22 @@ if (command === "prepare") {
   const version = String(argumentsMap.version || "");
   if (!/^[a-z0-9-]+$/.test(version))
     throw Error("Pass --version=<existing-version>");
-  await stat(resolve(base, version, "manifest.json"));
+  const {directory, metadata} = await current(version);
+  if (metadata.region === "india") {
+    const proof = JSON.parse(await readFile(resolve(directory, "india-readiness.json"), "utf8").catch(() => "null"));
+    if (!proof || proof.sha256 !== metadata.sha256 || proof.image !== metadata.image)
+      throw Error("India dataset must pass check --region=india --version=<candidate> before selection.");
+  }
   await writeFile(resolve(base, "active.json"), JSON.stringify({ version }));
   console.log("Dataset selected; restart routing and check before rollout.");
 } else if (command === "start") {
-  const { directory } = await current();
+  const { directory, metadata } = await current(argumentsMap.version);
   process.env.OSRM_DATA_DIR = directory;
+  process.env.OSRM_MEMORY_LIMIT = metadata.runtimeMemory || "2g";
   await new Promise((accept, reject) => {
     const p = spawn(
       "docker",
-      ["compose", "-f", "compose.osrm.yaml", "up", "-d", "osrm"],
+      ["compose", ...(argumentsMap.project ? ["-p", String(argumentsMap.project)] : []), "-f", "compose.osrm.yaml", "up", "-d", "osrm"],
       { cwd: root, env: process.env, stdio: "inherit", windowsHide: true },
     );
     p.on("error", reject);
@@ -294,7 +284,15 @@ if (command === "prepare") {
     );
   });
 } else if (command === "check") {
-  const { metadata } = await current(argumentsMap.version),
+  const { directory, metadata } = await current(argumentsMap.version);
+  if (argumentsMap.region === "india" || metadata.region === "india") {
+    if (metadata.region !== "india") throw Error("Selected dataset is regional, not complete India. Prepare --region=india first.");
+    const checks = await checkIndiaRoutes(process.env.OSRM_BASE_URL || "http://127.0.0.1:5000");
+    await writeFile(resolve(directory, "india-readiness.json"), JSON.stringify({sha256:metadata.sha256, image:metadata.image, checkedAt:new Date().toISOString(), checks}, null, 2));
+    console.log(JSON.stringify(checks, null, 2));
+    process.exit(0);
+  }
+  const
     west = metadata.bbox[0],
     south = metadata.bbox[1],
     east = metadata.bbox[2],
@@ -331,5 +329,5 @@ if (command === "prepare") {
   );
 } else
   console.log(
-    "Commands: prepare --region=chandigarh|north-india --activate; start; check [--from=longitude,latitude --to=longitude,latitude]; select --version=<existing-version>",
+    "Commands: preflight --region=india; prepare --region=india|chandigarh|north-india; start [--version=<candidate> --project=tpp-routing-candidate]; check [--region=india --version=<candidate>]; select --version=<existing-version>",
   );

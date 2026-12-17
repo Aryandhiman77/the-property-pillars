@@ -20,6 +20,7 @@ import { mastersRouter } from "./masters.js";
 import { profileFiles } from "./files.js";
 import { profileLocations } from "./places.js";
 import {syncWorkerListing} from "./worker-listing.js";
+import {checkSavedProfile} from "./automated-review.js";
 import {listWorkerProfile} from "./worker-publication.js";
 
 export const profilesRouter: ExpressRouter = Router();
@@ -84,34 +85,7 @@ profilesRouter.post(
     if(session.role==='BLUE_COLLAR_WORKER'){
       sendSuccess(res,await listWorkerProfile(session,revision));return;
     }
-    const p = await ensureProfile(session);
-    sendSuccess(
-      res,
-      await prisma.$transaction(async (tx) => {
-        const current = await snapshot(tx, p.id, session.tenantId);
-        if (
-          current.revision !== revision ||
-          !["NOT_SUBMITTED", "CHANGES_REQUIRED", "REJECTED"].includes(
-            current.verification,
-          )
-        )
-          throw conflict();
-        if (current.completion.percentage !== 100)
-          throw new ApiError(
-            422,
-            "PROFILE_INCOMPLETE",
-            "Complete the required sections first.",
-          );
-        await bump(
-          tx,
-          current,
-          session.userId,
-          "PENDING",
-          "Submitted for verification",
-        );
-        return snapshot(tx, p.id, session.tenantId);
-      }),
-    );
+    sendSuccess(res,await checkSavedProfile(session,revision));
   }),
 );
 profilesRouter.get(

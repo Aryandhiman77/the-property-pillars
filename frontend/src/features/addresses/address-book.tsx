@@ -519,6 +519,7 @@ export function AddressCard({
   }
   return (
     <article className={css.address} data-selected={selected || undefined}>
+      <MapPin className={css.addressPin} size={19} aria-hidden="true"/>
       <div className={css.addressTop}>
         {onSelect ? (
           <label>
@@ -570,7 +571,7 @@ export function AddressCard({
           {defaultError}
         </p>
       )}
-      <p>{addressText(address)}</p>
+      <p className={css.addressText}>{addressText(address)}</p>
       {missingServiceAddressFields(address).length > 0 && (
         <small className={css.error}>
           Complete{" "}
@@ -580,7 +581,7 @@ export function AddressCard({
           before requesting a service.
         </small>
       )}
-      <p>
+      <p className={css.addressPhone}>
         <bdi>{address.mobile}</bdi>
       </p>
       <a

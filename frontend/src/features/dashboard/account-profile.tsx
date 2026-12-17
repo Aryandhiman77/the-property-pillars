@@ -5,7 +5,7 @@ import {useAccountStep} from "@/features/profiles/account-step";
 import {WhatsappPreference} from "@/features/profiles/whatsapp-preference";
 import MuiButton from "@mui/material/Button";
 
-import {CircleAlert, KeyRound, LoaderCircle, Save, ShieldCheck, Smartphone} from "lucide-react";
+import {Camera, CircleAlert, KeyRound, LoaderCircle, Save, ShieldCheck, Smartphone} from "lucide-react";
 import {useEffect, useId, useState, type FormEvent} from "react";
 import {useTranslations} from "next-intl";
 import toast from "react-hot-toast";
@@ -149,8 +149,8 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
     }
   }
 
-  return <section className={styles.panel} aria-labelledby={`${id}-title`}>
-    <div className={styles.panelHeader}><h2 id={`${id}-title`}>Profile details</h2></div>
+  return <section className={styles.panel} data-account-role={profile.role} aria-labelledby={`${id}-title`}>
+    <div className={styles.panelHeader}><h2 id={`${id}-title`}>Personal info</h2></div>
     <form onSubmit={save} noValidate aria-busy={saving}>
       <fieldset className={styles.profileForm} disabled={saving||step?.busy}>
         {error && <p className={`${styles.formError} ${styles.wideField}`} role="alert">{error}</p>}
@@ -162,10 +162,12 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
             <div className={styles.accountLogoSlot}>
             <ImageUpload {...inputState(errors, id, "logoUrl")} purpose="account:logoUrl" label="Upload account photo" logoPicker maxFiles={1} placeholderSrc="/images/account-avatar-placeholder.svg"
               value={draft.logoUrl} onChange={(value) => update("logoUrl", value)} drafts={media} disabled={saving} />
+            {profile.role==="BUYER"&&!draft.logoUrl&&<span className={styles.buyerInitials} aria-hidden="true">{draft.fullName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}<small><Camera size={15}/></small></span>}
             </div><div className={styles.accountMediaName}><strong>{draft.fullName||"Your name"}</strong><span>{profile.role.replaceAll("_"," ").toLowerCase()}</span><small>{step?.media?'Drop or tap the cover and account logo to upload.':'Drop or tap the account photo to upload.'}</small></div>
             </div>
           </div>
-          {step?.media&&<small>Cover: 1200 × 400 px recommended · Account logo: square image.</small>}
+          {profile.role==="BUYER"&&<><div className={styles.buyerCompletion}><strong>Required fields complete</strong><span>{step?.completion??0}%</span><progress max={100} value={step?.completion??0}/></div><nav className={styles.buyerTabs} aria-label="Profile sections">{[["Personal info","account-field-name"],["Preferences","buyer-preferences"],["Addresses","account-field-location"]].map(([title,target])=><button key={target} type="button" onClick={()=>document.getElementById(target)?.scrollIntoView({behavior:"smooth",block:"start"})}>{title}</button>)}</nav><h2>Personal info</h2></>}
+          {profile.role!=="BUYER"&&step?.media&&<small>Cover: 1200 × 400 px recommended · Account logo: square image.</small>}
           <FieldError id={`${id}-logoUrl`} message={errors.logoUrl} />
         </div>
         <label className={styles.field} id="account-field-name">
@@ -185,11 +187,12 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
           {profile.phoneVerifiedAt && draft.phone === profile.phone && <small>Verified mobile number</small>}
         </div>
         {step?.contactFields}
-        {step?.whatsapp&&<div className={styles.wideField}><WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone} error={errors.whatsapp} onChange={()=>setErrors(old=>({...old,whatsapp:""}))}/></div>}
+        {profile.role!=="BUYER"&&step?.whatsapp&&<div className={styles.wideField}><WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone} error={errors.whatsapp} onChange={()=>setErrors(old=>({...old,whatsapp:""}))}/></div>}
         <label className={`${styles.field} ${styles.wideField}`} id="account-field-aboutMe">
-          <span>{profile.role==="VENDOR"?"About business":"About me"}</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} placeholder={profile.role==="VENDOR"?"Describe your business, materials supplied and experience":"Introduce yourself, your experience and the services you offer"} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
+          <span>{profile.role==="VENDOR"?"About business":"About me"}</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} placeholder={profile.role==="BUYER"?"Tell us what you are looking for":profile.role==="VENDOR"?"Describe your business, materials supplied and experience":"Introduce yourself, your experience and the services you offer"} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
           <FieldError id={`${id}-aboutMe`} message={errors.aboutMe} />
         </label>
+        {profile.role==="BUYER"&&<div id="buyer-preferences" className={styles.wideField}><h2>Preferences</h2>{step?.whatsapp&&<WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone}/>}</div>}
         {step && <div className={styles.wideField}>{step.afterAbout}</div>}
         <div className={styles.wideField}><MyAddresses/></div>
         <div className={`${styles.wideField} ${styles.profileActions} ${step ? profileStyles.actions : ""}`}>

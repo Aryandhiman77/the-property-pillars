@@ -94,7 +94,8 @@ export function WorkerContactProvider({
   );
   const currentStates = useRef(states);
   currentStates.current = states;
-  const { socket } = useServiceSocket(session);
+  const hasActiveService=Object.values(states).some(item=>["ACCEPTED","EN_ROUTE","ARRIVED"].includes(item.status));
+  const { socket } = useServiceSocket(hasActiveService?session:null);
   const phoneRequest = useCallback(
     async (worker: ContactWorker, source: WorkerContactSource) => {
       if (submitting.current) return;

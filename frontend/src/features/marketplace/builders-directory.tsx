@@ -1,0 +1,39 @@
+"use client";
+import {useEffect,useState} from "react";
+import {useSearchParams} from "next/navigation";
+import {localePrefix} from "@the-property-pillar/contracts";
+import {Search} from "lucide-react";
+import {FeaturedDealerCard} from "@/features/home/featured-dealer-card";
+import type {FeaturedCard} from "@/features/home/featured-profile-types";
+import {useSiteLocation} from "@/features/location/site-location";
+import {discoveryLocationParams} from "@/features/location/discovery-location";
+import {useListingQuery} from "./use-listing-query";
+import {FilterContainer} from "./filter-container";
+import {ListingGridSkeleton} from "./listing-grid-skeleton";
+import {ListingViewToggle} from "./listing-view-toggle";
+import {imageSource} from "@/lib/image-source";
+import styles from "./builders-directory.module.css";
+type Builder=FeaturedCard&{id:string;featured:boolean;coverUrl?:string;coverFallbackUrl?:string;count:number};
+type Result={items:Builder[];total:number;page:number;pageSize:number};
+export function BuildersDirectory({locale}:{locale:string}){
+ const route=useSearchParams(),{place}=useSiteLocation();
+ const [query,setQuery]=useState(route.get("q")??""),[term,setTerm]=useState(query),[page,setPage]=useState(Math.max(1,Number(route.get("page"))||1)),[featured,setFeatured]=useState(route.get("featured")==="1"),[verified,setVerified]=useState(route.get("verified")==="1"),[grid,setGrid]=useState(route.get("view")!=="list");
+ useEffect(()=>{const url=new URL(window.location.href);for(const [key,value]of Object.entries({q:query,page:page>1?String(page):"",featured:featured?"1":"",verified:verified?"1":"",view:grid?"":"list"})){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}if(url.href!==window.location.href)window.history.replaceState(window.history.state,"",url);},[query,page,featured,verified,grid]);
+ useEffect(()=>{const timer=setTimeout(()=>setTerm(query.trim()),250);return()=>clearTimeout(timer);},[query]);
+ useEffect(()=>{const search=(event:Event)=>{setQuery(String((event as CustomEvent).detail??""));setPage(1);};window.addEventListener("tpp:listing-search",search);return()=>window.removeEventListener("tpp:listing-search",search);},[]);
+ useEffect(()=>{window.dispatchEvent(new CustomEvent("tpp:listing-search-state",{detail:query}));},[query]);
+ const params=term||featured||verified?new URLSearchParams():discoveryLocationParams(place);
+ for(const [key,value]of route)if(["place","country"].includes(key))params.append(key,value);
+ if(term)params.set("q",term);if(featured)params.set("featured","1");if(verified)params.set("verified","1");params.set("page",String(page));
+ const result=useListingQuery<Result>("/public/builders/search?"+params);
+ return <section className={styles.page}>
+  <h1>Builders</h1><p>Explore builder profiles and connect with developers.</p>
+  <div data-listing-controls className="mobile-listing-controls"><div className="mobile-listing-search-row"><label><Search size={18}/><input type="search" placeholder="Search builders or location" aria-label="Search builders" value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label><button type="button" onClick={()=>window.dispatchEvent(new Event("tpp:open-listing-filters"))}>Filters</button></div></div>
+  <div className={styles.layout}><aside><FilterContainer count={Number(featured)+Number(verified)} reset={()=>{setFeatured(false);setVerified(false);setPage(1);}}><label><input type="checkbox" checked={featured} onChange={event=>{setFeatured(event.target.checked);setPage(1);}}/>Featured builders</label><label><input type="checkbox" checked={verified} onChange={event=>{setVerified(event.target.checked);setPage(1);}}/>Verified builders</label></FilterContainer></aside>
+   <div><div data-listing-toolbar className={styles.toolbar}><strong role="status">{result.data?`${result.data.total} builders`:"Loading builders"}</strong><label className={styles.desktopSearch}><Search size={17}/><input type="search" aria-label="Search builder profiles" placeholder="Search builders or location" value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label><div><ListingViewToggle grid={grid} onChange={setGrid}/></div></div>
+    {result.error?<p role="alert">Could not load builders. Please refresh and try again.</p>:!result.data?<ListingGridSkeleton kind="dealers"/>:!result.data.items.length?<p>No builders match your search.</p>:<div className={grid?styles.grid:styles.list}>{result.data.items.map(builder=>{const href=`${localePrefix(locale)}/advertisers/${encodeURIComponent(builder.id)}`;return <FeaturedDealerCard key={builder.id} locale={locale} variant="builder" featured={builder.featured} directory row={!grid} card={{...builder,cover:imageSource(builder.coverUrl??builder.cover),logo:imageSource(builder.logo),coverFallback:imageSource(builder.coverFallbackUrl),propertyCount:builder.propertyCount??builder.count,href,contactHref:href+"#property-actions"}}/>;})}</div>}
+    {result.data&&result.data.total>result.data.pageSize&&<nav className={styles.pagination} aria-label="Builder pages"><button disabled={page===1} onClick={()=>setPage(value=>value-1)}>Previous</button><span>Page {page}</span><button disabled={page*result.data.pageSize>=result.data.total} onClick={()=>setPage(value=>value+1)}>Next</button></nav>}
+   </div>
+  </div>
+ </section>;
+}

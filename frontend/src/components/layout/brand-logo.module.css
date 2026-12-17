@@ -4,3 +4,7 @@
   aspect-ratio: 792 / 204;
   background: url("/images/property-pillar-logo.png") center / contain no-repeat;
 }
+
+@media(max-width:900px){
+ .logo{width:44px!important;height:44px;aspect-ratio:1;background-position:left center;background-size:auto 44px}
+}

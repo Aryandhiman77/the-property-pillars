@@ -174,7 +174,7 @@
 .pageInner { max-width: 760px; margin-inline: auto; }
 .pageHead { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
 .pageHead h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); }
-.pageHead a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: white; color: var(--market-ink); border: 1px solid var(--market-line); }
+.pageHead .closeSearchPage { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: white; color: var(--market-ink); border: 1px solid var(--market-line); }
 .advanced .filtersPanel { position: static; max-height: none; overflow: visible; box-shadow: none; border: 0; }
 .advanced .search { padding-bottom: 12px; }
 .advanced .searchRow { border-bottom: 1px solid var(--market-line); }
@@ -213,8 +213,8 @@
   .pageInner { min-height:calc(var(--advanced-search-height, 100dvh) - 12px); display:flex; flex-direction:column; }
   .pageHead { margin-bottom:8px; }
   .searchPage .pageHead h1 { font-family:var(--body-font, Arial, sans-serif); font-size:20px; line-height:26px; font-weight:600; }
-  .pageHead a { width:32px; height:32px; }
-  .pageHead a svg { width:18px; }
+  .pageHead .closeSearchPage { width:32px; height:32px; }
+  .pageHead .closeSearchPage svg { width:18px; }
   .advanced { flex:1; display:flex; min-width:0; }
   .advanced .search { display:flex; flex:1; flex-direction:column; min-width:0; padding:0; border:0; border-radius:0; box-shadow:none; }
   .advanced .scopeBar, .advanced .category, .advanced .controls .filterToggle, .advanced .searchField > svg, .advanced .searchText { display:none; }
@@ -270,3 +270,18 @@
   .advanced .viewResults { width:100%; margin:0; min-height:44px; border-radius:8px; background:#134e5e; color:#fff; font-size:14px; }
   .advanced .feedback { order:1; padding:6px 0; }
 }
+
+.advancedFilterButton{display:flex;align-items:center;gap:5px;border:1px solid #b8d0d3!important;border-radius:8px!important;font-size:12px!important;color:#155b65!important;padding:7px!important;white-space:nowrap;min-width:72px!important}
+.advanced form>[data-market-shortcuts]{margin-block:10px;max-width:none;width:100%;flex-shrink:0}
+.advanced .controls>.filterToggle{display:none}
+@media(max-width:800px){.advanced .advancedFilterButton{display:flex!important;min-height:36px;flex:none}.advanced form>[data-market-shortcuts]{order:0}.advanced .searchRow{min-height:40px}.advanced .searchField input{font-size:16px!important}}
+
+/* The optional Filters button must not leave an empty grid column. */
+.advanced .searchRow:not(:has(.advancedFilterButton)) { grid-template-columns: minmax(0, 1fr) auto; }
+.advanced .searchRow:has(.advancedFilterButton) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.advanced .searchField, .advanced .searchEntry { min-width: 0; width: 100%; }
+.advanced .searchField :global(.material-field) { flex: 1 1 0; min-width: 0; }
+
+@media(max-width:900px){.searchPage:has(:global(.market-mobile-dock)) .pageInner{padding-bottom:calc(54px + env(safe-area-inset-bottom));box-sizing:border-box;}}
+
+.pageActions{display:flex;align-items:center;gap:8px}.pageHead h1{flex:1;min-width:0}.pageActions [data-language-selector] a{width:auto;height:auto;border-radius:6px;background:none;border:0;display:flex}

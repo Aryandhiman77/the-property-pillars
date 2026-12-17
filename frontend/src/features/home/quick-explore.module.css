@@ -1,0 +1,144 @@
+.explore {
+  margin-block: 18px 28px;
+}
+.shortcuts {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 4px 0 12px;
+}
+.shortcuts :is(a,button) {
+  display: grid;
+  flex: 1 0 110px;
+  place-items: center;
+  gap: 6px;
+  padding: 13px 10px;
+  border: 1px solid #e0e5e7;
+  border-radius: 12px;
+  background: #fff;
+  color: #142c3d;
+  text-decoration: none;
+  scroll-snap-align: start;
+  font-size: 14px;
+  font-weight: 650;
+}
+.shortcuts svg {
+  color: #ab7b26;
+}
+.types h2 {
+  font-size: 23px;
+  margin: 6px 0 12px;
+}
+.types > div {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.types a {
+  position: relative;
+  flex: 1 0 160px;
+  height: 112px;
+  isolation: isolate;
+  border-radius: 12px;
+  overflow: hidden;
+  scroll-snap-align: start;
+}
+.types img {
+  object-fit: cover;
+}
+.types a::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #172b23d9);
+  z-index: 1;
+}
+.types span {
+  position: absolute;
+  bottom: 8px;
+  inset-inline: 5px;
+  z-index: 2;
+  text-align: center;
+  color: white;
+  font-weight: 700;
+  font-size: 16px;
+}
+@media (max-width: 640px) {
+  .shortcuts :is(a,button) {
+    flex-basis: 96px;
+    font-size: 13px;
+    padding: 12px 7px;
+  }
+  .types a {
+    flex-basis: 116px;
+    height: 91px;
+  }
+  .types h2 {
+    font-size: 20px;
+  }
+  .types span {
+    font-size: 13px;
+  }
+}
+
+.shortcuts {
+  padding-block: 7px;
+  gap: 9px;
+  max-height: 86px;
+  box-sizing: border-box;
+}
+.shortcuts :is(a,button) {
+  flex: 1 0 95px;
+  padding: 9px 8px;
+  background: var(--market-paper, #fff);
+}
+@media (min-width: 900px) {
+  .shortcuts {
+    max-width: 700px;
+  }
+  .shortcuts :is(a,button) {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 18px;
+  }
+}
+
+.shortcuts { position:relative; }
+.shortcuts :is(a,button) { transition:background .18s ease,color .18s ease,transform .18s ease; }
+.shortcuts :is(a,button):active { transform:scale(.96); }
+.shortcuts :is(a,button):is([aria-current="page"],[aria-pressed="true"]) { background:#e7f3f1;border-color:#16818a;color:#075760; }
+@media(max-width:900px){
+  .shortcuts { max-width:none;width:100%;margin:0;padding:0 10px;gap:0;max-height:none;background:#07545b;scroll-snap-type:x proximity; }
+  .shortcuts :is(a,button) { flex:0 0 auto;min-width:82px;max-width:120px;min-height:66px;box-sizing:border-box;padding:9px 12px 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#fff;font-size:11px;gap:5px;line-height:1.15;text-align:center; }
+  .shortcuts :is(a,button) svg { color:inherit;width:20px;height:20px; }
+  .shortcuts :is(a,button):is([aria-current="page"],[aria-pressed="true"]) { background:#ffffff09;color:#ffda79;border-color:#ffda79; }
+  .types a img { transition:transform .25s ease; }
+  .types a:active img { transform:scale(1.04); }
+}
+@media(prefers-reduced-motion:reduce){.shortcuts{scroll-behavior:auto}.shortcuts :is(a,button),.types a img{transition:none}}
+
+@media(max-width:900px){
+ .shortcuts{padding-inline:0;background:white;border-block:1px solid #e8eeee}
+ .shortcuts :is(a,button){color:#233e4b;background:white;min-width:76px;padding-inline:10px;gap:6px}
+ .shortcuts :is(a,button):is([aria-current="page"],[aria-pressed="true"]){background:white;color:#075d67;border-color:#0d7c83}
+ .shortcuts :is(a,button) svg{background:none;fill:none;width:23px;height:23px;stroke-width:1.8}
+ .shortcuts[data-shortcut-pending]::after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,transparent,#168c91,transparent);animation:shortcut-progress .7s linear infinite}
+}
+@keyframes shortcut-progress{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.shortcuts[data-shortcut-pending]::after{animation:none}}
+
+.shortcuts button{font-family:inherit;cursor:pointer}.shortcuts :is(a,button):focus-visible{outline:2px solid #187a83;outline-offset:-3px}
+
+.desktopTypes{display:none}@media(min-width:901px){.desktopTypes{display:block}.explore{display:none}}
+
+@media(min-width:901px){
+ .shortcuts{max-height:none;gap:16px;padding-block:10px 14px;}
+ .shortcuts :is(a,button){display:flex;flex-direction:column;flex:0 0 164px;min-height:146px;box-sizing:border-box;justify-content:center;align-items:center;gap:14px;padding:20px 14px;border-radius:16px;text-align:center;font-size:16px;line-height:1.3;}
+ .shortcuts :is(a,button) svg{width:42px;height:42px;flex:none;stroke-width:1.7;}
+ .shortcuts :is(a,button) span{max-width:136px;}
+}

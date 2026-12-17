@@ -144,6 +144,7 @@ export const WorkerCard = memo(function WorkerCard({
           part="phone"
         />
       </div>
+      <Link className={styles.profileLink} href={href}>View profile</Link>
       <WorkerContactActions
         worker={worker}
         hasPhone={item.data.hasPhone === true}
