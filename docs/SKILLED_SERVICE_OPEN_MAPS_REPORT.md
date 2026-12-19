@@ -202,7 +202,7 @@ For same-origin production leave `NEXT_PUBLIC_WS_URL` empty; if explicitly confi
 
 ## 28. VPS installation, updates and rollback
 
-The checked-in PM2 configuration uses `/var/www/the-property-pillars`, API loopback 4301 and web loopback 3301 by default; configurable alternate ports are supported. Live VPS resources/TLS were not accessed. First inspect `free -h`, `df -h`, `nproc`, `docker stats --no-stream`, `docker ps`, `ss -ltnp` and `pm2 list`; preserve all running services and existing HTTPS configuration. Back up the database/environment and record `.deployment/active-web-build` and `.runtime/osrm/active.json` before changes.
+The checked-in PM2 configuration uses `/var/www/the-property-pillars`, API loopback 4301 and web loopback 3301 by default; configurable alternate ports are supported. Live VPS resources/TLS were not accessed. First inspect `free -h`, `df -h`, `nproc`, `docker stats --no-stream`, `docker ps`, `ss -ltnp` and `pm2 list`; preserve all running services and existing HTTPS configuration. Back up the database/environment and record the source commit and `.runtime/osrm/active.json` before changes.
 
 ```sh
 cd /var/www/the-property-pillars
@@ -221,17 +221,16 @@ node scripts/osrm-runtime.mjs check --from=76.785,30.735 --to=76.795,30.745
 npm run prisma:validate --workspace=backend
 npm exec --workspace=backend -- prisma migrate deploy
 npm run build:backend
-NEXT_BUILD_DIR=.next-service-20261210 npm run build:frontend
-node scripts/validate-next-build.mjs frontend/.next-service-20261210
-printf '%s' '.next-service-20261210' > .deployment/active-web-build
+npm run build:frontend
+node scripts/validate-next-build.mjs frontend/.next
 pm2 startOrReload ecosystem.config.js --update-env
 pm2 save
 sudo nginx -t
 ```
 
-Commands are a reviewable deployment procedure, not executed production actions. Substitute actual versions/build names and approved resource limits. Check the validation script's CLI against your checkout before running. Retain existing HTTPS and the `/api/v1/services/socket.io/` WebSocket Upgrade/Connection proxy; do not replace working TLS with an HTTP example. Do not expose OSRM or Redis publicly. Verify health, authorized WSS, mobile geolocation and normal website routes before considering deployment successful.
+Commands are a reviewable deployment procedure, not executed production actions. Substitute actual routing versions and approved resource limits. Production frontend always uses frontend/.next. Check the validation script's CLI against your checkout before running. Retain existing HTTPS and the `/api/v1/services/socket.io/` WebSocket Upgrade/Connection proxy; do not replace working TLS with an HTTP example. Do not expose OSRM or Redis publicly. Verify health, authorized WSS, mobile geolocation and normal website routes before considering deployment successful.
 
-Rollback: select the recorded prior OSRM version and run `start`/`check`; restore the prior frontend build pointer and known compatible API release, then reload PM2. Do not drop tables or reverse the additive migration to roll back UI/routing. Keep prior datasets until verification completes. No market seed/reset is needed for this feature. If RAM is insufficient, preprocess on a separate adequate machine using the same pinned image/profile, transfer the complete version directory/manifest, validate routes privately, then select it.
+Rollback: select the recorded prior OSRM version and run `start`/`check`; rebuild a known compatible source commit with npm run build for web/API. Production frontend uses the fixed frontend/.next directory and builds automatically reload registered PM2 apps. Do not drop tables or reverse the additive migration to roll back UI/routing. Keep prior datasets until verification completes. No market seed/reset is needed for this feature. If RAM is insufficient, preprocess on a separate adequate machine using the same pinned image/profile, transfer the complete version directory/manifest, validate routes privately, then select it.
 
 ## 29. Resources
 

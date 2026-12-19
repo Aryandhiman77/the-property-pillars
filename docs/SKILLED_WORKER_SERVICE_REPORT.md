@@ -179,7 +179,7 @@ It never resets the database or sends real email. Do not point this guarded loca
 
 ## 20. Production rollout steps — prepared, not executed
 
-The repository documents `/var/www/the-property-pillars` as the VPS checkout. Live TLS/Nginx/service credentials must be confirmed on the server before applying these steps. Back up PostgreSQL and preserve the active release/build pointer first. Add reviewed variables to existing protected environment configuration, initially keeping the instant feature off. Use private authenticated Redis; the compose service disables RDB/AOF because its data is temporary location state, while durable jobs are PostgreSQL-backed. Never publish Redis/database/internal API ports externally.
+The repository documents `/var/www/the-property-pillars` as the VPS checkout. Live TLS/Nginx/service credentials must be confirmed on the server before applying these steps. Back up PostgreSQL and record the source commit first. Add reviewed variables to existing protected environment configuration, initially keeping the instant feature off. Use private authenticated Redis; the compose service disables RDB/AOF because its data is temporary location state, while durable jobs are PostgreSQL-backed. Never publish Redis/database/internal API ports externally.
 
 ```bash
 cd /var/www/the-property-pillars
@@ -192,18 +192,16 @@ docker compose --profile instant-services up -d redis
 export TPP_API_PORT=4301 TPP_WEB_PORT=3301
 export API_PROXY_TARGET=http://127.0.0.1:4301
 export NODE_ENV=production
-export NEXT_BUILD_DIR=".next-release-$(date -u +%Y%m%d%H%M%S)"
 npm run build
-node scripts/validate-next-build.mjs "frontend/$NEXT_BUILD_DIR"
-mkdir -p .deployment
-printf '%s\n' "$NEXT_BUILD_DIR" > .deployment/active-web-build
+node scripts/validate-next-build.mjs frontend/.next
+# Build automatically reloads registered apps; this also registers a first deployment.
 pm2 startOrReload ecosystem.config.js --update-env
 curl --fail http://127.0.0.1:4301/api/v1/health/ready
 curl --fail http://127.0.0.1:3301/api/v1/skilled-worker-services/capabilities
 pm2 save
 ```
 
-The validation module is also imported by the deployment script; ensure the build succeeds before switching the build pointer. For the secondary host set API/web to 4000/3000 consistently. The existing deploy helper also runs marketplace seeding; the manual steps above intentionally do not seed unrelated data. No production command above has been run in this task.
+Production uses frontend/.next without release selection. The build validates manifests and automatically reloads registered PM2 apps after success. For the secondary host set API/web to 4000/3000 consistently. The existing deploy helper also runs marketplace seeding; the manual steps above intentionally do not seed unrelated data. No production command above has been run in this task.
 
 Merge only the checked-in `/api/v1/services/socket.io/` location into the existing **HTTPS** virtual host, preserving live certificates and other locations. The example includes HTTP/1.1, Upgrade/Connection headers, proxy buffering off, 120-second timeouts and correct API upstream. Do not overwrite a live TLS virtual host with the repository's HTTP example. After review:
 

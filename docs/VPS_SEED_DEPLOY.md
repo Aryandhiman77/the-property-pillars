@@ -4,6 +4,16 @@ Run commands from the repository root, not from backend. Node.js 22.13+ is requi
 
 ## After pushing locally and pulling on the VPS
 
+For normal code updates after dependencies are installed, build from the repository root:
+
+    npm run build
+
+This builds shared packages, API and web, validates the completed Next.js output, then automatically reloads the registered `propertypillars-api` and `propertypillars-web` PM2 processes. `npm run build:frontend` builds and reloads only web; `npm run build:backend` builds and reloads only API. On machines without registered PM2 processes, these commands only build. They never start PM2 on Windows or restart unrelated applications. Initial setup can register the apps with `pm2 start ecosystem.config.js` and `pm2 save`, or use the full deployment helper below.
+
+Production always builds and serves `frontend/.next`. Old `NEXT_BUILD_DIR` variables and old release-selection files are ignored; there is no manual activation step. The running server shares that build directory, so requests can briefly fail during rebuilding/restarting, and a failed Next.js build can leave incomplete output. There is no release rollback; rebuild a known-good commit to recover. PM2 reload runs only after every requested build and manifest validation succeeds.
+
+Existing custom PM2 API/web ports are retained when using the build command. The frontend build proxy uses `API_PROXY_TARGET` when explicitly set, otherwise the registered API port. The full deploy helper below retains its explicit `TPP_API_PORT`/`TPP_WEB_PORT` handling and migration/seed steps.
+
 The root .env must contain the VPS DATABASE_URL, JWT_SECRET and the existing PUBLIC_TENANT_ID. Keep production OTP/SMTP credentials in that private file. This command uses the VPS environment; it never imports local connection strings or authentication credentials.
 
     cd /var/www/the-property-pillars
@@ -24,17 +34,17 @@ The deployment command:
 3. Checks the bundled city and nearby-place catalogues.
 4. Seeds canonical India country/state/city options, then accounts, role profiles and their linked listings.
 5. Builds the backend and frontend. The build-time API proxy points to the same port as PM2.
-6. Switches PM2 to the successful frontend build and reloads the backend. Installs PM2 if missing.
+6. Reloads PM2 against the fixed frontend/.next build and backend/dist. Installs PM2 if missing.
 7. Checks database readiness and Mumbai city responses directly on the backend, through Next.js and, when NEXT_PUBLIC_SITE_URL is HTTPS, through that public URL.
 8. Saves the PM2 process list.
 
-A failed install, migration, catalogue check, seed or build stops subsequent steps. Each frontend build uses a separate .next-release-* directory, so building does not replace files served by the currently running frontend. No database reset or table truncation is used. The seed works against the database configured on the VPS, including managed PostgreSQL hosts.
+A failed install, migration, catalogue check, seed or build stops subsequent steps. No database reset or table truncation is used. The seed works against the database configured on the VPS, including managed PostgreSQL hosts.
 
 Default ports match ecosystem.config.js: API 4301, web 3301. Nginx must proxy /api/v1/ to the API and other requests to the web port. If your existing Nginx uses different upstream ports, retain those explicitly:
 
     TPP_API_PORT=4000 TPP_WEB_PORT=3000 node scripts/deploy-vps.mjs
 
-Use the same values for subsequent deployments. .deployment/active-web-build records the successful build directory for later PM2 reloads. To register PM2 at boot, run pm2 startup once after the first successful deployment and execute any command it prints, then pm2 save.
+Use the same values for subsequent deployments. To register PM2 at boot, run pm2 startup once after the first successful deployment and execute any command it prints, then pm2 save.
 
 ## Data included in Git
 

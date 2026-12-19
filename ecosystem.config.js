@@ -10,9 +10,6 @@ const apiDirectory = path.join(__dirname, "backend");
 const webDirectory = path.join(__dirname, "frontend");
 
 const nodeInterpreter = process.env.TPP_NODE_BIN || process.execPath;
-const activeBuildFile = path.join(__dirname, ".deployment", "active-web-build");
-const webBuild = process.env.NEXT_BUILD_DIR?.trim() ||
-  (fs.existsSync(activeBuildFile) ? fs.readFileSync(activeBuildFile, "utf8").trim() : ".next");
 
 module.exports = {
   apps: [
@@ -59,7 +56,6 @@ module.exports = {
         NODE_ENV: "production",
         PORT: process.env.TPP_WEB_PORT || "3301",
         API_PROXY_TARGET: "http://127.0.0.1:" + (process.env.TPP_API_PORT || "4301"),
-        NEXT_BUILD_DIR: webBuild,
       },
     },
   ],

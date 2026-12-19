@@ -11,7 +11,7 @@ const configuredEnvironment = [projectEnvPath,resolve(__dirname,"../backend/.env
 if (existsSync(projectEnvPath)) {
   const projectEnv = parseEnv(readFileSync(projectEnvPath, "utf8"));
   // Only expose values consumed by the web app.
-  for (const key of ["API_PROXY_TARGET", "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_CKEDITOR_LICENSE_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_INTERACTIVE_ENABLED", "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID", "NEXT_PUBLIC_MAP_PROVIDER", "NEXT_PUBLIC_MAP_STYLE_URL", "NEXT_PUBLIC_WS_URL", "NEXT_BUILD_DIR", "LOCAL_ACCOUNT_SWITCH_ENABLED"]) {
+  for (const key of ["API_PROXY_TARGET", "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_CKEDITOR_LICENSE_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_INTERACTIVE_ENABLED", "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID", "NEXT_PUBLIC_MAP_PROVIDER", "NEXT_PUBLIC_MAP_STYLE_URL", "NEXT_PUBLIC_WS_URL", "LOCAL_ACCOUNT_SWITCH_ENABLED"]) {
     const value = projectEnv[key];
     if (process.env[key] === undefined && value?.trim()) process.env[key] = value;
   }
@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Keep locale rewrites on the original server origin, including loopback dev hosts.
   skipMiddlewareUrlNormalize: true,
-  distDir: process.env.NEXT_BUILD_DIR ?? (process.env.NODE_ENV === "development" ? ".next-dev" : ".next"),
+  distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   reactStrictMode: true,
   // A 40-file gallery is reviewed in pairs before the API commits a public submission.
   experimental: {proxyTimeout: 10 * 60 * 1000},

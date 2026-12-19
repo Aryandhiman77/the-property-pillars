@@ -23,7 +23,6 @@ const environment = {
   NODE_ENV: "development",
   API_PORT: apiPort,
   API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
-  NEXT_BUILD_DIR: ".next-dev",
   // Resolve shared contracts directly from TypeScript in dev; no prebuild or stale dist.
   NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --conditions=development`.trim(),
 };

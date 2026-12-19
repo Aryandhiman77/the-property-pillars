@@ -11,15 +11,14 @@ import {createRequire} from "node:module";
 import {validateNextBuild} from "./validate-next-build.mjs";
 import {parsePm2ProcessList} from "./pm2-process-list.mjs";
 
-const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),plan=process.argv.includes("--plan"),activateExisting=process.argv.includes("--activate-existing");
+const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),plan=process.argv.includes("--plan"),restartOnly=process.argv.includes("--restart-only");
 const [major,minor]=process.versions.node.split(".").map(Number);
 if(major<22 || major===22&&minor<13)throw Error("Node.js >=22.13 is required. With nvm: nvm install 24 && nvm use 24");
 const apiPort=process.env.TPP_API_PORT||"4301",webPort=process.env.TPP_WEB_PORT||"3301";
 if(!/^\d+$/.test(apiPort)||!/^\d+$/.test(webPort)||[apiPort,webPort].some(p=>Number(p)<1||Number(p)>65535))throw Error("Invalid deployment port.");
-const release=activateExisting?(await readFile(resolve(root,".deployment/active-web-build"),"utf8")).trim():".next-release-"+new Date().toISOString().replace(/[-:.TZ]/g,"");
-if(!/^\.next-release-\d+$/.test(release))throw Error("Invalid release directory");
 const environment={...process.env,NODE_ENV:"production",TPP_API_NODE_ENV:"production",API_PROXY_TARGET:"http://127.0.0.1:"+apiPort,
-  NEXT_BUILD_DIR:release,TPP_NODE_BIN:process.execPath,TPP_API_PORT:apiPort,TPP_WEB_PORT:webPort};
+  TPP_SKIP_PM2_RELOAD:"1",TPP_NODE_BIN:process.execPath,TPP_API_PORT:apiPort,TPP_WEB_PORT:webPort};
+delete environment.NEXT_BUILD_DIR;
 function run(command,args) {
   console.log("\n> "+command+" "+args.join(" "));
   if(plan)return;
@@ -46,7 +45,7 @@ if(!plan) {
   for(const file of ["backend/data/delivery-cities.json.gz","backend/data/nearby-places.json.gz","backend/data/marketplace-seed.json.gz","backend/data/marketplace-seed.manifest.json"])
     await access(resolve(root,file));
 }
-if(!activateExisting){
+if(!restartOnly){
 run("npm",["ci","--include=dev"]);
 run("npm",["run","build:shared"]);
 run("npm",["exec","--workspace=backend","--","prisma","migrate","deploy"]);
@@ -56,22 +55,13 @@ if(currentCatalogue){
   run(process.execPath,["--env-file=.env","--import","tsx","backend/scripts/seed-marketplace.mjs","--file","backend/data/current-catalogue.json.gz","--apply"]);
   run(process.execPath,["--env-file=.env","--import","tsx","backend/scripts/current-catalogue-assets.mjs","--apply"]);
 }else run("npm",["run","seed:marketplace","--workspace=backend"]);
-const tsconfigPath=resolve(root,"frontend/tsconfig.json"),originalTsconfig=await readFile(tsconfigPath,"utf8");
 run("npm",["run","build"]);
-if(!plan){
-  const before=JSON.parse(originalTsconfig),after=JSON.parse(await readFile(tsconfigPath,"utf8"));
-  const extras=(after.include??[]).filter(value=>!(before.include??[]).includes(value));
-  const expected={...after,include:before.include};
-  if(JSON.stringify(expected)===JSON.stringify(before)&&extras.every(value=>value===release+"/types/**/*.ts"))await writeFile(tsconfigPath,originalTsconfig);
-}
 }
 if(!plan) {
-  await validateNextBuild(resolve(root,"frontend",release));
+  await validateNextBuild(resolve(root,"frontend/.next"));
   const result=spawnSync("pm2",["--version"],{cwd:root,env:environment,stdio:"ignore"});
   if(result.error||result.status!==0)run("npm",["install","--global","pm2"]);
-  await mkdir(resolve(root,".deployment"),{recursive:true});
-  // The running web process keeps its old build until the new build has succeeded.
-  await writeFile(resolve(root,".deployment/active-web-build"),release+"\n");
+  await mkdir(resolve(root,".deployment/backups"),{recursive:true});
   // PM2 reload can retain the old executable after apps/* moves to frontend/backend.
   // Recreate only this application's processes if their entry point or cwd changed.
   const processes=spawnSync("pm2",["jlist"],{cwd:root,env:environment,encoding:"utf8"});
@@ -105,6 +95,6 @@ if(!plan) {
     run(process.execPath,["--env-file=.env","--import","tsx","backend/scripts/check-production-live.mjs"]);
     await unlink(liveVerification);
   }
-  console.log("\nSeed, build and PM2 reload completed. Web build: "+release);
+  console.log("\nSeed, build and PM2 reload completed. Web build: frontend/.next");
 }
 
