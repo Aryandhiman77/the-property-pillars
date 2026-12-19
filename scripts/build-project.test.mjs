@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildProject} from "./build-project.mjs";
+import {buildProject,selectBuildNode} from "./build-project.mjs";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),require=createRequire(import.meta.url);
 const entries=[
@@ -65,4 +65,10 @@ test("a same-named PM2 app in another checkout is never restarted",async()=>{
   const {calls,execute}=harness({items});
   await assert.rejects(buildProject({root,target:"frontend",platform:"linux",environment:{},execute,validate:async()=>{}}),/another project folder/);
   assert.ok(!calls.some(call=>call.args[0]==="startOrReload"||call.args[0]==="delete"));
+});
+test("an older SSH shell reuses the project's supported PM2 Node without changing the server default",()=>{
+  const runtime=resolve(root,"runtime/node24");
+  const node=selectBuildNode([{name:"propertypillars-web",pm2_env:{exec_interpreter:runtime}}],()=>({status:0,stdout:"v24.13.0\n"}),"20.20.0");
+  assert.equal(node,runtime);
+  assert.throws(()=>selectBuildNode([],()=>({status:0}),"20.20.0"),/Node >=22.13/);
 });
