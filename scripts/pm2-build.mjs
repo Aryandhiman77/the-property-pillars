@@ -38,7 +38,7 @@ export async function reloadBuiltApps(root, target, entries, environment, execut
   };
   for (const name of names) {
     const entry = entries.find(item => item.name === name), current = entry.pm2_env;
-    if (current.pm_cwd !== expected[name].cwd || current.pm_exec_path !== expected[name].script) {
+    if (current.pm_cwd !== expected[name].cwd || current.pm_exec_path !== expected[name].script || current.exec_interpreter !== (environment.TPP_NODE_BIN || process.execPath)) {
       const backup = resolve(root,".deployment/backups");
       await mkdir(backup,{recursive:true});
       await writeFile(resolve(backup,name+"-before-path-fix.json"),JSON.stringify(entry),{mode:0o600});

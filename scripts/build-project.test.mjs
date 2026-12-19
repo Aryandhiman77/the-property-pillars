@@ -7,8 +7,8 @@ import {buildProject} from "./build-project.mjs";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),require=createRequire(import.meta.url);
 const entries=[
-  {name:"propertypillars-api",pm2_env:{pm_cwd:resolve(root,"backend"),pm_exec_path:resolve(root,"backend/dist/server.js"),API_PORT:"4317"}},
-  {name:"propertypillars-web",pm2_env:{pm_cwd:resolve(root,"frontend"),pm_exec_path:require.resolve("next/dist/bin/next"),PORT:"3317",NEXT_BUILD_DIR:".next-release-old"}},
+  {name:"propertypillars-api",pm2_env:{pm_cwd:resolve(root,"backend"),pm_exec_path:resolve(root,"backend/dist/server.js"),exec_interpreter:process.execPath,API_PORT:"4317"}},
+  {name:"propertypillars-web",pm2_env:{pm_cwd:resolve(root,"frontend"),pm_exec_path:require.resolve("next/dist/bin/next"),exec_interpreter:process.execPath,PORT:"3317",NEXT_BUILD_DIR:".next-release-old"}},
   {name:"unrelated-app",pm2_env:{pm_cwd:"/another-project"}},
 ];
 function harness({items=entries,failBuild=false}={}) {
