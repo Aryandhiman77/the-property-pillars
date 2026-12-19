@@ -326,7 +326,7 @@ export function ProfileInput({
     );
   }
   return (
-    <div id={"profile-field-" + name} tabIndex={-1} className={styles.field} data-rows={f.kind==="rows"||undefined} data-cover={f.key==="cover"||undefined} data-inline-action={endAdornment?true:undefined}>
+    <div id={"profile-field-" + name} tabIndex={-1} className={styles.field} data-incomplete={Boolean(error)||undefined} data-rows={f.kind==="rows"||undefined} data-cover={f.key==="cover"||undefined} data-inline-action={endAdornment?true:undefined}>
       <div className={styles.fieldLabel}><label htmlFor={id}>
         {f.label}
         {f.required ? <b aria-label="required"> *</b> : <small> (optional)</small>}

@@ -6,6 +6,7 @@ import Image from "next/image";
 import {useNow, useTranslations} from "next-intl";
 import {lowestHomeLoanOffer} from "@/config/home-loan-rates";
 import styles from "./home-loan-hero.module.css";
+import {scrollToLoanSection} from "./loan-navigation";
 
 export function HomeLoanHero() {
   const t = useTranslations("Site");
@@ -15,7 +16,7 @@ export function HomeLoanHero() {
     {icon: Percent, title: t("loanHeroCompareLabel"), hint: t("loanHeroCompareHint"), href: "#bank-offers"},
     {icon: Headphones, title: t("loanHeroHelp"), hint: t("loanHeroHelpHint"), href: "#loan-enquiry"},
   ];
-  return <header className={styles.hero} aria-labelledby="home-loan-title">
+  return <header className={styles.hero} aria-labelledby="home-loan-title" onClick={event=>{const anchor=event.target instanceof Element?event.target.closest('a[href="#eligibility"]'):null;if(anchor&&scrollToLoanSection("eligibility"))event.preventDefault();}}>
     <div className={styles.visual}>
       <Image src="/images/banners/home-loan-courtyard.webp" alt="" fill priority sizes="(max-width: 760px) 100vw, 56vw" />
       {lowest && <a className={styles.rate} href="#bank-offers">

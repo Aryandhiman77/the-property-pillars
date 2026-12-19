@@ -31,8 +31,8 @@ export function buyerSummary(collections: WorkspaceCollection[], now: Date) {
 type Summary = ReturnType<typeof buyerSummary>;
 type BuyerProps = {summary: Summary; name: string; locale: string; onView: (view: string) => void};
 
-export function BuyerIdentity({summary, name, avatar, ready, onView, close, roleLabel = "Buyer / Tenant"}: Omit<BuyerProps, "locale"> & {
-  avatar: ReactNode; ready: boolean; close: ReactNode; roleLabel?: string;
+export function BuyerIdentity({summary, name, avatar, ready, onView, close, roleLabel = "Buyer / Tenant",completion}: Omit<BuyerProps, "locale"> & {
+  avatar: ReactNode; ready: boolean; close: ReactNode; roleLabel?: string;completion?:number;
 }) {
   const [profile, setProfile] = useState<{location?: string; phoneVerifiedAt?: string; emailVerifiedAt?: string}>();
   useEffect(() => {
@@ -52,6 +52,7 @@ export function BuyerIdentity({summary, name, avatar, ready, onView, close, role
       {profile.phoneVerifiedAt && <span><BadgeCheck size={13} /> Mobile verified</span>}
       {profile.emailVerifiedAt && <span><BadgeCheck size={13} /> Email verified</span>}
     </div>}
+    {completion!==undefined&&<button type="button" className={styles.profileCompletion} onClick={()=>onView("profile")} aria-label={`Profile ${completion}% complete. Open profile`}><span>Profile completion<strong>{completion}%</strong></span><progress value={completion} max={100}/><small>{completion===100?"View your profile":"Complete your profile"} →</small></button>}
     <div className={styles.miniStats}>{[
       ["Saved", summary.saved.length, "savedProperties"], ["Visits", summary.visits.length, "visits"], ["Loans", summary.loans.length, "loanInquiries"],
     ].map(([label, count, view]) => <button type="button" key={view} onClick={() => onView(String(view))}><strong>{ready ? count : "—"}</strong>{label}</button>)}</div>

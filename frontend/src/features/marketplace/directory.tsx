@@ -45,6 +45,8 @@ import {BuildingMaterials} from "@/features/home/building-materials";
 import {MaterialProductCard} from "@/features/materials/product-card";
 import {MaterialProductDetails} from "@/features/materials/product-details";
 import {MaterialFilters} from "@/features/materials/material-filters";
+import {JobCard} from "@/features/jobs/job-card";
+import {JobDetails} from "@/features/jobs/job-details";
 import {materialSearchKeys,multiMaterialFilters} from "@/features/home/material-search-params";
 import {LoanCalculator} from "./loan-calculator";
 import {Share2, ArrowRight} from "lucide-react";
@@ -60,6 +62,7 @@ import {PropertyReport, ReportProblem} from "./property-report";
 import {SavePropertyHeart} from "./property-shortlist";
 import {directoryLocationParams, directorySupportsCountry} from "./directory-request";
 import {ListingViewToggle} from "./listing-view-toggle";
+import {useMobileListView} from "./use-mobile-list-view";
 import {useListingQuery} from "./use-listing-query";
 import {readDirectoryNavigation} from "./directory-navigation";
 import {pushListingUrl,replaceListingUrl} from "@/lib/listing-navigation";
@@ -586,6 +589,7 @@ export const ListingCard=memo(function ListingCard({item, kind, locale, row = fa
   const {countryOptions} = useSiteLocation();
   const property = kind === "properties";
   if (kind === "materials") return <MaterialProductCard item={item} locale={locale} listView={listView} draftMedia={draftMedia}/>;
+  if (kind === "jobs") return <JobCard item={item} locale={locale} listView={listView} draft={Boolean(draftMedia)}/>;
   if (kind === "workers"&&!draftMedia) return <WorkerCard item={item} locale={locale} listView={listView}/>;
   if (kind === "professionals"&&!draftMedia) return <ProfessionalCard item={item} locale={locale} listView={listView}/>;
   if (kind === "dealers") {
@@ -616,10 +620,7 @@ export const ListingCard=memo(function ListingCard({item, kind, locale, row = fa
   const slug = item.id;
   const href = draftMedia ? "#" : kind==="workers"&&typeof item.data.advertiserId==="string"?`${localePrefix(locale)}/advertisers/${encodeURIComponent(item.data.advertiserId)}`:`${localePrefix(locale)}/${kind}/${encodeURIComponent(slug)}`;
   const cardFacts = row && !property ? listingFacts(item, kind, locale, countryName(item.data.countryCode, countryOptions)) : [];
-  const featuredFacts = kind === "jobs" ? ["Employer", "Employment type", "Work mode", "Salary range", "Experience"] : undefined;
-  const highlights = (featuredFacts
-    ? featuredFacts.flatMap(label => cardFacts.filter(([name]) => name === label))
-      : cardFacts).filter(([,value]) => value).slice(0, 5);
+  const highlights = cardFacts.filter(([,value]) => value).slice(0, 5);
   if (row && kind === "professionals") {
     const portfolio = images.filter(url => !isVideo(url));
     const experience = item.data.yearsExperience;
@@ -896,6 +897,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   interestSession.current = session;
   const [attempt, setAttempt] = useState(0);
   const [gridView, setGridView] = useState(initialNavigation.grid);
+  useMobileListView(setGridView,Boolean(selected));
   const [query, setQuery] = useState(initialNavigation.keyword);
   const [searchedKeyword, setSearchedKeyword] = useState(initialNavigation.keyword.trim());
   useEffect(()=>{const search=(event:Event)=>{setQuery(String((event as CustomEvent).detail??""));setPage(1);};window.addEventListener("tpp:listing-search",search);return()=>window.removeEventListener("tpp:listing-search",search);},[]);
@@ -966,7 +968,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
     const multiFilters:readonly string[] = kind === "dealers" ? multiDealerFilters : kind === "materials" ? multiMaterialFilters : multiPropertyFilters;
     for (const [key, value] of Object.entries({city: searchedCity, q: searchedKeyword, intent, country, category, type: propertyType,
       ...Object.fromEntries((kind === "dealers" ? dealerSearchKeys : kind === "materials" ? materialSearchKeys : propertySearchKeys).filter(key=>!multiFilters.includes(key)).map((key) => [key, apply.get(key) ?? ""])),
-      page: page > 1 ? String(page) : "", view:gridView?'':'list',sort: (propertyResults || kind === "dealers" || kind === "materials" || kind === "workers") && sort !== "match" ? sort : ""})) {
+      page: page > 1 ? String(page) : "", view:gridView?'grid':'list',sort: (propertyResults || kind === "dealers" || kind === "materials" || kind === "workers") && sort !== "match" ? sort : ""})) {
       if (!value) url.searchParams.delete(key);
       else if (url.searchParams.get(key) !== value) url.searchParams.set(key, value);
     }
@@ -1131,7 +1133,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
             : <Link className={styles.secondaryButton} href={prefix + "/dashboard"}>{t("openWorkspace")}<ArrowUpRight size={16} aria-hidden="true" /></Link>}
         </div>
       ) : selected ? (
-        kind === "properties" ? <PropertyDetail key={matches[0].id} item={matches[0]} locale={locale} /> : kind==="materials"?<MaterialProductDetails key={matches[0].id} item={matches[0]} locale={locale}/>:<ListingDetails item={matches[0]} kind={kind} locale={locale} />
+        kind === "properties" ? <PropertyDetail key={matches[0].id} item={matches[0]} locale={locale} /> : kind==="materials"?<MaterialProductDetails key={matches[0].id} item={matches[0]} locale={locale}/>:kind==="jobs"?<JobDetails key={matches[0].id} item={matches[0]} locale={locale}/>:<ListingDetails item={matches[0]} kind={kind} locale={locale} />
       ) : (
         <div data-grid={gridView || undefined} className={`${styles.resultsList} ${gridView ? design.propGrid : ""}`}>
           {matches.map((item) => <ListingCard key={item.id} item={item} kind={kind} locale={locale} row listView={!gridView} />)}

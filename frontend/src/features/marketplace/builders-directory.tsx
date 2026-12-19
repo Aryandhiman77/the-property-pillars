@@ -11,6 +11,7 @@ import {useListingQuery} from "./use-listing-query";
 import {FilterContainer} from "./filter-container";
 import {ListingGridSkeleton} from "./listing-grid-skeleton";
 import {ListingViewToggle} from "./listing-view-toggle";
+import {useMobileListView} from "./use-mobile-list-view";
 import {imageSource} from "@/lib/image-source";
 import styles from "./builders-directory.module.css";
 type Builder=FeaturedCard&{id:string;featured:boolean;coverUrl?:string;coverFallbackUrl?:string;count:number};
@@ -18,7 +19,8 @@ type Result={items:Builder[];total:number;page:number;pageSize:number};
 export function BuildersDirectory({locale}:{locale:string}){
  const route=useSearchParams(),{place}=useSiteLocation();
  const [query,setQuery]=useState(route.get("q")??""),[term,setTerm]=useState(query),[page,setPage]=useState(Math.max(1,Number(route.get("page"))||1)),[featured,setFeatured]=useState(route.get("featured")==="1"),[verified,setVerified]=useState(route.get("verified")==="1"),[grid,setGrid]=useState(route.get("view")!=="list");
- useEffect(()=>{const url=new URL(window.location.href);for(const [key,value]of Object.entries({q:query,page:page>1?String(page):"",featured:featured?"1":"",verified:verified?"1":"",view:grid?"":"list"})){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}if(url.href!==window.location.href)window.history.replaceState(window.history.state,"",url);},[query,page,featured,verified,grid]);
+ useMobileListView(setGrid);
+ useEffect(()=>{const url=new URL(window.location.href);for(const [key,value]of Object.entries({q:query,page:page>1?String(page):"",featured:featured?"1":"",verified:verified?"1":"",view:grid?"grid":"list"})){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}if(url.href!==window.location.href)window.history.replaceState(window.history.state,"",url);},[query,page,featured,verified,grid]);
  useEffect(()=>{const timer=setTimeout(()=>setTerm(query.trim()),250);return()=>clearTimeout(timer);},[query]);
  useEffect(()=>{const search=(event:Event)=>{setQuery(String((event as CustomEvent).detail??""));setPage(1);};window.addEventListener("tpp:listing-search",search);return()=>window.removeEventListener("tpp:listing-search",search);},[]);
  useEffect(()=>{window.dispatchEvent(new CustomEvent("tpp:listing-search-state",{detail:query}));},[query]);

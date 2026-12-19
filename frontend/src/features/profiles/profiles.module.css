@@ -288,6 +288,14 @@
 .panel .actions>button[type=submit]:hover {background:#103b4b}
 .panel .actions>button[value=continue] {background:var(--dashboard-surface-alt,#eaf3f6);color:var(--profile-ink);border:1px solid #b8cfd7}
 .verificationActions {display:flex;flex-wrap:wrap;margin-block-start:12px}
+.panel .workerListingActions{position:sticky;bottom:0;z-index:25;display:flex;align-items:center;gap:10px;margin-block-start:20px;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--profile-line,#d8e2e5);background:var(--dashboard-surface,#fff);box-shadow:0 -6px 14px #15344708}
+.workerListingActions>small{color:var(--dashboard-muted,#526176);font-size:12px}.workerListingActions>[role=alert]{flex-basis:100%;color:var(--dashboard-danger-text,#aa253a)}
+.panel[data-profile-role=BLUE_COLLAR_WORKER] .progressRail h4,.panel[data-profile-role=BLUE_COLLAR_WORKER] .progressRail>div>strong{color:var(--dashboard-danger-text,#a9283b)}
+.panel[data-profile-role=BLUE_COLLAR_WORKER] .progressRail button{color:var(--dashboard-danger-text,#a9283b);background:var(--dashboard-danger-bg,#fff0f1);border:1px solid #e6b8c1}
+.panel[data-profile-role=BLUE_COLLAR_WORKER] .field[data-incomplete]>label,.panel[data-profile-role=BLUE_COLLAR_WORKER] .field[data-incomplete] .fieldLabel label,.panel[data-profile-role=BLUE_COLLAR_WORKER] .field[data-incomplete]>small{color:var(--dashboard-danger-text,#a9283b)}
+.panel[data-profile-role=BLUE_COLLAR_WORKER] .field[data-incomplete] :is(.workerRateControl,:global(.MuiInputBase-root),[role=combobox]){border-color:var(--dashboard-danger-text,#a9283b)}
+.incompleteAddress [aria-label="My addresses"]{border:1px solid #dba7b2!important;border-radius:10px;padding:12px}.incompleteAddress h3{color:var(--dashboard-danger-text,#a9283b)}
+@media(max-width:640px){.panel .workerListingActions{padding-inline:12px;margin-inline:-12px}.panel .workerListingActions>.verificationSubmit{flex:1;width:100%;min-height:44px}.workerListingActions>small{flex-basis:100%}}
 .panel .verificationSubmit {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:9px 16px;border:1px solid var(--dashboard-brand-line,#42616d);border-radius:8px;background:var(--profile-brand,#18475a);color:#fff;font-size:12px;font-weight:650;line-height:1.5;text-transform:none;box-shadow:none}
 .panel .verificationSubmit:hover:not(:disabled) {background:#103b4b}
 .panel .verificationSubmit:disabled {background:var(--dashboard-surface-alt,#eaf3f6);color:var(--dashboard-muted,#526176);opacity:1}

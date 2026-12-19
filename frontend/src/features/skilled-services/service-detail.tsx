@@ -22,10 +22,11 @@ import {WorkerRecommendations} from "./worker-discovery";
 import {WorkerContactActions} from "./worker-contact-actions";
 import {capabilities} from "./request-service";
 import {liveTrackingGpsPolicy,type GpsPolicy} from "./gps";
-import {serviceLabel,serviceDate} from "./service-display";
+import {canCancelService,serviceLabel,serviceDate} from "./service-display";
 import {WorkerAcceptanceLocation,type AcceptanceLocation} from "./worker-acceptance-location";
 import {WorkerServiceWorkspace} from "./worker-service-workspace";
 import {CustomerServiceWorkspace} from "./customer-service-workspace";
+import {WorkerRequestOverview} from "./worker-request-overview";
 export {serviceLabel,serviceDate} from "./service-display";
 const date = serviceDate;
 function ServiceProgress({service:s}:{service:SkilledService}){
@@ -62,7 +63,7 @@ export function ServiceDetail({
         ? "accept"
         : initialAction === "reject" && s.permissions.reject
           ? "reject"
-          : initialAction === "cancel" && s.permissions.cancel
+          : initialAction === "cancel" && canCancelService(s)
             ? "cancel"
             : null,
     ),
@@ -232,7 +233,7 @@ export function ServiceDetail({
   const destination = s.destination;
   return (
     <div className={css.root}>
-      {worker&&s.mode==="INSTANT"&&!s.contactOnly&&s.status!=="PENDING" ? <WorkerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} code={code} onCode={setCode} onStart={()=>void startThisService()} onCancel={()=>setConfirm("cancel")} onComplete={()=>void act("complete",{code})} back={back}/> : !worker&&!admin&&s.mode==="INSTANT"&&!s.contactOnly ? <CustomerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} otp={otp} onReveal={regenerate=>void reveal(regenerate)} onCopy={()=>{if(!otp?.code)return;if(!navigator.clipboard){setError("Copy is unavailable. Read the completion code from this screen.");return;}void navigator.clipboard.writeText(otp.code).catch(()=>setError("Copy is unavailable. Read the completion code from this screen."));}} onCancel={()=>setConfirm("cancel")} stars={stars} onStars={setStars} review={review} onReview={setReview} onSubmitReview={event=>void submitReview(event)} back={back}/> : <>
+      {worker&&s.status==="PENDING" ? <WorkerRequestOverview service={s} connected={connected} busy={busy} error={error} locale={locale} onAccept={()=>setConfirm("accept")} onReject={()=>setConfirm("reject")} back={back}/> : worker&&s.mode==="INSTANT"&&!s.contactOnly ? <WorkerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} code={code} onCode={setCode} onStart={()=>void startThisService()} onCancel={()=>setConfirm("cancel")} onComplete={()=>void act("complete",{code})} back={back}/> : !worker&&!admin&&s.mode==="INSTANT"&&!s.contactOnly ? <CustomerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} otp={otp} onReveal={regenerate=>void reveal(regenerate)} onCopy={()=>{if(!otp?.code)return;if(!navigator.clipboard){setError("Copy is unavailable. Read the completion code from this screen.");return;}void navigator.clipboard.writeText(otp.code).catch(()=>setError("Copy is unavailable. Read the completion code from this screen."));}} onCancel={()=>setConfirm("cancel")} stars={stars} onStars={setStars} review={review} onReview={setReview} onSubmitReview={event=>void submitReview(event)} back={back}/> : <>
       <header className={css.head}>
         <div>
           <button type="button" className={css.secondary} onClick={back}>
@@ -458,7 +459,7 @@ export function ServiceDetail({
           {(s.permissions.accept ||
             s.permissions.reject ||
             s.permissions.progress ||
-            s.permissions.cancel ||
+            canCancelService(s) ||
             s.permissions.changeMode) && (
             <section className={css.panel}>
               <h2>Service actions</h2>
@@ -516,7 +517,7 @@ export function ServiceDetail({
                     : "Choose instant service"}
                 </button>
               )}
-              {s.permissions.cancel && (
+              {canCancelService(s) && (
                 <button
                   type="button"
                   className={css.danger}

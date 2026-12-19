@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+
 import {
   localePrefix,
   type SkilledService,
@@ -9,7 +9,7 @@ import {
 } from "@the-property-pillar/contracts";
 import type { AuthSession } from "@/features/auth/types";
 import { apiRequest } from "@/lib/api/client";
-import { imageSource } from "@/lib/image-source";
+
 import {
   useListingSearch,
   updateListingSearch,
@@ -17,9 +17,12 @@ import {
 } from "@/features/marketplace/use-listing-search";
 import { useServiceSocket, serviceRefreshEvent } from "./realtime";
 import { ServiceDetail, serviceLabel } from "./service-detail";
-import { ServiceDates } from "./service-dates";
-import { ServiceArrivalSummary } from "./tracking-view";
+
+
 import css from "./services.module.css";
+import {Search} from "lucide-react";
+import {ServiceRequestCard} from "./service-request-card";
+import ui from "./service-request-ui.module.css";
 type Page = {
   items: SkilledService[];
   page: number;
@@ -73,7 +76,7 @@ export function ServiceRequestsDashboard({
     [reviews, setReviews] = useState<Review[]>([]),
     [reason, setReason] = useState("");
   const sequence = useRef(0),
-    { connected, socket } = useServiceSocket(session);
+    { connected } = useServiceSocket(session);
   const allowed =
       admin ||
       worker ||
@@ -206,10 +209,10 @@ export function ServiceRequestsDashboard({
       ? "Service Requests"
       : "My Service Requests";
   return (
-    <section className={css.root}>
-      <header className={css.head}>
+    <section className={`${css.root} ${ui.surface}`}>
+      <header className={ui.listHeading}>
         <div>
-          <h1>{title}</h1>
+          <div className={ui.headingLine}><h1>{title}</h1><span className={ui.connection}><i data-live={connected}/>{connected?"Live connected":"Connecting live updates"}</span></div>
           <p className={css.muted}>
             {admin
               ? "Operational service activity, delivery failures and review moderation."
@@ -227,11 +230,6 @@ export function ServiceRequestsDashboard({
           </Link>
         )}
       </header>
-      <p className={css.small}>
-        {connected
-          ? "Live updates connected"
-          : "Connecting live updates. Request history is saved securely."}
-      </p>
       {admin && summary && (
         <>
           <div className={css.summaryGrid}>
@@ -353,53 +351,9 @@ export function ServiceRequestsDashboard({
         </div>
       ) : (
         <>
-          <div className={css.toolbar}>
-            <label className={css.field} style={{ width: "100%" }}>
-              Search service requests
-              <input
-                placeholder="Worker, customer or requested service"
-                defaultValue={search.get("serviceSearch") || ""}
-                onChange={(event) =>
-                  updateListingSearch({
-                    serviceSearch: event.target.value,
-                    servicePage: "",
-                  })
-                }
-              />
-            </label>
-            <div className={css.tabs} aria-label="Service request filters">
-              {[
-                ["ALL", "All Requests"],
-                ["PENDING", "Pending"],
-                ["ACCEPTED", "Accepted"],
-                ["EN_ROUTE", "On the Way"],
-                ["ARRIVED", "Arrived"],
-                ["COMPLETED", "Completed"],
-                ["CANCELLED", "Cancelled"],
-                ["REJECTED", "Rejected"],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={status === value}
-                  onClick={() =>
-                    updateListingSearch({
-                      serviceStatus: value === "ALL" ? "" : value,
-                      servicePage: "",
-                    })
-                  }
-                >
-                  {label}
-                  {data?.counts
-                    ? " (" +
-                      (value === "ALL"
-                        ? Object.values(data.counts).reduce((a, b) => a + b, 0)
-                        : (data.counts[value] ?? 0)) +
-                      ")"
-                    : ""}
-                </button>
-              ))}
-            </div>
+          <div className={ui.toolbar}>
+            <label className={ui.search}><Search size={19}/><input aria-label="Search service requests" placeholder="Search requests" defaultValue={search.get("serviceSearch")||""} onChange={event=>updateListingSearch({serviceSearch:event.target.value,servicePage:""})}/></label>
+            <div className={ui.tabs} aria-label="Service request filters">{[["ALL","All"],["PENDING","Pending"],["ACCEPTED","Accepted"],["EN_ROUTE","On the way"],["ARRIVED","Arrived"],["COMPLETED","Completed"],["CANCELLED","Cancelled"],["REJECTED","Rejected"]].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} onClick={()=>updateListingSearch({serviceStatus:value==="ALL"?"":value,servicePage:""})}>{label}{data?.counts?" ("+(value==="ALL"?Object.values(data.counts).reduce((a,b)=>a+b,0):(data.counts[value]??0))+")":""}</button>)}</div>
           </div>
           {error && (
             <p role="alert" className={css.error}>
@@ -423,113 +377,7 @@ export function ServiceRequestsDashboard({
               </p>
             </div>
           ) : (
-            <div className={css.grid}>
-              {data.items.map((item) => {
-                const personName = worker
-                  ? item.requester.name
-                  : item.worker.name;
-                const photo = worker
-                  ? undefined
-                  : imageSource(item.worker.photo);
-                return (
-                  <article key={item.id} className={css.card}>
-                    <div className={css.identity}>
-                      {photo ? (
-                        <Image
-                          src={photo}
-                          alt={personName}
-                          width={48}
-                          height={48}
-                          unoptimized
-                          className={css.avatar}
-                        />
-                      ) : (
-                        <span className={css.avatar}>
-                          {personName.slice(0, 1)}
-                        </span>
-                      )}
-                      <div>
-                        <h3>{personName}</h3>
-                        <p className={css.muted}>{item.category}</p>
-                      </div>
-                    </div>
-                    <div className={css.actions}>
-                      <span className={css.badge} data-status={item.status}>
-                        {serviceLabel(item.status)}
-                      </span>
-                      <span className={css.small}>
-                        {item.mode === "INSTANT"
-                          ? "Instant service"
-                          : "Normal request"}
-                      </span>
-                    </div>
-                    <div>
-                      <strong>{item.workType}</strong>
-                      <p>{item.description}</p>
-                      <p>
-                        {item.locality}, {item.city}
-                      </p>
-                      <ServiceDates
-                        service={item}
-                        serverNow={data.serverTimestamp}
-                      />
-                      {(item.permissions.track || item.permissions.share) &&
-                        item.status !== "ARRIVED" && (
-                          <ServiceArrivalSummary
-                            service={item}
-                            socket={socket}
-                            workerView={worker}
-                          />
-                        )}
-                    </div>
-                    <div className={css.actions}>
-                      <button
-                        type="button"
-                        className={css.primary}
-                        onClick={() =>
-                          updateListingSearch(
-                            { service: item.id, serviceAction: "" },
-                            true,
-                          )
-                        }
-                      >
-                        {item.permissions.track
-                          ? "Track Service"
-                          : item.review.eligible
-                            ? "Write a Review"
-                            : "View Details"}
-                      </button>
-                      {(["accept", "reject", "cancel"] as const)
-                        .filter((action) => item.permissions[action])
-                        .map((action) => (
-                          <button
-                            type="button"
-                            key={action}
-                            className={
-                              action === "cancel" ? css.danger : css.secondary
-                            }
-                            onClick={() =>
-                              updateListingSearch(
-                                { service: item.id, serviceAction: action },
-                                true,
-                              )
-                            }
-                          >
-                            {action === "accept"
-                              ? "Accept Request"
-                              : action === "reject"
-                                ? "Reject Request"
-                                : "Cancel Service"}
-                          </button>
-                        ))}
-                      {item.review.submitted && (
-                        <span className={css.small}>Review Submitted</span>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            <div className={ui.requests}>{data.items.map(item=><ServiceRequestCard key={item.id} service={item} worker={worker} serverNow={data.serverTimestamp} onOpen={action=>updateListingSearch({service:item.id,serviceAction:action||""},true)}/>)}</div>
           )}
           {data && data.total > data.pageSize && (
             <nav className={css.pager} aria-label="Service request pages">

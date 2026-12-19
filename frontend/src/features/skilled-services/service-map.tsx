@@ -293,7 +293,7 @@ export function ServiceMap({
             source: "service-route",
             layout: { "line-cap": "round", "line-join": "round" },
             paint: {
-              "line-color": "#2674db",
+              "line-color": "#008b88",
               "line-width": 5,
               "line-opacity": 0.85,
             },

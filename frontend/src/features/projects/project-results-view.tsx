@@ -10,7 +10,8 @@ import styles from "./projects.module.css";
 
 export function ProjectResultsView({total, children}: {total: number; children: ReactNode}) {
   const search=useListingSearch(),grid=search.get('view')!=='list';
-  const setGrid=(value:boolean)=>updateListingSearch({view:value?'':'list'});
+  const setGrid=(value:boolean)=>updateListingSearch({view:value?'grid':'list'});
+  useLayoutEffect(()=>{if(!new URLSearchParams(window.location.search).has('view')&&matchMedia('(max-width:900px)').matches)updateListingSearch({view:'list'});},[]);
   useLayoutEffect(()=>{window.dispatchEvent(new Event(listingNavigationEvent));},[]);
   return <>
     <div className={design.toolbar}><strong role="status">{total} matching projects</strong>

@@ -1,3 +1,5 @@
+import type {SkilledService} from "@the-property-pillar/contracts";
+export const canCancelService=(service:SkilledService)=>service.permissions.cancel&&["ACCEPTED","EN_ROUTE","ARRIVED"].includes(service.status);
 export const serviceLabel = (status: string) =>
   status === "EN_ROUTE"
     ? "On the Way"

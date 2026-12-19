@@ -101,6 +101,7 @@ import {MyEnquiries} from "./my-enquiries";
 import {SavedJobs} from "../profiles/saved-jobs";
 import {AccountProfile} from "./account-profile";
 import styles from "./dashboard.module.css";
+import {useWorkerCompletion} from "@/features/profiles/completion-state";
 
 const websiteSubmissions = new Set(["properties", "propertyInquiries", "materialRfqs", "serviceInquiries", "grievances", "loanInquiries"]);
 
@@ -243,6 +244,7 @@ type WorkspaceDashboardProps = {
 function WorkspaceDashboard({locale, initialView, initialRecord, session, logoutError, onLogout, onProfileSaved, onSessionExpired, signingOut, theme, onToggleTheme}: WorkspaceDashboardProps) {
   const t = useTranslations("Site");
   const config = getRoleConfig(session.role);
+  const workerCompletion=useWorkerCompletion(session.userId??session.sessionId,session.role==="BLUE_COLLAR_WORKER");
   const inbox = useNotifications();
   const isAdmin = session.role === "ADMIN";
   const memberMenu = session.role === "ADMIN" ? [] : profileMenu[session.role];
@@ -485,7 +487,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
           <MuiButton aria-label="Close menu" className={styles.mobileClose} onClick={closeMenu} ref={closeMenuButtonRef} type="button"><X size={19} /></MuiButton>
         </div>}
 
-        {!buyerAccount && <div className={styles.roleSignature}>
+        {session.role==="BLUE_COLLAR_WORKER"?<button type="button" className={`${styles.roleSignature} ${styles.workerProfileCard}`} onClick={()=>setActiveView("profile")} aria-label={workerCompletion?`Worker profile ${workerCompletion.percentage}% complete. Open profile`:"Open worker profile"}><span><config.icon size={19}/></span><div><small>Account</small><strong>{config.shortLabel}</strong>{workerCompletion&&<><small>{workerCompletion.percentage}% profile complete</small><progress value={workerCompletion.percentage} max={100}/></>}</div><ChevronRight size={16}/></button>:!buyerAccount && <div className={styles.roleSignature}>
           <span><config.icon size={19} /></span>
           <div><small>Account</small><strong>{config.shortLabel}</strong></div>
         </div>}

@@ -10,6 +10,7 @@ export const AccountStepContext = createContext<{
   canContinue?:boolean;
   role?:string;
   completion?:number;
+  missingRequired?:string[];
   contactFields?:ReactNode;
   whatsapp?:{number:string;sameAsMobile:boolean|null;error?:string;choose:(same:boolean,phone:string)=>void;change:(number:string)=>void};
 } | null>(null);

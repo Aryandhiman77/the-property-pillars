@@ -71,11 +71,16 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
   const [pastTop,setPastTop]=useState(false);
   useEffect(()=>{
     setScrollingUp(false);setSearchFocused(false);setPastTop(window.scrollY>80);
-    let previous=window.scrollY,frame=0;
-    const update=()=>{frame=0;const current=Math.max(0,window.scrollY),delta=current-previous;setPastTop(current>80);if(Math.abs(delta)<8)return;previous=current;if(current<10)setScrollingUp(false);else setScrollingUp(delta<0);};
+    const header=document.querySelector<HTMLElement>('.market-header');
+    let baseline=header?.offsetHeight??0,previous=window.scrollY,frame=0;
+    // Scroll anchoring adjusts scrollY when our header collapses. Remove that height change
+    // from the measurement so it cannot reverse direction and reopen the same header.
+    const update=()=>{frame=0;const raw=Math.max(0,window.scrollY),current=Math.max(0,raw-((header?.offsetHeight??baseline)-baseline)),delta=current-previous;setPastTop(value=>raw<10?false:value?current>65:current>95);if(Math.abs(delta)<8)return;previous=current;if(raw<10)setScrollingUp(false);else setScrollingUp(delta<0);};
+    const resize=()=>{baseline=header?.offsetHeight??0;previous=window.scrollY;};
     const scroll=()=>{if(!frame)frame=requestAnimationFrame(update);};
     window.addEventListener("scroll",scroll,{passive:true});
-    return()=>{cancelAnimationFrame(frame);window.removeEventListener("scroll",scroll);};
+    window.addEventListener("resize",resize);
+    return()=>{cancelAnimationFrame(frame);window.removeEventListener("scroll",scroll);window.removeEventListener("resize",resize);};
   },[pathname]);
   const searchSlot = useRef<HTMLDivElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -113,7 +118,7 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
       </div>
   );
 
-  return <AppBar data-desktop-bar-hidden={pastTop&&!scrollingUp||undefined} data-category-icons-hidden={categoryPage&&((pastTop&&!scrollingUp)||searchOpen||searchFocused)||undefined} data-listing-page={listingPage||undefined} data-listing-scrolled={!navigationState.pending&&listingPage&&shiftedFilters.shifted||undefined} component="header" color="inherit" elevation={0} position="sticky" className={"market-header" + (home ? " market-header-home" : "")}>
+  return <AppBar data-home-search-hidden={home&&pastTop&&!scrollingUp&&!searchFocused||undefined} data-desktop-bar-hidden={pastTop&&!scrollingUp||undefined} data-category-icons-hidden={categoryPage&&((pastTop&&!scrollingUp)||searchOpen||searchFocused)||undefined} data-listing-page={listingPage||undefined} data-listing-scrolled={!navigationState.pending&&listingPage&&shiftedFilters.shifted||undefined} component="header" color="inherit" elevation={0} position="sticky" className={"market-header" + (home ? " market-header-home" : "")}>
     <ArticleHeader locale={locale} readerNavigation={<MarketplaceNavigation locale={locale} compact />}>{navigation}</ArticleHeader>
     {home&&homeSearchScrolled&&<Link className="market-home-header-search market-width" {...mobileSearch}><Search size={18}/><span>Search marketplace</span></Link>}
     <div className="market-desktop-section-navigation"><SectionNavigation locale={locale} links={sectionLinks.map(([path,key])=>({path,label:t(key)}))}/></div>

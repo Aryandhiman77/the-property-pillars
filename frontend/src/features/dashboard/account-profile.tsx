@@ -78,6 +78,13 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
     .filter(([key, value]) => value !== before[key as keyof typeof before])
     .map(([key, value]) => [key, value || null]));
   const accountDirty=Object.keys(changes).length>0;
+  const worker=profile.role==="BLUE_COLLAR_WORKER";
+  const fieldErrors:Record<string,string>={
+    ...(worker&&draft.fullName.trim().length<2?{fullName:"Enter your full name."}:{}),
+    ...(worker&&!draft.phone.trim()?{phone:"Add your mobile number."}:{}),
+    ...Object.fromEntries(Object.entries(errors).filter(([,message])=>Boolean(message))),
+  };
+  const missingAddress=worker&&Boolean(step?.missingRequired?.includes("My addresses"));
   const reportAccountDirty=step?.accountDirtyChanged;
   useEffect(()=>{
     reportAccountDirty?.(accountDirty);
@@ -171,8 +178,8 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
           <FieldError id={`${id}-logoUrl`} message={errors.logoUrl} />
         </div>
         <label className={styles.field} id="account-field-name">
-          <span>Full name</span><MaterialInput {...inputState(errors, id, "fullName")} placeholder="Enter your full name" autoComplete="name" maxLength={100} required value={draft.fullName} onChange={(event) => update("fullName", event.target.value)} />
-          <FieldError id={`${id}-fullName`} message={errors.fullName} />
+          <span>Full name</span><MaterialInput {...inputState(fieldErrors, id, "fullName")} placeholder="Enter your full name" autoComplete="name" maxLength={100} required value={draft.fullName} onChange={(event) => update("fullName", event.target.value)} />
+          <FieldError id={`${id}-fullName`} message={fieldErrors.fullName} />
         </label>
         <div className={styles.field} id="account-field-email"><label>Email address<MaterialInput name="email" type="email" value={emailAddress} placeholder="Enter your email" readOnly={Boolean(profile.emailVerifiedAt)} onChange={event=>setEmailAddress(event.target.value)} /></label>
           {profile.emailVerifiedAt ? <small>Verified email address</small> : <>
@@ -180,8 +187,8 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
           </>}
         </div>
         <div className={styles.field} id="account-field-phone"><label htmlFor={`${id}-phone-input`}>Mobile number</label>
-          <PhoneInput {...inputState(errors, id, "phone")} name="phone" id={`${id}-phone-input`} value={draft.phone} placeholder="Mobile number" onChange={(value) => update("phone", value)} />
-          <FieldError id={`${id}-phone`} message={errors.phone} />
+          <PhoneInput {...inputState(fieldErrors, id, "phone")} name="phone" id={`${id}-phone-input`} value={draft.phone} placeholder="Mobile number" onChange={(value) => update("phone", value)} />
+          <FieldError id={`${id}-phone`} message={fieldErrors.phone} />
           {(!profile.phoneVerifiedAt || draft.phone !== profile.phone) &&
             <MuiButton type="button" className={styles.profileActionButton} onClick={() => void verifyNumber()}><Smartphone size={15} aria-hidden="true"/>{needsReverification || (profile.phone && draft.phone !== profile.phone) ? "Reverify mobile number" : "Verify mobile number"}</MuiButton>}
           {profile.phoneVerifiedAt && draft.phone === profile.phone && <small>Verified mobile number</small>}
@@ -194,7 +201,7 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
         </label>
         {profile.role==="BUYER"&&<div id="buyer-preferences" className={styles.wideField}><h2>Preferences</h2>{step?.whatsapp&&<WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone}/>}</div>}
         {step && <div className={styles.wideField}>{step.afterAbout}</div>}
-        <div className={styles.wideField}><MyAddresses/></div>
+        <div className={`${styles.wideField} ${missingAddress?profileStyles.incompleteAddress:""}`} data-required-incomplete={missingAddress||undefined}><MyAddresses/>{missingAddress&&<small className={styles.fieldError}>Complete your address, postal code and map pin.</small>}</div>
         <div className={`${styles.wideField} ${styles.profileActions} ${step ? profileStyles.actions : ""}`}>
           <UploadProgress progress={media.progress} />
           <MuiButton variant="contained" className={step ? profileStyles.primary : styles.primaryButton} type="submit" disabled={saving || (!Object.keys(changes).length && !step?.dirty)}>

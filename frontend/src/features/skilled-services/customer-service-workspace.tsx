@@ -285,10 +285,11 @@ export function CustomerServiceWorkspace({
             <h3>Service activity</h3>
             <ol className={styles.activity}>
               {s.history.map((entry, index) => (
-                <li key={entry.at + index}>
+                <li key={entry.at + index} data-done="true">
                   <span
                     className={styles.activityDot}
                     data-current={index === s.history.length - 1}
+                    data-done="true"
                   />
                   <strong>{serviceLabel(entry.status)}</strong>
                   <time dateTime={entry.at}>{serviceDate(entry.at)}</time>
@@ -469,7 +470,7 @@ export function CustomerServiceWorkspace({
               )}
             </section>
           )}
-          {s.permissions.cancel && (
+          {s.permissions.cancel && active && (
             <section className={styles.card}>
               <h2>Service actions</h2>
               <button

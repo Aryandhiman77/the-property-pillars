@@ -667,6 +667,9 @@
   border-color: #10a435;
   background: #10a435;
 }
+.activity li[data-done="true"]:before{background:#10a435}
+.activityDot[data-done="true"]{border-color:#10a435;background:#10a435}
+.progress li[data-done="true"]:not([data-connected="true"]):after{background:#d4dce1}
 .activity li > p {
   grid-column: 2/-1;
   font-size: 11px;
@@ -936,6 +939,19 @@
 .route [aria-label="Live service tracking map"] {
   height: 248px;
 }
+.verticalProgress.verticalProgress{display:grid;gap:0;padding:0;border:0;background:none;margin:0;border-radius:0}
+.verticalProgress.verticalProgress li{display:flex;flex-direction:row;align-items:flex-start;text-align:start;gap:15px;min-height:54px;padding:5px 10px;box-sizing:border-box;font-size:14px;line-height:1.4;flex:none}
+.verticalProgress.verticalProgress li:not(:last-child)::after{position:absolute;inset-inline-start:20px;inset-inline-end:auto;top:28px;bottom:-3px;width:2px;height:auto;min-width:0;margin:0}
+.verticalProgress.verticalProgress li:last-child{min-height:38px}
+.verticalProgress.verticalProgress .stepDot{width:21px;height:21px;box-sizing:border-box;position:relative;z-index:1;background:var(--dashboard-surface,#fff)}
+.verticalProgress.verticalProgress li[data-done=true] .stepDot{background:#079e3e;border-color:#079e3e}
+.verticalProgress.verticalProgress li>span:last-of-type{white-space:normal;font-weight:550}
+.verticalProgress.verticalProgress li[data-done=true]>span:last-of-type{font-weight:700}
+.verticalProgress.verticalProgress time{font-size:11px;font-weight:400;color:#748095;margin-top:4px}
+.verticalProgress.verticalProgress li[data-awaiting=true]{background:linear-gradient(90deg,#fff5db,#fff7e3);border-radius:8px;min-height:40px;margin:0 0 6px;color:#815000;align-items:center;font-weight:700}
+.verticalProgress.verticalProgress li[data-awaiting=true] .stepDot{background:#d59516;border-color:#f1bf58;box-shadow:0 0 0 3px #ffedb9}
+.verticalProgress.verticalProgress li[data-awaiting=true]::after{top:31px;bottom:-10px}
+@media(max-width:640px){.verticalProgress.verticalProgress li{font-size:13px;min-height:49px;gap:14px}.verticalProgress.verticalProgress time{font-size:11px}.verticalProgress.verticalProgress li[data-awaiting=true]{min-height:36px}.verticalProgress.verticalProgress li:last-child{min-height:30px}}
 @media (max-width: 550px) {
   .route [aria-label="Live service tracking map"] {
     height: 285px;

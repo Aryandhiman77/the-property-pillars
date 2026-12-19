@@ -23,6 +23,7 @@ import {
   type Option,
 } from "./controls";
 import styles from "./profiles.module.css";
+import {profileCompletionEvent} from "./completion-state";
 import {googleMapsPinUrl, LocationAccuracyError, preciseLocation, type PreciseLocation} from "@/features/location/precise-location";
 
 function ProgressRail({completion, jump, busy = false}: {completion: Completion; jump: (group: string,label: string) => void; busy?: boolean}) {
@@ -250,6 +251,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
   const [confirmedLocationLink,setConfirmedLocationLink]=useState("");
   const [locationVersion,setLocationVersion]=useState(0);
   const [submitting, setSubmitting] = useState(false);
+  useEffect(()=>{if(p?.role==="BLUE_COLLAR_WORKER")window.dispatchEvent(new CustomEvent(profileCompletionEvent,{detail:{role:p.role,completion:p.completion}}));},[p?.role,p?.completion]);
   const [publicationError,setPublicationError]=useState("");
   const [accountDirty,setAccountDirty]=useState(false);
   const [error, setError] = useState(""),
@@ -502,20 +504,25 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
     return fresh;
   }
   const renderField=(f: typeof roleSections[Profile["role"]][number]["fields"][number],endAdornment?:ReactNode)=><ProfileInput
-    key={f.key} field={{...f,required:profileFieldRequired(f,values,[...p.selected,...opts])}} values={values} profile={{...p,selected:[...p.selected,...opts]}} error={p.role==="BLUE_COLLAR_WORKER"&&["workerAddress","googleMapsUrl"].includes(f.key)?[errors.workerAddress,errors.googleMapsUrl].filter(Boolean).join(" "):errors[f.key]}
+    key={f.key} field={{...f,required:profileFieldRequired(f,values,[...p.selected,...opts])}} values={values} profile={{...p,selected:[...p.selected,...opts]}} error={p.role==="BLUE_COLLAR_WORKER"&&["workerAddress","googleMapsUrl"].includes(f.key)?[errors.workerAddress,errors.googleMapsUrl].filter(Boolean).join(" "):workerErrors[f.key]??errors[f.key]}
     onOption={option=>setOpts(old=>[...old.filter(item=>item.id!==option.id),option])}
     endAdornment={endAdornment}
     change={change} upload={upload} pendingFiles={pendingFiles}
     stageFile={(path,file)=>setPendingFiles(current=>({...current,[path]:file}))}/>;
   const roleAccount = index===0&&Boolean(section);
   const worker=p.role==="BLUE_COLLAR_WORKER";
+  const workerErrors:Record<string,string>={...errors};
+  if(worker)for(const field of sections.flatMap(step=>step.section?.fields??[])){
+    const value=values[field.key];
+    if(profileFieldRequired(field,values,[...p.selected,...opts])&&(value==null||typeof value==="string"&&!value.trim()||Array.isArray(value)&&!value.length))workerErrors[field.key]||=`Complete ${field.label.toLowerCase()}.`;
+  }
   const editingWorkerLocation=worker&&Boolean(locationDraft||String(values.googleMapsUrl??"")!==confirmedLocationLink);
   const whatsappPreference=section?.fields.some(field=>field.key==="useMobileForWhatsapp");
   const ready =
     p.completion.percentage === 100 &&
     p.verification!=="SUSPENDED";
   return (
-    <section ref={editor} className={styles.panel} data-profile-role={p.role} aria-label="Role profile">
+    <section ref={editor} className={styles.panel} data-profile-role={p.role} data-worker-ready={worker&&ready||undefined} aria-label="Role profile">
       <div className={styles.profileLayout}><div className={styles.profileMain}>
       <header className={styles.editorHeader}><div className={styles.editorIcon}>{p.role==="BUILDER"?<Building2 size={23}/>:<UserRound size={23}/>}</div><div><h2>
         {p.role === "BLUE_COLLAR_WORKER"
@@ -550,12 +557,13 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       <div id="profile-account" hidden={index !== 0}>
         <AccountStepContext.Provider value={roleAccount ? {
           role:p.role,completion:p.completion.percentage,
+          missingRequired:worker?p.completion.incompleteSections.flatMap(group=>group.missing):undefined,
           hideLocation:["VENDOR","PROFESSIONAL","BLUE_COLLAR_WORKER"].includes(p.role),
           canContinue:sections.length>1,
           contactFields:worker?section!.fields.filter(field=>field.key==="whatsapp").map(field=>renderField(field)):undefined,
           afterAbout:<>
             {worker&&<section aria-label="Work and rate"><h3>Work and rate</h3><div className={styles.fields}>
-              {section!.fields.filter(field=>["trade","rate"].includes(field.key)).map(field=>field.key==="rate"?<WorkerRate key="rate" values={values} errors={errors} change={change}/>:renderField(field))}
+              {section!.fields.filter(field=>["trade","rate"].includes(field.key)).map(field=>field.key==="rate"?<WorkerRate key="rate" values={values} errors={workerErrors} change={change}/>:renderField(field))}
             </div></section>}
             {!worker&&section!.fields.some(field=>field.key==="googleMapsUrl")&&<AddressSearch locationOnly resolveAddress={!worker}
               editablePinLink={worker ? String(values.googleMapsUrl ?? "") : undefined}
@@ -668,7 +676,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
         </div>
       </form>}
       {ready && !["BUYER","OWNER"].includes(p.role) && (
-        <div className={styles.verificationActions}>
+        <div className={`${styles.verificationActions} ${worker?styles.workerListingActions:""}`} aria-label={worker?"Profile listing actions":undefined}>
         <MuiButton type="button" variant="contained" className={styles.verificationSubmit}
           startIcon={submitting ? <LoaderCircle size={17} className={styles.verificationSpinner} aria-hidden="true"/> :worker?<Globe size={17} aria-hidden="true"/>: <ShieldCheck size={17} aria-hidden="true"/>}
           disabled={busy || hasUnsavedChanges || Boolean(worker&&(p.listing?.listed||accountDirty))} aria-busy={submitting}
@@ -699,6 +707,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
         >
           {worker?(submitting?"Checking profile…":p.listing?.listed?"Profile listed":"List my profile"):(submitting?"Submitting…":"Check my profile")}
         </MuiButton>
+        {worker&&(hasUnsavedChanges||accountDirty)&&<small>Save your changes before listing your profile.</small>}
         {publicationError&&<p role="alert">{publicationError}</p>}
         </div>
       )}

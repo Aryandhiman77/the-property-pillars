@@ -4,7 +4,8 @@ import MuiButton from "@mui/material/Button";
 import { createPortal } from "react-dom";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import {localePrefix} from "@the-property-pillar/contracts";
 import { ArrowRight, Bell, Check, CheckCheck, Phone, X } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 import { adminStatusLabel } from "@/features/admin";
@@ -128,6 +129,7 @@ export function useNotifications(enabled = true) {
     sequence.current++;
     setReadById((current) => ({ ...current, [id]: readAt }));
     setUnread((entries) => entries.filter((entry) => entry.id !== id));
+    window.dispatchEvent(new Event(notificationRefreshEvent));
     void refresh();
     return readAt;
   }
@@ -141,6 +143,7 @@ export function useNotifications(enabled = true) {
       ...Object.fromEntries(all.map((entry) => [entry.id, readAt])),
     }));
     await refresh();
+    window.dispatchEvent(new Event(notificationRefreshEvent));
   }
   return {
     unread,
@@ -163,6 +166,7 @@ function NotificationRow({
   onRead: (entry: NotificationEntry) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const locale=useLocale();
   const [error, setError] = useState(false);
   return (
     <li
@@ -184,7 +188,7 @@ function NotificationRow({
         {entry.serviceId && (
           <a
             href={
-              "?view=skilled-services&service=" +
+              localePrefix(locale)+"/dashboard?view=skilled-services&service=" +
               encodeURIComponent(entry.serviceId)
             }
           >
@@ -287,6 +291,9 @@ export function NotificationDropdown({
   const popup = useRef<HTMLElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dragStart=useRef<number|null>(null);
+  const [drag,setDrag]=useState(0);
+  useEffect(()=>{if(!open){dragStart.current=null;setDrag(0);}},[open]);
   useEffect(() => {
     if (!open) return;
     const handleOutside = (event: PointerEvent) => {
@@ -352,7 +359,13 @@ export function NotificationDropdown({
               className={styles.notificationPopup}
               id="dashboard-unread"
               data-motion="popover"
+              style={drag?{transform:`translateY(${drag}px)`,transition:"none",animation:"none"}:undefined}
             >
+              <button type="button" className={styles.notificationHandle} aria-label="Drag down to close notifications"
+                onPointerDown={event=>{dragStart.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}}
+                onPointerMove={event=>{if(dragStart.current!==null)setDrag(Math.max(0,event.clientY-dragStart.current));}}
+                onPointerUp={event=>{const distance=dragStart.current===null?0:event.clientY-dragStart.current;dragStart.current=null;setDrag(0);if(distance>80)setOpen(false);}}
+                onPointerCancel={()=>{dragStart.current=null;setDrag(0);}} onKeyDown={event=>{if(["ArrowDown","Escape","Enter"," "].includes(event.key)){event.preventDefault();setOpen(false);}}}><span/></button>
               <header>
                 <div>
                   <strong>{t("notifications")}</strong>
@@ -480,6 +493,7 @@ export function NotificationsPage({
   const [cursor, setCursor] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [markingAll,setMarkingAll]=useState(false),[markAllFailed,setMarkAllFailed]=useState(false);
 
   const load = useCallback(async (after?: string) => {
     setPending(true);
@@ -502,6 +516,7 @@ export function NotificationsPage({
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(()=>{if(inbox.all.length)setEntries(current=>[...new Map([...current,...inbox.all].map(entry=>[entry.id,entry])).values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)));},[inbox.all]);
   return (
     <section>
       {!embedded && <div className={styles.pageHeading}>
@@ -511,6 +526,8 @@ export function NotificationsPage({
         </div>
       </div>}
       <div className={styles.panel}>
+        <div className={styles.notificationTabs}><strong>{inbox.unreadCount} unread</strong><button type="button" disabled={markingAll||!inbox.unreadCount} onClick={async()=>{setMarkingAll(true);setMarkAllFailed(false);try{await inbox.markAllRead();setEntries(current=>current.map(entry=>({...entry,readAt:entry.readAt||new Date().toISOString()})));}catch{setMarkAllFailed(true);}finally{setMarkingAll(false);}}}>Mark all as read</button></div>
+        {markAllFailed&&<p role="alert">Could not mark notifications as read. Please retry.</p>}
         <ul className={styles.notificationList}>
           {entries.map((entry) => (
             <NotificationRow

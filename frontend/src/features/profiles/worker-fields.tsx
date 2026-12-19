@@ -32,6 +32,7 @@ export function WorkerRate({
     <div
       className={`${styles.field} ${styles.workerRate}`}
       id="profile-field-rate"
+      data-incomplete={Boolean(error)||undefined}
     >
       <label htmlFor="worker-rate">
         Rate amount <span aria-hidden="true">*</span>

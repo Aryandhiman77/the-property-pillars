@@ -35,11 +35,20 @@ export function FilterContainer({count = 0, reset, resetHref, children, classNam
   useEffect(()=>{
     if(!mobile)return;
     const open=()=>{setOpened(true);dialog.current?.showModal();};
-    const observer=new IntersectionObserver(([entry])=>window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:true,shifted:!entry.isIntersecting&&entry.boundingClientRect.bottom<=120,count}})),{rootMargin:"-120px 0px 0px 0px"});
     const controls=document.querySelector("[data-listing-controls]")??trigger.current;
+    let frame=0,shifted=false;
+    const publish=()=>window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:true,shifted,count}}));
+    // Showing the header search changes its height. Keep a wider return threshold
+    // so that layout change cannot immediately move the controls across the same edge.
+    const update=()=>{frame=0;if(!controls)return;const bottom=controls.getBoundingClientRect().bottom;const next=shifted?bottom<200:bottom<=120;if(next!==shifted){shifted=next;publish();}};
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+    const observer=new ResizeObserver(schedule);
     if(controls)observer.observe(controls);
+    const header=document.querySelector(".market-header");if(header)observer.observe(header);
+    publish();update();
+    window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule);
     window.addEventListener("tpp:open-listing-filters",open);
-    return()=>{observer.disconnect();window.removeEventListener("tpp:open-listing-filters",open);window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:false,shifted:false,count:0}}));};
+    return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);window.removeEventListener("tpp:open-listing-filters",open);window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:false,shifted:false,count:0}}));};
   },[mobile,count]);
   const content = <div ref={panel} className={`${className} ${styles.panel}`} data-filter-container>
     <header className={styles.heading}><strong><SlidersHorizontal size={15} aria-hidden="true"/>{title}{count > 0 && <small>({count})</small>}</strong>

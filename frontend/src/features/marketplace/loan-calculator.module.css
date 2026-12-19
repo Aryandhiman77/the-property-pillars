@@ -8,6 +8,7 @@
   box-shadow: 0 12px 32px rgb(37 70 52 / 6%);
   color: var(--market-ink);
 }
+@media(max-width:680px){.calculator.calculator{width:100%;max-width:none;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;margin-inline:0;padding-inline:0}}
 
 .overview {
   display: grid;

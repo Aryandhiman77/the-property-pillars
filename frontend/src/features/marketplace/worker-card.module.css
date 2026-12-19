@@ -7,6 +7,8 @@
 @media(max-width:700px){.call,.hire{min-height:42px}.phone button{min-height:28px}}
 :global([data-theme=dark]) .rate,:global([data-theme=dark]) .headerTrade,:global([data-theme=dark]) .trade{background:#4d3d22;color:#f6dda4}
 @media(prefers-reduced-motion:reduce){.card,.call,.hire{transition:none}.card:hover{transform:none}.skeleton{animation:none}}
+.card[data-view=list]{width:100%;height:auto}
+@media(max-width:700px){.card[data-view=list]{grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;min-height:0;gap:8px 12px}.card[data-view=list] .avatarArea{grid-area:1/1/3/2}.card[data-view=list] .avatar{width:60px;height:60px}.card[data-view=list] .identity{grid-area:1/2/2/-1}.card[data-view=list] .rate{grid-area:2/2/3/-1;justify-self:start;text-align:start;max-width:none}.card[data-view=list] .about{grid-area:3/1/4/-1}.card[data-view=list] .details{grid-area:4/1/5/-1}.card[data-view=list] .contactArea{grid-area:5/1/6/-1}.card[data-view=list] .about p{-webkit-line-clamp:2}}
 @container worker-card (max-width:320px){
  .identity{grid-area:1/2/2/-1}.identity h2{overflow-wrap:break-word}
  .rate{grid-area:2/2/3/-1}

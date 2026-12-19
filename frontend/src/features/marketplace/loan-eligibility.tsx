@@ -26,7 +26,7 @@ function estimate(age: number, endAge: number, income: number, commitments: numb
   return {months, payment, principal, total, interest: total - principal, rate, share, endAge};
 }
 
-export function LoanEligibility({locale}: {locale: string}) {
+export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:string}) {
   const [type, setType] = useState<LoanType>("Home");
   const [endAge, setEndAge] = useState(60);
   const [rate, setRate] = useState("8.5");
@@ -44,9 +44,9 @@ export function LoanEligibility({locale}: {locale: string}) {
   const amount = money.format(Math.round(result.principal));
   const fieldSlots = {input: {disableUnderline: true}, inputLabel: {shrink: true}};
   const selectSlots = {...fieldSlots, select: {native: true}};
-  return <section id="eligibility" className={`${styles.panel} ${styles.eligibility}`} aria-labelledby="eligibility-title">
+  return <section id={id} className={`${styles.panel} ${styles.eligibility}`} aria-labelledby={`${id}-title`}>
     <form className={styles.inputs} onSubmit={calculate} onChange={() => setChanged(true)}>
-      <h2 id="eligibility-title">Check Your Loan Eligibility</h2>
+      <h2 id={`${id}-title`}>Check Your Loan Eligibility</h2>
       <div className={styles.pair}>
         <TextField variant="filled" label="Age" name="age" type="number" defaultValue="30" required
           slotProps={{...fieldSlots, htmlInput: {min: 18, max: 100}}} />

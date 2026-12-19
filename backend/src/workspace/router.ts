@@ -38,6 +38,7 @@ import {ensureCatalog} from "../profiles/masters.js";
 import {recordPropertyPost} from "../billing/listing-plans.js";
 import {workspacePrisma} from "./db.js";
 import {resolveJobLocation} from "./job-location.js";
+import {similarJobs} from "./similar-jobs.js";
 import {findDeliveryCities, getDeliveryCity} from "../locations/delivery-cities.js";
 import {prepareMaterialData, quotingRfqStatuses, vendorRfqIds} from "./material-matching.js";
 import {applyCatalogLocation, defaultListingCountry, listingCountry, listingCurrency, validateListingPostalCode} from "./listing-geography.js";
@@ -1387,6 +1388,17 @@ router.get(["/public/dealers", "/public/dealers/search"], asyncRoute(async (req,
   const query = dealerQuery.parse(req.query), tenantId = await publicTenantId(req);
   sendSuccess(res, tenantId ? await searchDealers(tenantId, query, req.path.endsWith("/search"))
     : req.path.endsWith("/search") ? {items: [], related: [], total: 0, page: query.page, pageSize: 20} : []);
+}));
+
+router.get("/public/jobs/:id/similar",asyncRoute(async(req,res)=>{
+  const tenantId=await publicTenantId(req);
+  const items=tenantId?await similarJobs(tenantId,routeParam(req.params.id,"id")):null;
+  if(!items)throw new WorkspaceHttpError(404,"Job not available.");
+  sendSuccess(res,items.map(item=>{
+    const data=publicDataFor(collectionConfigs.jobs,asJsonObject(item.data));
+    data.acceptingApplications=jobAcceptsApplications(data);
+    return {id:item.id,title:item.title,status:item.status,description:item.description,data};
+  }));
 }));
 
 router.get(["/public/workers","/public/workers/search"],asyncRoute(async(req,res)=>{

@@ -42,6 +42,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { localePrefix } from "@the-property-pillar/contracts";
 import { HomeLoanMarquee } from "./home-loan-marquee";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import {scrollToLoanSection} from "./loan-navigation";
 
 const fields = {
   principalAmount: { label: "loanAmount", ...principalRange, step: 1 },
@@ -93,7 +95,7 @@ export function LoanCalculator({
   headingAs: Heading = "h2",
   amount,
   initialRange,
-  homepage = false,
+  homepage: homePage = false,
   showBankOffers = true,
 }: {
   locale: string;
@@ -104,6 +106,8 @@ export function LoanCalculator({
   showBankOffers?: boolean;
 }) {
   const t = useTranslations("Site");
+  const mobile=useMediaQuery("(max-width:680px)");
+  const homepage=homePage||mobile;
   const id = useId();
   const [loan, setLoan] = useState(() => ({
     ...initialLoan,
@@ -114,6 +118,7 @@ export function LoanCalculator({
   const [drafts, setDrafts] = useState<Partial<Record<LoanField, string>>>({});
   const { currency } = useLocationCurrency();
   const [plannerTab, setPlannerTab] = useState<"emi" | "eligibility">("emi");
+  const showEligibility=()=>{setPlannerTab("eligibility");requestAnimationFrame(()=>scrollToLoanSection("emi-calculator"));};
   const [showSchedule, setShowSchedule] = useState(false);
   const [period, setPeriod] = useState<"yearly" | "monthly">("yearly");
 
@@ -194,6 +199,7 @@ export function LoanCalculator({
       <div
         className={`${styles.calculator} ${homepage ? styles.homeCalculator : styles.financeCalculator}`}
         id="emi-calculator"
+        data-loan-page={!homePage||undefined}
         data-planner-tab={homepage ? plannerTab : undefined}
       >
         {homepage && (
@@ -212,7 +218,7 @@ export function LoanCalculator({
                 <button
                   role="tab"
                   aria-selected={plannerTab === "eligibility"}
-                  onClick={() => setPlannerTab("eligibility")}
+                  onClick={showEligibility}
                 >
                   Eligibility
                 </button>
@@ -220,7 +226,7 @@ export function LoanCalculator({
             </header>
             {plannerTab === "eligibility" && (
               <div className={styles.mobileEligibility}>
-                <LoanEligibility locale={locale} />
+                <LoanEligibility locale={locale} id={`${id}-eligibility`} />
               </div>
             )}
           </>
@@ -566,7 +572,7 @@ export function LoanCalculator({
             <button
               type="button"
               className={styles.mobileEligibilityCta}
-              onClick={() => setPlannerTab("eligibility")}
+              onClick={showEligibility}
             >
               Check loan eligibility <ArrowRight size={16} />
             </button>
@@ -585,7 +591,7 @@ export function LoanCalculator({
         </div>
         {!homepage && <HomeLoanMarquee />}
       </div>
-      {!homepage && showBankOffers && (
+      {!homePage && showBankOffers && (
         <BankOfferComparison
           principal={currency === "INR" ? loan.principalAmount : undefined}
         />

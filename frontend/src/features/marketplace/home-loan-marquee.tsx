@@ -7,7 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {useLocale, useNow, useTranslations} from "next-intl";
 import {useEffect, useId, useRef, useState} from "react";
-import {bankHomeLoans} from "@/config/home-loan-banks";
+import {scrollToLoanSection} from "./loan-navigation";
 import {homeLoanOffers, offerExpired, ratesReviewedOn} from "@/config/home-loan-rates";
 import styles from "./home-loan-marquee.module.css";
 
@@ -81,7 +81,7 @@ export function HomeLoanMarquee() {
         <h3 id={id}>{t("compareHomeLoanRates", {count: homeLoanOffers.length})}</h3>
         <p>{t("bankRatesChecked", {date: date.format(new Date(ratesReviewedOn))})}</p>
       </div>
-      <Link className={styles.action} href={`${localePrefix(locale)}/finance-services#eligibility`}>{t("checkLoanEligibility")} <ArrowUpRight size={14} /></Link>
+      <Link className={styles.action} href={`${localePrefix(locale)}/finance-services#eligibility`} onClick={event=>{if(scrollToLoanSection("eligibility"))event.preventDefault();}}>{t("checkLoanEligibility")} <ArrowUpRight size={14} /></Link>
     </header>
     <p className={styles.hint}>{t("bankMarqueeHint")}</p>
     <div ref={viewport} className={styles.viewport} dir="ltr"
@@ -97,7 +97,6 @@ export function HomeLoanMarquee() {
         {(reducedMotion ? [false] : [false, true]).map(copy =>
           <ul className={styles.group} key={String(copy)} ref={copy ? undefined : firstGroup} aria-hidden={copy || undefined}>
             {homeLoanOffers.map(bank => {
-              const logo = bankHomeLoans.find(item => item.name === bank.name);
               const expired = offerExpired(bank.validThrough, now);
               return <li key={bank.name} className={styles.card}>
                 <a className={styles.apply} href={bank.loanPageUrl ?? bank.applyUrl} tabIndex={copy ? -1 : undefined}
@@ -111,9 +110,7 @@ export function HomeLoanMarquee() {
                     }, 1200);
                   }}
                   onPointerLeave={cancelOpen} onClick={cancelOpen} onContextMenu={cancelOpen}>
-                  <span className={styles.name} lang="en">{logo
-                    ? <Image src={`/images/banks/${logo.id}.webp`} alt={bank.name} width={logo.width} height={logo.height} unoptimized />
-                    : bank.name}</span>
+                  <span className={styles.name} lang="en"><Image src={bank.logo} alt={bank.name} width={120} height={30} unoptimized /></span>
                   <strong className={styles.rate}>{expired ? t("checkBankRate") : <>{bank.rate} <small>p.a.</small></>}</strong>
                   <span className={styles.terms} lang="en">{bank.terms}</span>
                   <span className={styles.action}>{t("applyWithBank")} <ArrowUpRight aria-hidden="true" size={14} /></span>
