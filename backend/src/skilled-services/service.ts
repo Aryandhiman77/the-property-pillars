@@ -549,7 +549,7 @@ export async function serviceSnapshot(
       cancel: (customer || worker) && (pending || active),
       progress: worker && active,
       otp: customer && active && completionCodeReady(s),
-      complete: worker && active,
+      complete: worker && s.status === "ARRIVED",
       track: customer && active && s.mode === "INSTANT",
       share:
         worker &&
@@ -846,7 +846,7 @@ export async function completeService(
     if (session.role !== "BLUE_COLLAR_WORKER" || s.workerId !== session.userId)
       throw missing();
     if (s.status === "COMPLETED") return { completed: true };
-    if (!activeStatuses.includes(s.status) || s.otpUsedAt) throw conflict();
+    if (s.status !== "ARRIVED" || s.otpUsedAt) throw conflict();
     if(!completionCodeReady(s))return {error:"The completion code becomes available to the customer after arrival."};
     if (
       !s.otpExpiresAt ||

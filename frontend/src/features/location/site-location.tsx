@@ -1,8 +1,6 @@
 "use client";
 
-import { localePrefix } from "@the-property-pillar/contracts";
-import { MaterialInput, MaterialSelect } from "@/components/ui/material-fields";
-import MuiButton from "@mui/material/Button";
+import {SiteLocationPicker} from "./site-location-picker";
 
 import {
   createContext,
@@ -11,13 +9,9 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from "react";
-import { ChevronDown, LocateFixed, MapPin, Search, X } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
 import { countryName, listingCountries } from "@/config/listing-geography";
-import { useTranslations } from "next-intl";
 import { apiRequest } from "@/lib/api/client";
 import {
   acquireServiceLocation,
@@ -34,7 +28,6 @@ import {
   type LocationAddressDraft,
   readGuestLocationAddress,
 } from "./location-address";
-import {scopedLocationHref} from "./discovery-location";
 
 export type Place = {
   addressId?: string;
@@ -366,232 +359,4 @@ export function useSiteLocation() {
   return useContext(LocationContext);
 }
 
-export function SiteLocationLabel({ locale }: { locale: string }) {
-  const t = useTranslations("Site");
-  const {
-    place,
-    status,
-    locationMessage,
-    locate,
-    selectPlace,
-    countryOptions,
-    addressCandidate,
-    setAddressCandidate,
-  } = useSiteLocation();
-  const router = useRouter();
-  const pathname = usePathname();
-  const directory = [
-    "workers",
-    "properties",
-    "materials",
-    "dealers",
-    "professionals",
-    "jobs",
-    "projects",
-  ].find(
-    (kind) => pathname.replace(/\/$/, "") === `${localePrefix(locale)}/${kind}`,
-  );
-  const menu = useRef<HTMLDetailsElement>(null);
-  const [opened, setOpened] = useState(false);
-  const name = [
-    ...new Set(
-      [
-        place?.city || place?.county || place?.state,
-        countryName(place?.countryCode, countryOptions) || place?.country,
-      ].filter(Boolean),
-    ),
-  ].join(", ");
-  const hasPoint =
-    typeof place?.latitude === "number" && typeof place.longitude === "number";
-  const approximate =
-    hasPoint &&
-    typeof place?.accuracy === "number" &&
-    place.accuracy > siteAddressAccuracy;
-  const label = name
-    ? approximate
-      ? `≈ ${name}`
-      : name
-    : hasPoint
-      ? "Location detected"
-      : status === "loading"
-        ? t("findingLocation")
-        : status === "denied"
-          ? "Location blocked"
-          : status === "unavailable"
-            ? "Location unavailable"
-            : t("chooseLocation");
-  const message =
-    locationMessage ||
-    (!name && hasPoint
-      ? "Your position was detected, but its address name is unavailable. Enter your city and locality below."
-      : "");
-
-  function close() {
-    if (menu.current) menu.current.open = false;
-  }
-
-  useEffect(() => {
-    if (!opened) return;
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !menu.current?.contains(event.target))
-        close();
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        close();
-        menu.current?.querySelector("summary")?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [opened]);
-
-  function browse(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const country = String(form.get("country") ?? "");
-    const city = String(form.get("city") ?? "").trim();
-    const area = String(form.get("locality") ?? "").trim();
-    const sameCity = Boolean(
-      place?.city &&
-      city.toLowerCase() === place.city.toLowerCase() &&
-      country === place.countryCode,
-    );
-    const next:Place={
-      ...(sameCity
-        ? {
-            latitude: place?.latitude,
-            longitude: place?.longitude,
-            accuracy: place?.accuracy,
-            deviceAt: place?.deviceAt,
-            county: place?.county,
-          }
-        : {}),
-      city,
-      area,
-      state: sameCity ? (place?.state ?? "") : "",
-      countryCode: country || undefined,
-      source: "MANUAL",
-      updatedAt: Date.now(),
-    };
-    selectPlace(next);
-    if (sameCity && addressCandidate)
-      setAddressCandidate({
-        ...addressCandidate,
-        addressLine2: area,
-        city,
-        countryCode: country,
-      });
-    if (menu.current) menu.current.open = false;
-    if (!directory)
-      router.push(
-        scopedLocationHref(`${localePrefix(locale)}/properties`,next),
-      );
-  }
-
-  return (
-    <details
-      className="market-popover market-location-menu"
-      name="marketplace-header-menus"
-      ref={menu}
-      onToggle={(event) => setOpened(event.currentTarget.open)}
-    >
-      <summary
-        className="market-location"
-        title={message ? `${label}. ${message}` : label}
-        data-location-status={status}
-        data-location-accuracy={place?.accuracy}
-        aria-label={`${t("chooseLocation")} · ${label}`}
-      >
-        <MapPin size={16} aria-hidden="true" />
-        <span aria-live="polite">{label}</span>
-        <ChevronDown size={13} aria-hidden="true" />
-      </summary>
-      {opened && (
-        <div
-          className="market-popover-menu market-location-panel"
-          data-motion="popover"
-        >
-          <div className="market-location-panel-header">
-            <strong>{t("chooseLocation")}</strong>
-            <MuiButton
-              type="button"
-              aria-label={t("close")}
-              onClick={() => {
-                close();
-                menu.current?.querySelector("summary")?.focus();
-              }}
-            >
-              <X size={18} />
-            </MuiButton>
-          </div>
-          <MuiButton
-            type="button"
-            onClick={locate}
-            disabled={status === "loading"}
-          >
-            <LocateFixed size={16} aria-hidden="true" />
-            {t("useLocation")}
-          </MuiButton>
-          {place && (
-            <MuiButton type="button" onClick={() => selectPlace(null)}>
-              Clear selected location
-            </MuiButton>
-          )}
-          {message && <p role="status">{message}</p>}
-          {approximate && (
-            <p role="status">
-              Approximate device location (±{Math.ceil(place!.accuracy!)} m).
-              Confirm your exact map pin when adding a service address.
-            </p>
-          )}
-          <form onSubmit={browse}>
-            <label>
-              {t("country")}
-              <MaterialSelect
-                name="country"
-                defaultValue={place?.countryCode ?? ""}
-              >
-                <option value="">{t("allCountries")}</option>
-                {countryOptions.map(({ label: countryLabel, value }) => (
-                  <option key={value} value={value}>
-                    {countryLabel}
-                  </option>
-                ))}
-              </MaterialSelect>
-            </label>
-            <label>
-              {t("cityArea")}
-              <MaterialInput
-                name="city"
-                defaultValue={place?.city ?? ""}
-                type="search"
-                maxLength={80}
-                placeholder={t("cityArea")}
-              />
-            </label>
-            <label>
-              Locality / neighbourhood
-              <MaterialInput
-                name="locality"
-                defaultValue={place?.area ?? ""}
-                maxLength={120}
-                placeholder="e.g. your sector or neighbourhood"
-              />
-            </label>
-            <MuiButton variant="contained" type="submit">
-              <Search size={15} aria-hidden="true" />
-              {directory === "workers"
-                ? "Find skilled workers"
-                : t("findProperty")}
-            </MuiButton>
-          </form>
-        </div>
-      )}
-    </details>
-  );
-}
+export function SiteLocationLabel({locale}:{locale:string}) { return <SiteLocationPicker locale={locale}/>; }

@@ -12,6 +12,15 @@ export const USER_ROLES = [
 
 export type UserRole = (typeof USER_ROLES)[number];
 
+/** Roles allowed to apply for and save jobs using their existing account. */
+export const jobApplicantRoles = USER_ROLES.filter((role) => role !== "BLUE_COLLAR_WORKER");
+export function canApplyForJobs(role: string | null | undefined): boolean {
+  return jobApplicantRoles.some((allowed) => allowed === role);
+}
+
+export const jobPosterRoles = ["DEALER", "BUILDER", "VENDOR", "PROFESSIONAL", "ADMIN"] as const;
+export const jobPublicationStatuses = ["DRAFT", "PUBLISHED", "PAUSED", "CLOSED", "ARCHIVED"] as const;
+
 export const leadVisitorTypes = [
   "BUYER", "OWNER", "PROFESSIONAL", "DEALER", "BLUE_COLLAR_WORKER",
   "WHITE_COLLAR_SEEKER", "MATERIALS_CUSTOMER", "BUILDER", "VENDOR", "OTHER",
@@ -300,6 +309,19 @@ export const materialCategories = [
  * Coverage checked against https://www.birlapivot.com/category and
  * https://www.moglix.com/all-categories on 2026-12-08.
  */
+export function canonicalMaterialCategory(code: string, name = "") {
+  const normalize=(value:string)=>value.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const match=(text:string)=>materialCategories.find(entry=>[entry.value,entry.label,...entry.aliases].some(value=>normalize(value)===normalize(text)));
+  return match(code)||(name?match(name):undefined);
+}
+export function materialCategoryImage(code: string, name = "") {
+  const category=canonicalMaterialCategory(code,name);
+  return "/images/material-categories/"+(category?.value??"OTHER").toLowerCase().replaceAll("_","-")+".png";
+}
+export function isMaterialCategoryImage(value: string) {
+  return materialCategories.some(category=>materialCategoryImage(category.value)===value);
+}
+
 export function searchMaterialCategories(query: string) {
   const normalize = (text: string) => text.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const term = normalize(query);
@@ -428,3 +450,5 @@ export * from "./site-pages.ts";
 export * from "./material-catalogue.ts";
 export * from "./inquiries.ts";
 export * from "./addresses.ts";
+export * from "./price-amounts.ts";
+export * from "./location-search.ts";

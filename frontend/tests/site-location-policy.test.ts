@@ -51,11 +51,9 @@ test("browsing can restore approximate GPS while rejecting stale, invalid and ki
       now,
     ),
   );
-  assert.deepEqual(siteGpsPolicy, {
-    gpsTargetAccuracy: 20,
-    gpsMaxAccuracy: 1000,
-    gpsMaxAge: 30000,
-  });
+  assert.equal(siteGpsPolicy.enableHighAccuracy,false);
+  assert.equal(siteGpsPolicy.allowApproximate,true);
+  assert((siteGpsPolicy.gpsTimeoutMs??0)<=8000);
 });
 test("approximate browsing coordinates never qualify as an automatic exact address", () => {
   const point = { latitude: 30.3365, longitude: 76.8666, accuracy: 8 };

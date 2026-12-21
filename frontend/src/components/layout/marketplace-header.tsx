@@ -13,7 +13,7 @@ import {usePostingAction} from "./posting-action";
 import {MarketplaceAccountLink} from "@/features/auth/marketplace-session";
 import {SiteLocationLabel} from "@/features/location/site-location";
 import {MarketplaceShortcuts} from "@/features/home/quick-explore";
-import {useMobileSearchLink} from "@/features/home/mobile-search-link";
+import {MobileHeaderSearch} from "./mobile-header-search";
 import {SectionNavigation} from "./section-navigation";
 import {BrandLogo} from "./brand-logo";
 import {MarketplaceNavigation} from "./marketplace-navigation";
@@ -48,13 +48,20 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
   const searchScope = Object.values(marketplaceSearchScopes).find(scope => scope.route === unlocalizedPath(displayPath).split("/")[1]);
   const searchPlaceholder = searchScope && "placeholder" in searchScope ? t(searchScope.placeholder) : t("searchPlaces");
   const home = !navigationState.pending && (pathname === prefix || pathname === prefix + "/");
-  const mobileSearch=useMobileSearchLink(locale);
   const [homeSearchScrolled,setHomeSearchScrolled]=useState(false);
   useEffect(()=>{
     if(!home){setHomeSearchScrolled(false);return;}
     const header=document.querySelector<HTMLElement>(".market-header-home");
     let frame=0;
-    const update=()=>{frame=0;const anchor=document.querySelector<HTMLElement>("[data-home-search]");if(!anchor||!header)return;mutation.disconnect();setHomeSearchScrolled(matchMedia("(max-width:900px)").matches&&anchor.getBoundingClientRect().bottom<=header.getBoundingClientRect().height);};
+    const update=()=>{
+      frame=0;
+      const anchor=document.querySelector<HTMLElement>("[data-home-search]");
+      if(!anchor||!header)return;
+      mutation.disconnect();
+      const bottom=anchor.getBoundingClientRect().bottom;
+      const boundary=header.getBoundingClientRect().bottom;
+      setHomeSearchScrolled(previous=>bottom<=boundary+(previous?12:-4));
+    };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
     const mutation=new MutationObserver(schedule);mutation.observe(document.body,{childList:true,subtree:true});
     const resize=new ResizeObserver(schedule);if(header)resize.observe(header);update();
@@ -111,6 +118,7 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
             aria-expanded={searchOpen} ref={searchButton} onClick={() => setSearchOpen(true)}><Search size={18}/></button>}
         </div>
         <div className="market-nav-actions">
+          {home&&homeSearchScrolled&&<MobileHeaderSearch locale={locale} allDevices/>}
           <LocaleMenu />
           <Link className="market-button market-post-link" href={posting.href}><Plus size={17} aria-hidden="true" />{posting.label} {posting.free && <FreeBadge />}</Link>
           <MarketplaceAccountLink locale={locale} label={t("dashboard")} header><ManualUatLink /></MarketplaceAccountLink>
@@ -120,7 +128,6 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
 
   return <AppBar data-home-search-hidden={home&&pastTop&&!scrollingUp&&!searchFocused||undefined} data-desktop-bar-hidden={pastTop&&!scrollingUp||undefined} data-category-icons-hidden={categoryPage&&((pastTop&&!scrollingUp)||searchOpen||searchFocused)||undefined} data-listing-page={listingPage||undefined} data-listing-scrolled={!navigationState.pending&&listingPage&&shiftedFilters.shifted||undefined} component="header" color="inherit" elevation={0} position="sticky" className={"market-header" + (home ? " market-header-home" : "")}>
     <ArticleHeader locale={locale} readerNavigation={<MarketplaceNavigation locale={locale} compact />}>{navigation}</ArticleHeader>
-    {home&&homeSearchScrolled&&<Link className="market-home-header-search market-width" {...mobileSearch}><Search size={18}/><span>Search marketplace</span></Link>}
     <div className="market-desktop-section-navigation"><SectionNavigation locale={locale} links={sectionLinks.map(([path,key])=>({path,label:t(key)}))}/></div>
     <div className="market-header-shortcuts"><MarketplaceShortcuts locale={locale}/></div>
   </AppBar>;

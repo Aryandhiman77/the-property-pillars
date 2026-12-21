@@ -4,6 +4,8 @@ import {useEffect, useState, type ReactNode} from "react";
 import {ChevronDown, Search} from "lucide-react";
 import {FilterContainer} from "./filter-container";
 import {apiRequest} from "@/lib/api/client";
+import {PriceAmountInput} from "@/components/ui/price-amount-input";
+import {formatCompactPrice} from "@the-property-pillar/contracts";
 import css from "./listing-results.module.css";
 
 export function SearchFacet({label, options, value, change, field, scope=""}: {label:string; options:string[]; value:string[]; change:(value:string)=>void;field?:string;scope?:string}) {
@@ -46,13 +48,12 @@ export function BudgetRange({currency,min,max,change}: {currency:string;min:stri
   const low=Number(min)/scale, high=max?Number(max)/scale:end;
   const suffix=currency==="INR"?"₹ lakh":currency;
   return <div className={css.budget}>
-    <div className={css.amounts}>{(["minPrice","maxPrice"] as const).map((key,i)=><label key={key}>{i?"Max":"Min"} price ({suffix})
-      <input type="number" min="0" step="any" inputMode="decimal" placeholder={i?"Any":"0"} value={(i?max:min)===""?"":Number(i?max:min)/scale}
-        onChange={e=>change(key,e.target.value===""?"":String(Math.round(Number(e.target.value)*scale*100)/100))}/></label>)}</div>
+    <div className={css.amounts}>{(["minPrice","maxPrice"] as const).map((key,i)=><label key={key}>{i?"Max":"Min"} price
+      <PriceAmountInput label={i?"Maximum budget":"Minimum budget"} value={i?max:min} currency={currency} placeholder={i?"Any":"0"} onChange={value=>change(key,value)}/></label>)}</div>
     <div className={css.sliders} style={{backgroundImage:`linear-gradient(to right,#dae5e5 ${low/end*100}%,#18475a ${low/end*100}%,#18475a ${high/end*100}%,#dae5e5 ${high/end*100}%)`}}>
       <input type="range" aria-label={"Minimum price in "+suffix} min={0} max={end} step="any" value={low} onChange={e=>change("minPrice",String(Math.round(Math.min(+e.target.value,high)*scale)))}/>
       <input type="range" aria-label={"Maximum price in "+suffix} min={0} max={end} step="any" value={high} onChange={e=>change("maxPrice",String(Math.round(Math.max(+e.target.value,low)*scale)))}/>
-    </div><div className={css.ends}><span>{currency==="INR"?"₹0":"0"}</span><span>{currency==="INR"?`₹${+(end/100).toFixed(2)} Cr`:end.toLocaleString("en")}</span></div>
+    </div><div className={css.ends}><span>{formatCompactPrice(0,currency)}</span><span>{formatCompactPrice(end*scale,currency)}</span></div>
   </div>;
 }
 

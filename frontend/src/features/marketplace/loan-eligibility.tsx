@@ -6,6 +6,7 @@ import {Button, LinearProgress, TextField, ToggleButton, ToggleButtonGroup} from
 import {Check} from "lucide-react";
 import {homeLoanOffers} from "@/config/home-loan-rates";
 import styles from "./home-loan-guide.module.css";
+import {scrollToLoanSection} from "./loan-navigation";
 
 const examples = {
   Home: {years: 20, rate: 8.5}, Car: {years: 5, rate: 9},
@@ -40,6 +41,7 @@ export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:s
     const num = (name: string) => Number(data.get(name));
     setResult(estimate(num("age"), endAge, num("income"), num("commitments"), num("share"), Number(years), Number(rate)));
     setChanged(false);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToLoanSection(`${id}-result`)));
   }
   const amount = money.format(Math.round(result.principal));
   const fieldSlots = {input: {disableUnderline: true}, inputLabel: {shrink: true}};
@@ -82,7 +84,7 @@ export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:s
       </div>
       <Button variant="contained" type="submit">Check Eligibility</Button>
     </form>
-    <aside className={styles.estimate} aria-label="Loan eligibility result">
+    <aside id={`${id}-result`} className={styles.estimate} aria-label="Loan eligibility result">
       <div aria-live="polite" aria-atomic="true">
         <div className={styles.metrics}>
           <div><span>Estimated eligible amount</span><strong className={styles.amount}>{amount}</strong></div>

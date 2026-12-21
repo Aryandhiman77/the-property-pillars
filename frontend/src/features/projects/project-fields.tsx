@@ -2,6 +2,7 @@
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import {LocationCurrency} from "@/components/ui/location-currency";
+import {PriceAmountInput} from "@/components/ui/price-amount-input";
 import MuiButton from "@mui/material/Button";
 import { useId } from "react";
 import { MasterSelect, type Option } from "@/features/profiles/controls";
@@ -51,6 +52,8 @@ export function ProjectFields({
         let input;
         if (f.key==="currency") {
           input=<LocationCurrency name={f.key} id={id} value={str} onChange={set} label={f.label} countryCode={known.find(option=>option.id===(values.countryId||project.countryId))?.code||undefined}/>;
+        } else if(f.kind==="number"&&["startingPrice","maximumPrice","price","premium","discount"].includes(f.key)) {
+          input=<PriceAmountInput {...attr} label={f.label} value={val} currency={String(values.currency||project.currency||"INR")} onChange={value=>set(value===""?null:Number(value))} hint/>;
         } else if (f.master) {
           const parent = String(
             (f.parent && values[f.parent]) ||

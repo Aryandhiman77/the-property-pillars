@@ -302,7 +302,13 @@ const submissionSchemas: Partial<Record<CollectionKey, z.ZodTypeAny>> = {
     message: z.string({required_error: "Describe your requirement."}).trim().min(1, "Describe your requirement.").max(1000),
     consentAccepted: acceptedConsent
   }).passthrough(),
-  jobApplications: z.object({consentAccepted: acceptedConsent}).passthrough(),
+  jobApplications: z.object({
+    fullName: requiredText(120).min(2, "Enter your full name."),
+    email: z.string({required_error: "Enter your email address."}).trim().email("Enter a valid email address.").max(254),
+    phone: contactPhone,
+    resumeUrl: z.string({required_error: "Upload your résumé."}).regex(/^\/api\/v1\/uploads\/resumes\/[a-f0-9]{64}-[a-f0-9-]{36}\.(pdf|docx|doc)$/, "Upload your résumé."),
+    consentAccepted: acceptedConsent,
+  }).passthrough(),
   loanInquiries: z.object({
     loanType: z.enum(["HOME_LOAN", "PLOT_LOAN", "CONSTRUCTION_LOAN", "BALANCE_TRANSFER"], {required_error: "Select the loan type."}),
     city: z.string({required_error: "Enter the property city."}).trim().min(1, "Enter the property city.").max(120),

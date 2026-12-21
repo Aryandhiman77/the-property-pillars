@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {usePathname,useRouter} from "next/navigation";
 import {Bookmark} from "lucide-react";
-import {localePrefix} from "@the-property-pillar/contracts";
+import {canApplyForJobs,localePrefix} from "@the-property-pillar/contracts";
 import {useMarketplaceAuth} from "@/features/auth/marketplace-session";
 import {loginHref} from "@/features/auth/login-return";
 import {apiRequest} from "@/lib/api/client";
@@ -26,11 +26,12 @@ export function jobFacts(item:Listing,locale:string) {
 export function JobBookmark({id,locale}:{id:string;locale:string}) {
   const session=useMarketplaceAuth()?.session,router=useRouter(),pathname=usePathname();
   const [saved,setSaved]=useState(false),[busy,setBusy]=useState(false);
-  useEffect(()=>{setSaved(false);if(session?.role!=="WHITE_COLLAR_SEEKER")return;const abort=new AbortController();
+  useEffect(()=>{setSaved(false);if(!canApplyForJobs(session?.role))return;const abort=new AbortController();
     apiRequest<{saved:boolean}>("/profiles/saved-jobs/"+encodeURIComponent(id),{signal:abort.signal}).then(result=>{if(!abort.signal.aborted)setSaved(result.saved);}).catch(()=>{});return()=>abort.abort();},[id,session]);
+  if(session?.role==="BLUE_COLLAR_WORKER")return null;
   return <button type="button" className={styles.bookmark} aria-label={saved?"Remove saved job":"Save job"} aria-pressed={saved} disabled={busy} onClick={async()=>{
     if(!session){router.push(loginHref(locale,pathname+window.location.search));return;}
-    if(session.role!=="WHITE_COLLAR_SEEKER"){toast.error("Save jobs from your Job seeker account.");return;}setBusy(true);
+    if(!canApplyForJobs(session.role))return;setBusy(true);
     try{const result=await apiRequest<{saved:boolean}>("/profiles/saved-jobs/"+encodeURIComponent(id),{method:saved?"DELETE":"PUT"});setSaved(result.saved);toast.success(result.saved?"Job saved.":"Job removed from saved jobs.");}
     catch(error){toast.error(error instanceof Error?error.message:"Could not save this job.");}finally{setBusy(false);}
   }}><Bookmark size={19} fill={saved?"currentColor":"none"}/></button>;

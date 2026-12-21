@@ -3,7 +3,7 @@ import {safeLoginReturn} from "@the-property-pillar/contracts";
 import {env} from "../config/env.js";
 import {sendSuccess} from "../helpers/api-response.js";
 import type {GoogleCompletionInput} from "../schemas/auth.schema.js";
-import {completeGoogleSignIn, exchangeGoogleCode, googleLoginPage, googleOAuthConfig, readGoogleChallenge, readGoogleOnboarding, startGoogleSignIn} from "../services/google-auth.service.js";
+import {checkGoogleRegistrationPhone, completeGoogleSignIn, exchangeGoogleCode, googleLoginPage, googleOAuthConfig, googleOnboardingDetails, readGoogleChallenge, startGoogleSignIn} from "../services/google-auth.service.js";
 import {ApiError} from "../utils/api-error.js";
 import {asyncHandler} from "../utils/async-handler.js";
 import {replaceBrowserSession} from "./auth.controller.js";
@@ -73,8 +73,12 @@ export const finishGoogle: RequestHandler = asyncHandler(async (request, respons
 });
 
 export const getGoogleOnboarding: RequestHandler = asyncHandler(async (request, response) => {
-  const {name, email, phone, role} = await readGoogleOnboarding(readCookie(request, onboardingCookie));
-  sendSuccess(response, {fullName: name, email, phone, role});
+  sendSuccess(response, await googleOnboardingDetails(readCookie(request, onboardingCookie)));
+});
+
+export const checkGooglePhone: RequestHandler = asyncHandler(async (request,response) => {
+  await checkGoogleRegistrationPhone(readCookie(request,onboardingCookie),request.body.phone);
+  sendSuccess(response,{available:true});
 });
 
 export const createGoogleAccount: RequestHandler = asyncHandler(async (request, response) => {

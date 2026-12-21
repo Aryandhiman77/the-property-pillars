@@ -17,3 +17,4 @@
 :global([data-theme=dark]) .card{--market-paper:#1f2632;--market-ink:#edf2f7;--market-muted:#bac6d2;--market-line:#435064;--market-soft:#2c3745;--market-accent-ink:#a2d8e5}:global([data-theme=dark]) .hire{background:#145669;color:#fff}
 
 .profileLink{position:relative;z-index:3;grid-column:1/-1;color:#086169;font-size:12px;font-weight:650;text-align:end;text-decoration:none;justify-self:end;padding:5px 0}
+.card .identity h2{font-size:16px;line-height:1.35;letter-spacing:normal;margin:0 0 5px}.avatar:not(:has(img)){width:42px;height:42px}.avatar:not(:has(img)) svg{width:27px;height:27px}@media(min-width:701px){.card[data-view=list] .identity h2{font-size:18px}.card[data-view=list] .avatar:not(:has(img)){width:68px;height:68px}}

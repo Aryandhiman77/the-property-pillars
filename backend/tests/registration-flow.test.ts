@@ -108,7 +108,7 @@ test("optional registration verification and guest enquiries", {skip: process.en
   } finally {await prisma.builderProject.delete({where: {id: project.id}});}
   for (const providerVerified of [undefined, false, true]) {
     const identity = {sub: randomUUID(), name: fullName, email: randomUUID() + "@example.invalid", email_verified: true as const,
-      ...(providerVerified === undefined ? {} : {phone_number: phone, phone_number_verified: providerVerified})};
+      ...(providerVerified === undefined ? {} : {phone_number: providerVerified?"+12025550139":"+12025550138", phone_number_verified: providerVerified})};
     const result = await resolveGoogleProfile(identity, {}, "/en/dashboard");
     assert.ok(result.onboarding);
     const details = await readGoogleOnboarding(result.onboarding);

@@ -1,5 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
+import {jobApplicantRoles} from "@the-property-pillar/contracts";
 import { prisma } from "../database/prisma.js";
 import {
   requireSession,
@@ -191,7 +192,7 @@ profilesRouter.post(
   }),
 );
 
-profilesRouter.use("/saved-jobs", requireRole("WHITE_COLLAR_SEEKER"));
+profilesRouter.use("/saved-jobs", requireRole(...jobApplicantRoles));
 profilesRouter.get(
   "/saved-jobs",
   asyncHandler(async (req, res) => {

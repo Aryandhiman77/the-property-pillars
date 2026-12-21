@@ -13,6 +13,7 @@ import {
   useLocationCurrency,
 } from "@/components/ui/location-currency";
 import { str, type Data, type Errors } from "./wizard-model";
+import {PriceAmountInput} from "@/components/ui/price-amount-input";
 import styles from "./wizard.module.css";
 
 export type FieldProps = {
@@ -107,6 +108,9 @@ export function WizardField({
           placeholder={placeholder}
           onChange={(e) => change(name, e.target.value)}
         />
+      ) : type==="number"&&["startingPrice","maximumPrice","price","premium","discount"].includes(name) ? (
+        <PriceAmountInput {...attr} label={label} value={values[name]} currency={str(values.currency)||"INR"} placeholder="e.g. 1.5"
+          onChange={value=>change(name,value===""?null:Number(value))} hint/>
       ) : (
         <MaterialInput
           {...attr}

@@ -12,7 +12,7 @@ import {
   verifyEmail,
 } from '../controllers/auth.controller.js';
 import { authRateLimiter } from '../middleware/rate-limit.middleware.js';
-import {beginGoogle, createGoogleAccount, finishGoogle, getGoogleOnboarding} from '../controllers/google-auth.controller.js';
+import {beginGoogle, checkGooglePhone, createGoogleAccount, finishGoogle, getGoogleOnboarding} from '../controllers/google-auth.controller.js';
 import { validateBody } from '../middleware/validate.middleware.js';
 import {completeMobile, resendMobileEmail, startMobile, verifyMobile, verifyMobileEmail} from '../controllers/mobile-auth.controller.js';
 import {
@@ -38,6 +38,7 @@ authRouter.post('/logout', authRateLimiter, logout);
 authRouter.get('/google/start', authRateLimiter, beginGoogle);
 authRouter.get('/google/callback', authRateLimiter, finishGoogle);
 authRouter.get('/google/onboarding', authRateLimiter, getGoogleOnboarding);
+authRouter.post('/google/phone/check', authRateLimiter, validateBody(googleCompletionSchema.pick({phone:true})), checkGooglePhone);
 authRouter.post('/google/complete', authRateLimiter, validateBody(googleCompletionSchema), createGoogleAccount);
 authRouter.post('/mobile/start', authRateLimiter, startMobile);
 authRouter.post('/mobile/verify', authRateLimiter, verifyMobile);

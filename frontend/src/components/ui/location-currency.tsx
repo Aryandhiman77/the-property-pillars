@@ -8,7 +8,7 @@ import styles from "./location-currency.module.css";
 
 export function useLocationCurrency(countryCode?:string){
   const {place}=useSiteLocation();
-  const country=(place?.countryCode||countryCode||"IN").toUpperCase();
+  const country=(countryCode||place?.countryCode||"IN").toUpperCase();
   return {country,currency:currencyForCountry(country)||"INR"};
 }
 

@@ -13,6 +13,7 @@ import { unlocalizedPath } from "@the-property-pillar/contracts";
 import { Skeleton, LoadingRows } from "@/components/ui/loading-skeleton";
 import { ListingGridSkeleton } from "./listing-grid-skeleton";
 import { isDirectory } from "@/config/marketplace";
+import {LocationTitle} from "@/features/location/location-title";
 type Pending = { href: string; from: string };
 const NavigationContext = createContext<{
   pending: Pending | null;
@@ -85,7 +86,7 @@ export function MarketplaceNavigationSkeleton({ href }: { href?: string }) {
       aria-busy="true"
       aria-label={`Loading ${title.toLowerCase()}`}
     >
-      <h1>{title}</h1>
+      <h1><LocationTitle title={kind==="properties"?"Properties":title} query={url.searchParams.toString()}/></h1>
       {kind === "properties" && (
         <div className="market-navigation-tabs" aria-hidden="true">
           <span>Buy</span>
@@ -93,6 +94,7 @@ export function MarketplaceNavigationSkeleton({ href }: { href?: string }) {
           <span>Commercial</span>
         </div>
       )}
+      <div className="market-navigation-body"><aside className="market-navigation-filters" aria-hidden="true"><strong>Filters</strong>{Array.from({length:6},(_,index)=><Skeleton key={index}/>)}</aside><div>
       <div className="market-navigation-search" aria-hidden="true">
         <Skeleton />
         <Skeleton />
@@ -106,6 +108,7 @@ export function MarketplaceNavigationSkeleton({ href }: { href?: string }) {
       ) : (
         <LoadingRows label="Loading page" count={5} />
       )}
+      </div></div>
     </main>
   );
 }

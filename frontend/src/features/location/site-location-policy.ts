@@ -4,6 +4,9 @@ export const siteAddressAccuracy = 50;
 export const siteDiscoveryAccuracy = 1000;
 // Discovery/partial address drafts may be approximate; a confirmed address pin cannot.
 export const siteGpsPolicy: GpsPolicy = {
+  enableHighAccuracy: false,
+  allowApproximate: true,
+  gpsTimeoutMs: 8000,
   gpsTargetAccuracy: 50,
   gpsMaxAccuracy: siteDiscoveryAccuracy,
   gpsMaxAge: 10000,

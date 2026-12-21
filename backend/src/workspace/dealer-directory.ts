@@ -1,15 +1,15 @@
 import {z} from "zod";
-import {propertyTypeKey} from "@the-property-pillar/contracts";
+import {propertyTypeKey,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import {workspacePrisma as db} from "./db.js";
 import {publicDealerCardDetails} from "../profiles/dealer-cards.js";
 import {placeQuery} from "./search-filters.js";
 import {publicDealerWhere} from "./dealer-visibility.js";
 import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch} from "./discovery-order.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces} from "./discovery-order.js";
 
 const text = z.string().trim().max(160).optional();
 const multiple = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(value => value === undefined ? [] : Array.isArray(value) ? value : [value], z.array(schema).max(100));
-export const dealerQuery = z.object({
+export const dealerQuery = z.preprocess(input=>normalizeLocationSearchInput(input,"dealers"),z.object({
   q: text, country: text, state: multiple(z.string().trim().min(1).max(160)), city: multiple(z.string().trim().min(1).max(160)),
   locality: multiple(z.string().trim().min(1).max(160)), served: multiple(z.string().trim().min(1).max(160)),
   specialization: multiple(z.string().trim().min(1).max(160)), propertyType: multiple(z.string().trim().min(1).max(160)), intent: multiple(z.enum(["SALE", "RENT", "LEASE"])),
@@ -20,7 +20,7 @@ export const dealerQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   sort: z.enum(["match", "newest", "name", "listings", "experience"]).default("match"),
   nearCity: text, nearCounty:text, nearArea: text, nearState: text, nearCountry: text, place: placeQuery,
-});
+}));
 type Query = z.infer<typeof dealerQuery>;
 
 type PublishedLocations = {ownerId: string; countries: string[]; states: string[]; cities: string[]; localities: string[]; propertyTypes: string[]; intents: string[]; propertyCount: number};
@@ -86,6 +86,7 @@ export async function loadDealerDirectory(tenantId: string) {
 export type DealerRow = Awaited<ReturnType<typeof loadDealerDirectory>>[number];
 const equal = (items: string[], value: string | undefined) => !value || items.some(item => key(item) === key(value));
 export function matchesDealer(row: DealerRow, query: Query, omit = "") {
+  const places=query.place.length?query.place:defaultDiscoveryPlaces(query);
   if (query.item && !row.aliases.includes(query.item)) return false;
   if (omit !== "q" && query.q && ![row.name, row.representative, row.about, ...row.cities, ...row.states, ...row.localities, ...row.specializations].some(value => key(value).includes(key(query.q!)))) return false;
   if (omit !== "country" && !equal(row.countries, query.country)) return false;
@@ -99,7 +100,7 @@ export function matchesDealer(row: DealerRow, query: Query, omit = "") {
   if (omit !== "rera" && query.rera && !row.rera) return false;
   if (omit !== "hasListings" && query.hasListings.length && !query.hasListings.includes(row.propertyCount > 0 ? "1" : "0")) return false;
   if (omit !== "experience" && query.experience.length && (row.yearsExperience === undefined || row.yearsExperience < Math.min(...query.experience))) return false;
-  if (query.place.length && !query.place.some(p => equal(row.countries, p.country) &&
+  if (places.length && !places.some(p => equal(row.countries, p.country) &&
     (p.kind === "state" ? equal(row.states, p.value) : p.kind === "city" ? discoveryCityNames(p.value,p.country,p.context).some(name=>equal(row.cities,name)) && (!row.states.length||equal(row.states,p.context)) : equal(row.localities, p.value)))) return false;
   return true;
 }

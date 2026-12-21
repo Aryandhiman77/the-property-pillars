@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { seedSpecifications } from "../materials/specifications.js";
 import {canAttachImage} from "../uploads/images.js";
-import {supplyBrands,supplyCategories} from "./vendor-supplies.js";
+import {supplyBrands} from "./vendor-supplies.js";
+import {assertDistinctMaterialCategory,reconcileMaterialCategories} from "../materials/category-maintenance.js";
+import {isMaterialCategoryImage,materialCategoryImage} from "@the-property-pillar/contracts";
 import { all } from "country-codes-list";
 import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
@@ -50,7 +52,7 @@ export function masterSeed(
   const id = createHash("sha256")
     .update(JSON.stringify([tenantId, kind, code]))
     .digest("hex");
-  return { id, tenantId, kind, code, name, parentId, sortOrder: 0 };
+  return { id, tenantId, kind, code, name, parentId, sortOrder: 0, ...(kind==="MATERIAL_CATEGORY"?{imageUrl:materialCategoryImage(code,name)}:{}) };
 }
 const defaults: Partial<Record<MasterKind, string[]>> = {
   PROFESSIONAL_CATEGORY: [
@@ -226,7 +228,7 @@ export async function ensureCatalog(tenantId: string) {
         where: { id: tenantId },
         select: { masterCatalogVersion: true },
       })
-    ).masterCatalogVersion >= 9
+    ).masterCatalogVersion >= 10
   )
     return;
   const rows: ReturnType<typeof masterSeed>[] = [];
@@ -263,43 +265,9 @@ export async function ensureCatalog(tenantId: string) {
     add("AMENITY", name, code);
   for (const entry of materialCategories)
     add("MATERIAL_CATEGORY", entry.label, entry.value);
-  for(const name of supplyCategories)add("MATERIAL_CATEGORY",name);
+
   for (const entry of materialUnits) add("MATERIAL_UNIT", entry.label, entry.value);
-  for (const name of [
-    "Cement",
-    "TMT Steel",
-    "Bricks",
-    "Blocks",
-    "Sand",
-    "Aggregate",
-    "Tiles",
-    "Marble",
-    "Granite",
-    "Paint",
-    "Electrical",
-    "Plumbing",
-    "Sanitaryware",
-    "Doors/Windows",
-    "Hardware",
-    "Roofing",
-    "Waterproofing",
-    "Adhesives",
-    "Plywood / Boards",
-    "Glass",
-    "Fabrication Materials",
-    "Doors",
-    "Windows",
-    "Other",
-  ]) {
-    if (
-      !rows.some(
-        (r) =>
-          r.kind === "MATERIAL_CATEGORY" &&
-          r.name.toLowerCase() === name.toLowerCase(),
-      )
-    )
-      add("MATERIAL_CATEGORY", name);
-  }
+
   for (const [kind, parent, children] of [
     ["MATERIAL_SUBCATEGORY", "Cement", ["OPC cement", "PPC cement"]],
     ["MATERIAL_SUBCATEGORY", "Tiles", ["Floor Tiles", "Wall Tiles", "Outdoor Tiles", "Parking Tiles"]],
@@ -321,15 +289,16 @@ export async function ensureCatalog(tenantId: string) {
   }
   await prisma.$transaction(async (tx) => {
     const claim = await tx.tenant.updateMany({
-      where: { id: tenantId, masterCatalogVersion: {lt:9} },
-      data: { masterCatalogVersion: 9 },
+      where: { id: tenantId, masterCatalogVersion: {lt:10} },
+      data: { masterCatalogVersion: 10 },
     });
     if (claim.count) {
       await tx.masterItem.createMany({ data: rows, skipDuplicates: true });
       await tx.masterItem.updateMany({where:{tenantId,kind:"PROPERTY_TYPE",code:{in:["APARTMENT","FLAT"]}},data:{name:"Apartment / Flat"}});
       await seedSpecifications(tx, tenantId);
+      await reconcileMaterialCategories(tx,tenantId);
     }
-  });
+  },{timeout:60_000,maxWait:10_000});
 }
 export function activeMasters(kind: MasterKind): Prisma.MasterItemWhereInput {
   const parent = parentKind[kind];
@@ -440,7 +409,7 @@ const create = z
       .max(120),
     parentId: z.string().max(100).optional(),
     sortOrder: z.number().int().nonnegative().max(100000).default(0),
-    imageUrl:z.string().regex(/^\/api\/v1\/uploads\/[a-f0-9]{64}\.webp$/,"Upload a category image before saving.").nullish(),
+    imageUrl:z.string().refine(value=>/^\/api\/v1\/uploads\/[a-f0-9]{64}\.webp$/.test(value)||isMaterialCategoryImage(value),"Upload a category image before saving.").nullish(),
   })
   .strict();
 const edit = z
@@ -528,7 +497,8 @@ mastersRouter.post(
     const tenantId = req.session!.tenantId;
     await ensureCatalog(tenantId);
     const body = parseInput(create, req.body);
-    if(body.imageUrl&&(body.kind!=="MATERIAL_CATEGORY"||!await canAttachImage(body.imageUrl,req.session!,"materialCategories:imageUrl")))throw new ApiError(422,"CATEGORY_IMAGE_INVALID","Upload an image using this category form.",{imageUrl:["Upload a category image using this form."]});
+    if(body.kind==="MATERIAL_CATEGORY")await assertDistinctMaterialCategory(prisma,tenantId,body.code,body.name);
+    if(body.imageUrl&&(body.kind!=="MATERIAL_CATEGORY"||!isMaterialCategoryImage(body.imageUrl)&&!await canAttachImage(body.imageUrl,req.session!,"materialCategories:imageUrl")))throw new ApiError(422,"CATEGORY_IMAGE_INVALID","Upload an image using this category form.",{imageUrl:["Upload a category image using this form."]});
     if(body.kind==="MATERIAL_CATEGORY"&&body.code.length>100)throw new ApiError(422,"INVALID_CODE","Material category codes must be at most 100 characters.",{code:["Use at most 100 characters."]});
     const parent = parentKind[body.kind];
     if (
@@ -576,7 +546,11 @@ mastersRouter.patch(
     if(data.imageUrl!==undefined){
       const previous=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId},select:{kind:true,imageUrl:true}});
       if(!previous)throw new ApiError(404,"NOT_FOUND","Master entry not found.");
-      if(previous.kind!=="MATERIAL_CATEGORY"||data.imageUrl&&data.imageUrl!==previous.imageUrl&&!await canAttachImage(data.imageUrl,req.session!,"materialCategories:imageUrl"))throw new ApiError(422,"CATEGORY_IMAGE_INVALID","Upload an image using this category form.",{imageUrl:["Upload a category image using this form."]});
+      if(previous.kind!=="MATERIAL_CATEGORY"||data.imageUrl&&data.imageUrl!==previous.imageUrl&&!isMaterialCategoryImage(data.imageUrl)&&!await canAttachImage(data.imageUrl,req.session!,"materialCategories:imageUrl"))throw new ApiError(422,"CATEGORY_IMAGE_INVALID","Upload an image using this category form.",{imageUrl:["Upload a category image using this form."]});
+    }
+    if(data.name!==undefined||data.active===true){
+      const current=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId},select:{kind:true,code:true,name:true,active:true}});
+      if(current?.kind==="MATERIAL_CATEGORY"&&(data.active??current.active))await assertDistinctMaterialCategory(prisma,req.session!.tenantId,current.code,data.name??current.name,String(req.params.id));
     }
     const result = await prisma.masterItem.updateMany({
       where: { id: String(req.params.id), tenantId: req.session!.tenantId },

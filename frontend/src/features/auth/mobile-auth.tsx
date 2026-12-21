@@ -14,6 +14,7 @@ import {AccountCompletionDialog, type CompletionRole, type MobileOnboarding} fro
 import {AuthSurface} from "./auth-surface";
 import {MobileCodeInput} from "./mobile-code-input";
 import {useResendTimer} from "./use-resend-timer";
+import {GoogleSignInButton} from "./google-sign-in";
 import styles from "./mobile-auth.module.css";
 
 export type MobileIdentity = {phone: string; fullName: string; visitorType: LeadVisitorType};
@@ -127,6 +128,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
       </>}
       {mode === "profile" && <MuiButton type="button" disabled={working} onClick={() => close(null)}>Skip for now</MuiButton>}
       <Button className={styles.submit} type="submit" disabled={working}>{working ? "Please wait…" : challenge ? "Verify and continue" : "Send verification code"}</Button>
+      {mode!=="profile"&&<GoogleSignInButton disabled={working}/>}
     </form>
   </AuthSurface>;
 }

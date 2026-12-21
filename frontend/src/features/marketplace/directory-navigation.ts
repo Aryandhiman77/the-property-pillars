@@ -5,6 +5,14 @@ import {readMaterialSearch} from '../home/material-search-params';
 import {readPropertySearch} from '../home/property-search-params';
 
 export type DirectoryNavigation={city:string;keyword:string;country:string;intent:string;category:string;propertyType:string;filters:string;page:number;sort:string;grid:boolean};
+export function directoryNavigationMatches(current:DirectoryNavigation,next:DirectoryNavigation){
+ return (Object.keys(next) as (keyof DirectoryNavigation)[]).every(key=>current[key]===next[key]);
+}
+/** Existing controls may update their own URL or default-location hints, never a new explicit search. */
+export function canSyncDirectoryUrl(owned:string,incoming:string){
+ const controls=(search:string)=>{const params=new URLSearchParams(search);for(const key of ["nearCity","nearCounty","nearState","nearCountry","nearArea","view"])params.delete(key);params.sort();return params.toString();};
+ return owned===incoming||controls(owned)===controls(incoming);
+}
 /** The URL wins over stale RSC props when returning to a client-paginated listing. */
 export function readDirectoryNavigation(kind:DirectoryKey,fallback:DirectoryNavigation,search?:string):DirectoryNavigation{
  if(search===undefined)return fallback;

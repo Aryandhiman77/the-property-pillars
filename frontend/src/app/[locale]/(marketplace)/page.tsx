@@ -15,13 +15,13 @@ import {MarketplaceShortcuts,QuickExplore} from "@/features/home/quick-explore";
 import {HomeMain} from "@/features/home/home-main";
 import {PropertyListingBanner} from "@/features/home/property-listing-banner";
 import {HeroCarousel} from "@/features/home/hero-carousel";
-import {CitySearchLinks, ExplorePropertyServices, TopPropertyCities} from "@/features/home/property-home";
+import {ExplorePropertyServices} from "@/features/home/property-home";
 import {RecommendedProperties} from "@/features/home/recommended-properties";
 import {FeaturedAccounts} from "@/features/marketplace/property-resources";
 import {BrowseByBudget, TopBuilders, PropertyCategories, TopHomeArticles} from "@/features/home/home-discovery-sections";
 import {isAppLocale} from "@/i18n/config";
 import {SkilledWorkerCarousel} from "@/features/skilled-services/worker-discovery";
-import {LocalMarketplace} from "@/features/home/local-marketplace";
+import {LocalMarketplace,LocalDirectory} from "@/features/home/local-marketplace";
 import {DiscoveryLink} from "@/features/location/discovery-link";
 
 export default async function HomePage({params}: {params: Promise<{locale: string}>}) {
@@ -35,11 +35,9 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         <HeroCarousel fallback={<><h1 id="market-hero-title" data-motion="enter">{locale === "en" ? <>Find your<br /><em>next place.</em></> : t("homeTitle")}</h1>
           <p className="market-lead" data-motion="enter">{t("homeDescription")}</p></>} />
         <div className="market-width market-search-area" data-motion="enter">
-          <MarketSearch locale={locale}>
-          <CitySearchLinks locale={locale} label={t("cities")}/>
-          </MarketSearch>
+          <MarketSearch locale={locale}/>
         </div>
-        <div className="market-home-shortcuts"><MarketplaceShortcuts locale={locale}/></div>
+      <div className="market-home-shortcuts"><MarketplaceShortcuts locale={locale} animate/></div>
         <QuickExplore locale={locale}/>
         <FeaturedProperties locale={locale} />
         <RecommendedProperties locale={locale} homepage />
@@ -50,10 +48,10 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         <BrowseByBudget locale={locale} />
         <ExplorePropertyServices locale={locale} />
         <BuildingMaterials locale={locale} />
+        <LocalDirectory locale={locale} kind="materials" title="Construction materials near you"/>
         <MaterialCategorySection locale={locale}/>
         <div className="market-width"><SkilledWorkerCarousel locale={locale}/></div>
         <LocalMarketplace locale={locale}/>
-        <TopPropertyCities locale={locale} />
         <section className="market-explore market-architecture-backdrop" aria-labelledby="market-pillars">
           <div className="market-width">
             <div className="market-section-heading" data-reveal-on-scroll>

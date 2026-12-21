@@ -413,7 +413,7 @@ body:has(.enquiryDialog[open]) { overflow: hidden; }
 .skeletonResultBar { min-height: 3.5rem; align-items: center; }
 .skeletonSearchAction { width: 6.5rem; }
 .skeletonCard { overflow: hidden; }
-.skeletonPhoto { height: var(--listing-photo-height); border-radius: 0; }
+.skeletonPhoto { height: var(--listing-photo-height,190px); min-height:160px; display:block; border-radius: 0; }
 .skeletonDetailPhoto { position: absolute; inset: 0; border-radius: 0; }
 .skeletonBody, .skeletonLines { display: grid; gap: 13px; }
 .skeletonBody { padding: 14px; }

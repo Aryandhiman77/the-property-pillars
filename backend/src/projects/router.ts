@@ -460,6 +460,8 @@ r.patch(
           projectType: row.projectType,
           currency: row.currency,
           startingPrice: row.startingPrice?.toNumber() ?? null,
+          maximumPrice: row.maximumPrice?.toNumber() ?? null,
+          ...priceAmountMetadata({startingPrice:row.startingPrice?.toNumber(),maximumPrice:row.maximumPrice?.toNumber(),currency:row.currency},["startingPrice","maximumPrice"]),
           reraNumber: row.registrationNumber,
         };
         await tx.workspaceItem.update({
@@ -872,3 +874,4 @@ r.delete(
     sendSuccess(res, result);
   }),
 );
+import {priceAmountMetadata} from "@the-property-pillar/contracts";

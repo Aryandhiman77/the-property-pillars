@@ -21,11 +21,13 @@ export async function moderateListing(key: CollectionKey, status: string, title:
   // The material form creates a draft on its first save; that must not bypass
   // the same text and image checks used for submission and publication.
   const materialDraft=key==="materialProducts"&&status==="DRAFT";
-  if (!config.publicAlias || (!materialDraft&&![...(config.publicStatuses ?? []), "PENDING_REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(status))) return;
+  const privateJob=key==="jobs"&&["DRAFT","PAUSED","CLOSED"].includes(status);
+  if (!config.publicAlias || (!materialDraft&&!privateJob&&![...(config.publicStatuses ?? []), "PENDING_REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(status))) return;
   const context = listingContexts[key] ?? config.label;
   const fields: Record<string, string> = {title, description: description ?? ""};
   const media = imageFields(key) ?? {};
   for (const field of config.publicDataKeys ?? []) {
+    if(key==="jobs"&&field==="jobType")continue;
     if (field in media || /(?:ids?|url|links|consent|number)$/i.test(field)) continue;
     const value = data[field];
     const text = Array.isArray(value) ? value.filter(v => typeof v === "string").join("\n") : typeof value === "string" ? value : key === "jobs" && typeof value === "number" ? String(value) : "";

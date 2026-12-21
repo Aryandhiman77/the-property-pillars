@@ -40,6 +40,7 @@ import {PasswordRecovery} from "./password-recovery";
 import {MobileDialog, useMobilePrompt} from "./mobile-auth";
 import {MobileCodeInput} from "./mobile-code-input";
 import {useResendTimer} from "./use-resend-timer";
+import {GoogleSignInButton} from "./google-sign-in";
 import styles from "./auth-access.module.css";
 
 const CountryCallingCode = dynamic(() => import("./country-calling-code").then((module) => module.CountryCallingCode), {
@@ -301,9 +302,7 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
             <Smartphone size={18} aria-hidden="true" />Continue with mobile OTP
           </button>}
           {!isVerifying && googleHref && <>
-            <a className={styles.googleButton} href={googleHref}>
-              <Image src="/images/google-sign-in.webp" alt="" width={20} height={20} />{t("google")}
-            </a>
+            <GoogleSignInButton className={styles.googleButton} href={googleHref} disabled={accountBusy}/>
             <div className={styles.divider}>{isRegistering ? t("emailRegister") : "Or sign in with your password"}</div>
           </>}
 

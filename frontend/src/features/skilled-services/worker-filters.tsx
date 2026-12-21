@@ -15,6 +15,7 @@ export function WorkerFilters({
 }: ResultFilters) {
   const fields = new URLSearchParams(value),
     [facets, setFacets] = useState<Record<string, string[]>>({});
+  const [categorySearch,setCategorySearch]=useState("");
   useEffect(() => {
     const controller = new AbortController();
     void apiRequest<Record<string, string[]>>(
@@ -64,18 +65,12 @@ export function WorkerFilters({
           />
           Willing to travel
         </label>
-        <label>
-          Work purpose
-          <select
-            value={fields.get("trade") ?? ""}
-            onChange={(event) => set("trade", event.target.value)}
-          >
-            <option value="">All work purposes</option>
-            {(facets.trade ?? []).map((trade) => (
-              <option key={trade}>{trade}</option>
-            ))}
-          </select>
-        </label>
+        <fieldset aria-label="Work categories"><legend>Categories</legend>
+          <input type="search" aria-label="Search work categories" placeholder="Search categories" value={categorySearch} onChange={event=>setCategorySearch(event.target.value)}/>
+          <div className={css.chips}><button type="button" aria-pressed={!fields.get("trade")} onClick={()=>set("trade","")}>All categories</button>
+            {[...new Set([...(facets.trade??[]),...(fields.get("trade")?[fields.get("trade")!]:[])])].filter(trade=>trade.toLowerCase().includes(categorySearch.toLowerCase())).map(trade=><button key={trade} type="button" aria-pressed={fields.get("trade")===trade} onClick={()=>set("trade",fields.get("trade")===trade?"":trade)}>{trade}</button>)}
+          </div>
+        </fieldset>
         <label>
           Distance from selected location
           <select

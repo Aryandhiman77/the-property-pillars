@@ -1,4 +1,5 @@
 import "server-only";
+import {formatCompactPrice} from "@the-property-pillar/contracts";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -128,16 +129,11 @@ export function price(p: Price, locale: string) {
     !p.currency
   )
     return "Price on request";
-  const format = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: p.currency,
-    maximumFractionDigits: 0,
-  });
   return (
-    format.format(Number(p.startingPrice)) +
+    formatCompactPrice(p.startingPrice,p.currency,locale) +
     (p.maximumPrice != null &&
     Number(p.maximumPrice) !== Number(p.startingPrice)
-      ? " – " + format.format(Number(p.maximumPrice))
+      ? " – " + formatCompactPrice(p.maximumPrice,p.currency,locale)
       : "")
   );
 }

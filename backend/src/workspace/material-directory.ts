@@ -1,11 +1,11 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
-import {materialAvailability,materialPricingTypes,materialCategories,materialOptionValue} from "@the-property-pillar/contracts";
+import {materialAvailability,materialPricingTypes,materialCategories,materialOptionValue,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import {workspacePrisma as db} from "./db.js";
 import {collectionConfigs} from "./config.js";
 import {placeQuery} from "./search-filters.js";
 import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch} from "./discovery-order.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces} from "./discovery-order.js";
 
 const name=z.string().trim().min(1).max(160);
 const multiple=<T extends z.ZodTypeAny>(item:T)=>z.preprocess(value=>value===undefined?[]:Array.isArray(value)?value:[value],z.array(item).max(60));
@@ -14,7 +14,7 @@ const specification=z.string().max(500).transform((value,ctx)=>{
   catch{ctx.addIssue({code:"custom",message:"Choose a valid product specification."});return z.NEVER;}
 });
 const amount=z.coerce.number().finite().min(0).max(1e15).optional();
-export const materialSearchQuery=z.object({
+export const materialSearchQuery=z.preprocess(input=>normalizeLocationSearchInput(input,"materials"),z.object({
   q:z.string().trim().max(120).optional(),category:name.transform(value=>materialOptionValue(materialCategories,value)||value).optional(),brand:name.optional(),availability:name.optional(),
   country:z.string().regex(/^[A-Z]{2}$/).optional(),location:name.optional(),city:name.optional(),advertiser:name.optional(),
   nearCity:name.optional(),nearCounty:name.optional(),nearState:name.optional(),nearCountry:z.string().regex(/^[A-Z]{2}$/).optional(),
@@ -28,7 +28,7 @@ export const materialSearchQuery=z.object({
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),priceCurrency:z.string().regex(/^[A-Z]{3}$/).default("INR"),
   sort:z.enum(["match","newest","price-low","price-high"]).default("match"),
   page:z.coerce.number().int().min(1).max(10000).default(1),limit:z.coerce.number().int().min(1).max(100).default(20),
-}).superRefine((input,ctx)=>{
+})).superRefine((input,ctx)=>{
   for(const [low,high] of [["minPrice","maxPrice"],["minOrder","maxOrder"]] as const)
     if(input[low]!==undefined&&input[high]!==undefined&&input[low]!>input[high]!)ctx.addIssue({code:"custom",path:[high],message:"Maximum must be at least the minimum."});
   if((input.minPrice!==undefined||input.maxPrice!==undefined||input.sort.startsWith("price-"))&&!input.currency)
@@ -99,6 +99,7 @@ function specificationValues(id:string){
     ELSE jsonb_build_array(${value}) END) v(value) WHERE length(value) BETWEEN 1 AND 160`;
 }
 function scope(input:MaterialSearch,omit=""):Prisma.Sql {
+  if(!input.place.length)input={...input,place:defaultDiscoveryPlaces(input)};
   const clauses:Prisma.Sql[]=[Prisma.sql`true`];
   const selected={...input,mCategory:[...input.mCategory,...input.category?[input.category]:[]],mBrand:[...input.mBrand,...input.brand?[input.brand]:[]],mAvailability:[...input.mAvailability,...input.availability?[input.availability]:[]]};
   for(const [field,column] of Object.entries(scalarFields)){

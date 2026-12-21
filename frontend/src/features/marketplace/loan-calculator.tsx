@@ -118,7 +118,7 @@ export function LoanCalculator({
   const [drafts, setDrafts] = useState<Partial<Record<LoanField, string>>>({});
   const { currency } = useLocationCurrency();
   const [plannerTab, setPlannerTab] = useState<"emi" | "eligibility">("emi");
-  const showEligibility=()=>{setPlannerTab("eligibility");requestAnimationFrame(()=>scrollToLoanSection("emi-calculator"));};
+  const showEligibility=()=>{setPlannerTab("eligibility");requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!scrollToLoanSection(`${id}-eligibility-result`))scrollToLoanSection("emi-calculator");}));};
   const [showSchedule, setShowSchedule] = useState(false);
   const [period, setPeriod] = useState<"yearly" | "monthly">("yearly");
 

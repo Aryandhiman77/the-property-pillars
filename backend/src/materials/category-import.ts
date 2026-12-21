@@ -1,6 +1,6 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
-import {materialCategories, materialOptionValue} from "@the-property-pillar/contracts";
+import {canonicalMaterialCategory, materialCategories, materialOptionValue} from "@the-property-pillar/contracts";
 import {masterCode, masterSeed} from "../profiles/masters.js";
 import {ApiError} from "../utils/api-error.js";
 
@@ -43,7 +43,8 @@ export function planCategoryImport(csv:string,existing:Category[]){
     const values=Object.fromEntries(names.map((key,index)=>[key,entry.cells[index]!]));
     const name=values.name!.trim();
     const matchingName=existing.find(row=>row.name.toLowerCase()===name.toLowerCase());
-    const code=(values.code?.trim()||matchingName?.code||materialOptionValue(materialCategories,name)||masterCode(name)).toUpperCase();
+    const canonical=canonicalMaterialCategory(values.code?.trim()||name,name);
+    const code=(canonical?.value||values.code?.trim()||matchingName?.code||materialOptionValue(materialCategories,name)||masterCode(name)).toUpperCase();
     if(!name||name.length>120){fail("Name must contain 1 to 120 characters.");continue;}
     if(!/^[A-Z0-9_][A-Z0-9_-]{0,99}$/.test(code)){fail("Code must contain up to 100 letters, numbers, underscores or hyphens.");continue;}
     const previous=byCode.get(code),active=values.active?.toLowerCase();

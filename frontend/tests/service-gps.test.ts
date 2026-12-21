@@ -53,7 +53,7 @@ test("service GPS requests fresh high accuracy and stops its watcher after a goo
   assert.equal(result.accuracy, 8);
   assert.deepEqual(options, {
     enableHighAccuracy: true,
-    timeout: 20000,
+    timeout: 12000,
     maximumAge: 0,
   });
   assert.deepEqual(cleared, [7]);
@@ -150,22 +150,13 @@ test("website discovery keeps a usable approximate reading with its real accurac
   t.mock.timers.tick(20000);
   assert.equal((await pending).accuracy, 135);
 });
-test("website discovery still refuses kilometre-wide readings", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  let send: PositionCallback = () => {};
-  install(t, (success) => {
-    send = success;
+test("website pickup uses standard location and accepts the first valid reading without an accuracy wait", async (t) => {
+  install(t, (success,_failure,options) => {
+    assert.equal(options?.enableHighAccuracy,false);
+    queueMicrotask(()=>success(position(5000)));
     return 17;
   });
-  const pending = acquireServiceLocation(siteGpsPolicy),
-    rejected = assert.rejects(
-      pending,
-      (error) =>
-        error instanceof ServiceGpsError && error.candidate?.accuracy === 5000,
-    );
-  send(position(5000));
-  t.mock.timers.tick(20000);
-  await rejected;
+  assert.equal((await acquireServiceLocation(siteGpsPolicy)).accuracy,5000);
 });
 test("GPS preserves device-provider failures so the UI can explain missing pickup", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

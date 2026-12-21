@@ -22,3 +22,29 @@
 @media(prefers-reduced-motion:no-preference){.requestCard{animation:appear .2s ease-out}.primary,.outline{transition:filter .18s,background .18s}.primary:hover{filter:brightness(1.08)}@keyframes appear{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}}
 .trackingGrid>.trackingContacts{grid-area:contacts;margin:0;border:1px solid #d3ddea;border-radius:13px;padding:20px}
 @media(max-width:640px){.trackingGrid>.trackingContacts{padding:15px 12px}}
+
+/* Shared worker/customer service workspace and completion dialog. */
+.pendingGrid{grid-template-areas:"request progress"}
+.pendingGrid>.request{border:1px solid #d3ddea;border-radius:13px}
+.trackingGrid{grid-template-areas:"map customer" "map progress"}
+.trackingGrid[data-customer=true]{grid-template-areas:"map customer" "map progress" "details completion"}
+.customerDestination{grid-area:details}
+.customerBanner{display:flex;gap:14px;align-items:center;border:1px solid #bddcd4;border-radius:12px;background:linear-gradient(110deg,#edf8f5,#e8f3f9);padding:18px 20px;margin:0 0 20px;color:#006d70}
+.customerBanner>svg{flex:none}.customerBanner h2{margin:0 0 5px;font-size:20px}.customerBanner p{margin:0;font-size:13px;color:#486579;line-height:1.5}
+.mapNote{font-size:12px;line-height:1.55;color:#516b7b;margin:3px 0}
+.participantActions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.participantActions .outline{font-size:12px!important}
+.customerDestination .address{border-top:0;padding-top:0}
+.customerCancel{display:flex;justify-content:flex-end;margin-top:18px}
+.customerOtp{display:block;width:fit-content;padding:13px 18px;margin:15px 0 10px;border:1px dashed #85b9b4;border-radius:10px;background:#eefaf5;letter-spacing:.22em;font-size:29px;font-weight:750;color:#006366}
+.completion{max-width:none;display:grid;gap:10px}.completion>h2,.completion>p{margin:0}.completion>small{font-size:11px;color:#526b7a}
+.otpDialog{position:relative;border-radius:18px!important;padding:28px;color:#143749;font-family:Inter,system-ui,sans-serif!important}
+.otpDialog form{display:grid;gap:17px}.otpDialog h2{font-size:24px;letter-spacing:-.025em;margin:0;line-height:1.3}
+.otpDialog p{font-size:14px;line-height:1.55;color:#526777;margin:0}.otpDialog .error{color:#a81932}
+.otpClose{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#f0f5f7;color:#264e5e;cursor:pointer}
+.otpSymbol{color:#00807b}.otpField{padding:0;border:0;margin:0;min-width:0}.otpField legend{font-size:13px;font-weight:650;margin:0 0 10px}
+.otpDigits{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.otpDigits input{width:100%;min-width:0;height:52px;box-sizing:border-box;border:1px solid #aabec9;border-radius:9px;text-align:center;font:650 23px Inter,system-ui,sans-serif;background:#fff;color:#173c4d;caret-color:#007f80}
+.otpDigits input:focus{outline:3px solid #007f8025;border-color:#008184}.otpDigits input[aria-invalid=true]{border-color:#b51f37}.otpDialog .primary{font:650 15px Inter,system-ui,sans-serif;min-height:45px}
+@media(max-width:900px){.pendingGrid{grid-template-areas:"request" "progress"}.trackingGrid{grid-template-areas:"map" "progress" "customer"}.trackingGrid[data-customer=true]{grid-template-areas:"map" "progress" "customer" "details" "completion"}}
+@media(max-width:640px){.customerBanner{padding:13px 12px;margin-bottom:14px;gap:10px}.customerBanner h2{font-size:17px}.customerBanner p{font-size:12px}.customerCancel{justify-content:center}.otpDialog{padding:23px 18px!important;margin:16px!important}.otpDigits{gap:6px}.otpDigits input{height:47px;font-size:21px}}

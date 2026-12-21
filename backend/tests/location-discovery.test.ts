@@ -51,17 +51,17 @@ test("postal city/county scope is shared by homepage feeds, category counts and 
     const preference={nearCity:"Ambala",nearCounty:"Ambala Cantt",nearState:"Haryana",nearCountry:"IN"};
     for(const route of ["properties/search","dealers/search","professionals/search","jobs/search","materials/search","workers/search"]){
       const defaults=(await request(app).get("/api/v1/public/"+route).query(preference).expect(200)).body.data;
-      assert.equal(defaults.total,5,route+" preference must retain other locations");
-      assert(defaults.items.slice(0,2).every((row:{title:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.title)),route+" must put matching city/state first");
+      assert.equal(defaults.total,2,route+" defaults must only include the selected location");
+      assert(defaults.items.every((row:{title:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.title)),route+" must exclude other cities, countries and states");
       const search=(await request(app).get("/api/v1/public/"+route).query({...preference,q:"Delhi"}).expect(200)).body.data;
       assert.equal(search.total,1,route+" search must ignore current-location priority");assert.match(search.items[0].title,/Delhi IN$/);
       const selected=(await request(app).get("/api/v1/public/"+route).query({...preference,place:JSON.stringify({kind:"city",value:"Delhi",context:"Delhi",country:"IN"})}).expect(200)).body.data;
       assert.equal(selected.total,1,route+" selected city must override current location");assert.match(selected.items[0].title,/Delhi IN$/);
     }
     const rec=(await request(app).post("/api/v1/public/properties/recommendations").set("Origin",env.allowedOrigins[0]!).send({...preference,page:1,interests:[]}).expect(200)).body.data;
-    assert.equal(rec.total,5);assert(rec.items.slice(0,2).every((row:{title:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.title)));
+    assert.equal(rec.total,2);assert(rec.items.every((row:{title:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.title)));
     const buildersDefault=(await request(app).get("/api/v1/public/top-builders").query(preference).expect(200)).body.data;
-    assert.equal(buildersDefault.length,5);assert(buildersDefault.slice(0,2).every((row:{name:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.name)));
+    assert.equal(buildersDefault.length,2);assert(buildersDefault.every((row:{name:string})=>/^(Scope|Legacy).*Ambala IN$/.test(row.name)));
     const empty=(await request(app).get("/api/v1/public/materials/categories").query({place:JSON.stringify({kind:"city",value:"No Listed City",country:"IN"})}).expect(200)).body.data;assert.deepEqual(empty,[]);
   }finally{
     env.PUBLIC_TENANT_ID=old;

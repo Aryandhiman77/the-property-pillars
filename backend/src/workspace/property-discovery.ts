@@ -16,7 +16,7 @@ import {publicDataFor, toDto} from "./router.js";
 import {propertyViewCounts} from "./property-views.js";
 import {publicPropertyPosters} from "./property-posters.js";
 import {placeFilter, placeSchema, propertyBudgetFilter} from "./search-filters.js";
-import {discoveryPreferenceShape,preferredCityWhere,preferredPage} from "./discovery-order.js";
+import {discoveryPreferenceShape,preferredCityWhere,preferredPage,defaultDiscoveryPlaces} from "./discovery-order.js";
 
 export const propertyDiscoveryRouter: ExpressRouter = Router();
 const cutoff = () => new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
@@ -169,10 +169,11 @@ propertyDiscoveryRouter.delete("/workspace/property-interests", requireSession, 
 }));
 
 propertyDiscoveryRouter.post("/public/properties/recommendations", asyncHandler(async (req, res) => {
-  const {interests, page, exclude, places, country,...preference} = parseInput(z.object({interests: interestsSchema.default([]), page: z.number().int().min(1).max(1000).default(1),
+  const {interests, page, exclude, places:selectedPlaces, country,...preference} = parseInput(z.object({interests: interestsSchema.default([]), page: z.number().int().min(1).max(1000).default(1),
     places:z.array(placeSchema).max(8).default([]),country:listingCountry.optional(),
     ...discoveryPreferenceShape,
     exclude: z.array(z.string().regex(/^[a-z0-9_-]{1,80}$/i)).max(40).default([])}).strict(), req.body);
+  const places=selectedPlaces.length?selectedPlaces:defaultDiscoveryPlaces({...preference,country});
   const tenantId = tenantFor(req);
   const saved = req.session ? await workspacePrisma.propertyInterest.findMany({where: {userId: req.session.userId, searchedAt: {gte: cutoff()}},
     orderBy: [{searchedAt: "desc"}, {signature: "desc"}], take: maxInterests, select: {data: true}}) : [];

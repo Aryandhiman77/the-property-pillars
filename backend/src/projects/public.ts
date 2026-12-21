@@ -2,7 +2,10 @@ import {enquiryAccess, readLeadIdentity} from "../services/lead-identity.js";
 import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
-import { siteLocales, propertyTypeKey } from "@the-property-pillar/contracts";
+import {discoveryPreferenceShape,defaultDiscoveryPlaces} from "../workspace/discovery-order.js";
+import {discoveryCityNames} from "../locations/discovery-names.js";
+import { siteLocales, propertyTypeKey, normalizeLocationSearchInput } from "@the-property-pillar/contracts";
+import {placeQuery} from "../workspace/search-filters.js";
 import { prisma } from "../database/prisma.js";
 import { env } from "../config/env.js";
 import { asyncHandler } from "../utils/async-handler.js";
@@ -205,7 +208,10 @@ r.get(
     const q = parseInput(
       z.object({
         page: z.coerce.number().int().min(1).max(100000).default(1),
+        ...discoveryPreferenceShape,
+        country:z.string().regex(/^[A-Z]{2}$/).optional(),
         q: name.optional(),
+        place:placeQuery,
         city: name.optional(),
         locality: name.optional(),
         category: z.enum(categories).optional(),
@@ -230,7 +236,7 @@ r.get(
           ])
           .default("relevance"),
       }),
-      req.query,
+      normalizeLocationSearchInput(req.query,"projects"),
     );
     if (
       (q.min != null || q.max != null || q.sort.startsWith("price")) &&
@@ -243,8 +249,19 @@ r.get(
       contains: v,
       mode: "insensitive" as const,
     });
+    const locations=q.place.length?q.place:defaultDiscoveryPlaces(q);
+    const locationFilters:Prisma.BuilderProjectWhereInput[]=locations.length?[{OR:locations.map(place=>({
+      AND:[
+        place.kind==="state"?{state:{name:contains(place.value)}}:place.kind==="locality"?{localityName:contains(place.value)}:
+          {cityName:{in:discoveryCityNames(place.value,place.country,place.context),mode:"insensitive"}},
+        ...(place.country?[{OR:[{country:{code:place.country}},{countryId:null}]}]:[]),
+      ],
+    }))}]:[];
+    if(q.country)locationFilters.push({country:{code:q.country}});
+    else if(!q.place.length&&q.nearCountry&&locations.length)locationFilters.push({OR:[{country:{code:q.nearCountry}},{countryId:null}]});
     const where: Prisma.BuilderProjectWhereInput = {
       ...visible(tenantId),
+      AND:locationFilters,
       builderProfileId: q.builderId,
       category: q.category,
       constructionStatus: q.status,
@@ -373,7 +390,7 @@ r.get(
         }
         return { total, items };
       },
-      { isolationLevel: "RepeatableRead" },
+      { isolationLevel: "RepeatableRead", maxWait:10_000, timeout:20_000 },
     );
     const ids = result.items.map((p) => p.id);
     const [featured, covers] = await Promise.all([

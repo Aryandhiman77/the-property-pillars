@@ -1,5 +1,5 @@
 "use client";
-import {localePrefix} from "@the-property-pillar/contracts";
+import {localePrefix,materialCategoryImage} from "@the-property-pillar/contracts";
 import Image from 'next/image';
 import Link from 'next/link';
 import {useState} from 'react';
@@ -14,15 +14,17 @@ import css from './material-category-grid.module.css';
 const categoryFallback=(code:string)=>/CEMENT/.test(code)?'cement':/STEEL|TMT|REBAR/.test(code)?'steel':/BRICK|BLOCK/.test(code)?'bricks':/TILE|MARBLE|GRANITE|FLOOR/.test(code)?'tiles':/PAINT|PRIMER/.test(code)?'paints':/ELECTRIC|WIRE|LIGHT/.test(code)?'electrical':null;
 const categoryPhotos={cement:'65 362 465 172',steel:'567 362 465 172',bricks:'1070 362 465 172',tiles:'65 636 465 143',paints:'567 636 465 143',electrical:'1070 636 465 143'};
 export function MaterialCategoryImage({category}:{category:Pick<MaterialCategory,'name'|'code'|'imageUrl'|'productImage'>}){
-  const [failed,setFailed]=useState<string[]>([]),fallback=categoryFallback(category.code),sources=[imageSource(category.imageUrl),...(!fallback?[imageSource(category.productImage),'/images/daylight/building-materials-still-life.webp']:[])];
+  const [failed,setFailed]=useState<string[]>([]),fallback=categoryFallback(category.code),sources=[imageSource(category.imageUrl),materialCategoryImage(category.code,category.name),imageSource(category.productImage)];
   const source=sources.find(src=>src&&!failed.includes(src));
-  return source?<Image src={source} alt={category.name} fill unoptimized sizes="(max-width:600px) 140px,180px" onError={()=>setFailed(old=>[...old,source])}/>:fallback?<svg viewBox={categoryPhotos[fallback]} preserveAspectRatio="xMidYMid slice" role="img" aria-label={category.name} style={{width:'100%',height:'100%',display:'block'}}><image href="/images/material-categories/catalogue.jpg" width="1600" height="901"/></svg>:<Layers size={32} aria-hidden="true"/>;
+  const photo=fallback?<svg viewBox={categoryPhotos[fallback]} preserveAspectRatio="xMidYMid slice" role="img" aria-label={category.name} style={{width:'100%',height:'100%',display:'block'}}><image href="/images/material-categories/catalogue.jpg" width="1600" height="901"/></svg>:null;
+  const builtIn=!category.imageUrl||category.imageUrl.includes('/images/material-categories/');
+  return builtIn&&photo?photo:source?<Image src={source} alt={category.name} fill unoptimized sizes="(max-width:600px) 140px,180px" onError={()=>setFailed(old=>[...old,source])}/>:photo??<Layers size={32} aria-hidden="true"/>;
 }
 export function MaterialCategoryGrid({categories,locale,compact=false,advertiser,locationQuery="",slider=false}:{categories:MaterialCategory[];locale:string;compact?:boolean;advertiser?:string;locationQuery?:string;slider?:boolean}){
   const card=(category:MaterialCategory)=><Link key={category.id} href={`${localePrefix(locale)}/materials?${new URLSearchParams([...new URLSearchParams(locationQuery),["category",category.code],...(advertiser?[["mSupplier",advertiser]]:[])])}`} className={css.category}>
     <span className={css.image}><MaterialCategoryImage category={category}/></span><strong>{category.name}</strong>{!compact&&<small>{category.count.toLocaleString(locale)} {category.count===1?'material':'materials'}</small>}
   </Link>;
-  return <div className={css.grid} data-slider={slider||undefined} data-compact={compact||undefined}>{slider?Array.from({length:Math.ceil(categories.length/8)},(_,index)=><div key={index} className={css.categorySlide}>{categories.slice(index*8,index*8+8).map(card)}</div>):categories.map(card)}</div>;
+  return <div className={css.grid} data-slider={slider||undefined} data-compact={compact||undefined} aria-label={slider?"Material categories":undefined}>{categories.map(card)}</div>;
 }
 export function MaterialCategorySection({locale}:{locale:string}){
   const {place}=useSiteLocation();

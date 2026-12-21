@@ -23,7 +23,7 @@ export const WorkerCard = memo(function WorkerCard({
   locale: string;
   listView?: boolean;
 }) {
-  const [badPhoto, setBadPhoto] = useState(false),
+  const [badPhoto, setBadPhoto] = useState<string|null>(null),
     business = item.data.businessProfile as
       | {
           verified?: boolean;
@@ -90,14 +90,14 @@ export const WorkerCard = memo(function WorkerCard({
           href={href}
           aria-label={`View ${name} profile`}
         >
-          {photo && !badPhoto ? (
+          {photo && badPhoto!==photo ? (
             <Image
               src={photo}
               fill
               sizes="80px"
               alt={`${name} profile photo`}
               unoptimized
-              onError={() => setBadPhoto(true)}
+              onError={() => setBadPhoto(photo)}
             />
           ) : (
             <UserRound size={30} aria-hidden="true" />

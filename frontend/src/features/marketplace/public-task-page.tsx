@@ -10,6 +10,7 @@ import {MarketplaceBreadcrumbs, MarketplaceShell} from "./marketplace-shell";
 import {getTranslations} from "next-intl/server";
 import {PublicTask} from "./public-task";
 import {ReportProblem} from "./property-report";
+import {JobApplication} from "@/features/jobs/job-application";
 
 export type TaskSearchParams = Record<string, string | string[] | undefined>;
 
@@ -47,6 +48,6 @@ export async function PublicTaskPage({locale, path, query}: {locale: AppLocale; 
   </header>;
   return <MarketplaceShell fullWidthIntro={intro}>
     {!listing && !materialListing && <MarketplaceBreadcrumbs locale={locale} parent={parent} current={t(task.title)} />}
-    {path === "support/report" ? <ReportProblem autoOpen/> : <PublicTask locale={locale} path={path} initial={{title, data}} project={project} />}
+    {path === "jobs/apply" ? <JobApplication locale={locale} jobId={id}/> : path === "support/report" ? <ReportProblem autoOpen/> : <PublicTask locale={locale} path={path} initial={{title, data}} project={project} />}
   </MarketplaceShell>;
 }

@@ -48,7 +48,7 @@ export function SidebarAccount({locale, close}: {locale: string; close: () => vo
     {cover&&<Image className={ui.accountCover} src={cover} alt="" fill sizes="(max-width:700px) 90vw,600px" unoptimized onError={()=>setFailedCover(cover)}/>}
     <BuyerIdentity name={session.name} roleLabel={roleConfigs[session.role].label}
       completion={completion?.percentage}
-      avatar={logo ? <Image src={logo} alt="" fill sizes="36px" unoptimized /> : session.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
+      avatar={<Image src={logo || "/images/account-avatar-placeholder.svg"} alt="" fill sizes="36px" unoptimized style={{borderRadius:"50%",objectFit:"cover",background:"#e8f2f3"}} />}
       summary={buyerSummary(workspace?.collections ?? [], new Date())} ready={Boolean(workspace)} close={null}
       onView={view => {close(); router.push(`${localePrefix(locale)}/dashboard?view=${view}`);}} />
   </div>;

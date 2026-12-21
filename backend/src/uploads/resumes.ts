@@ -5,7 +5,7 @@ import {Router, raw, type Router as ExpressRouter} from "express";
 import rateLimit from "express-rate-limit";
 import {FileTypeParser} from "file-type";
 import {detectCfbf} from "@file-type/cfbf";
-import {MAX_RESUME_BYTES} from "@the-property-pillar/contracts";
+import {jobApplicantRoles, MAX_RESUME_BYTES} from "@the-property-pillar/contracts";
 import {z} from "zod";
 import {sendSuccess} from "../helpers/api-response.js";
 import {requireRole, requireSession} from "../middleware/session.middleware.js";
@@ -48,7 +48,7 @@ export async function assertResumeUploaded(value: unknown, tenantId: string, use
 export const resumesRouter: ExpressRouter = Router();
 resumesRouter.use(requireSession);
 
-resumesRouter.post("/", requireRole("WHITE_COLLAR_SEEKER", "BLUE_COLLAR_WORKER"),
+resumesRouter.post("/", requireRole(...jobApplicantRoles),
   rateLimit({windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false}),
   raw({type: ["application/octet-stream", "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"], limit: MAX_RESUME_BYTES, inflate: false}),
   asyncHandler(async (request, response) => {

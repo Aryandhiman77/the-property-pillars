@@ -2,6 +2,13 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {planCategoryImport} from "../src/materials/category-import.js";
 
+test("category aliases use the canonical category instead of creating parallel entries",()=>{
+  const existing=[{code:"PAINTS",name:"Paints",active:true,sortOrder:0}];
+  const plan=planCategoryImport("name,code\nPaint,PAINT",existing);
+  assert.deepEqual(plan.errors,[]);assert.equal(plan.created,0);assert.equal(plan.updated,1);assert.equal(plan.rows[0]?.code,"PAINTS");
+  assert.equal(planCategoryImport("name\nPaint\nPaints",existing).errors.length,1);
+});
+
 test("category CSV supports BOM, quoting, embedded commas and existing status preservation",()=>{
   const plan=planCategoryImport('\uFEFFname,code,sortOrder,active\r\n"Reclaimed wood, beams",RECLAIMED,4,true\r\n"Insulation ""premium""",INSULATION,,\r\n',[
     {code:"INSULATION",name:"Insulation",active:false,sortOrder:8},

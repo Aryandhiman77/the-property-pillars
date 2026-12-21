@@ -9,13 +9,14 @@ import {prisma} from "../src/database/prisma.js";
 import {sessionService} from "../src/services/session.service.js";
 import {contentModerationProvider} from "../src/workspace/moderation-provider.js";
 import {USER_ROLES} from "../src/types/auth.js";
+import {jobPosterRoles} from "@the-property-pillar/contracts";
 
 test("nine role workspace permissions against the restored database", {skip:process.env.RUN_ROLE_REHEARSAL !== "1"}, async t => {
   const db = new URL(env.DATABASE_URL);
   assert.ok(["localhost","127.0.0.1"].includes(db.hostname) && /^\/tpp_rehearsal_\d+$/.test(db.pathname));
+  const baseline=t.mock.method(contentModerationProvider,"check",async()=>[]);
   const prefix = "/api/v1/workspace";
   let adminCookie = "";
-  let adminId = "";
   let ownerId = "";
   const tenant = await prisma.tenant.create({data:{name:"Role matrix rehearsal"}});
   for (const role of USER_ROLES) {
@@ -25,12 +26,13 @@ test("nine role workspace permissions against the restored database", {skip:proc
     const workspace = await request(app).get(prefix).set("Cookie",cookie).expect(200);
     assert.equal(workspace.body.data.role,role);
     if (role === "OWNER") ownerId=user.id;
-    if (role === "ADMIN") {adminCookie=cookie;adminId=user.id;continue;}
+    if (role === "ADMIN") {adminCookie=cookie;continue;}
+    const employer=jobPosterRoles.some(poster=>poster===role);
     for (const data of [{title:"A vacancy"},{status:"PUBLISHED"},{status:"CLOSED"}]) {
-      await request(app).patch(prefix+"/jobs/legacy").set("Cookie",cookie).send(data).expect(403);
+      await request(app).patch(prefix+"/jobs/legacy").set("Cookie",cookie).send(data).expect(employer?404:403);
     }
-    await request(app).patch(prefix+"/jobs/legacy").set("Cookie",cookie).send({status:"PUBLISHED",manualReview:{attemptId:"untrusted",confirmed:true}}).expect(403);
-    await request(app).post(prefix+"/jobs").set("Cookie",cookie).send({title:"A vacancy"}).expect(403);
+    await request(app).patch(prefix+"/jobs/legacy").set("Cookie",cookie).send({status:"PUBLISHED",manualReview:{attemptId:tenant.id,confirmed:true}}).expect(403);
+    await request(app).post(prefix+"/jobs").set("Cookie",cookie).send({title:"A vacancy",data:{countryCode:"GB",city:"London"}}).expect(employer?201:403);
     await request(app).get(prefix+"/role-reviews").set("Cookie",cookie).expect(403);
     assert.ok(workspace.body.data.collections.some((collection: {key: string}) => collection.key === "properties"));
   }
@@ -69,45 +71,36 @@ test("nine role workspace permissions against the restored database", {skip:proc
     const originalTenant = env.PUBLIC_TENANT_ID;
     const originalKey = env.GEMINI_API_KEY;
     t.after(() => { env.PUBLIC_TENANT_ID = originalTenant; env.GEMINI_API_KEY = originalKey; });
+    baseline.mock.restore();
     env.PUBLIC_TENANT_ID = tenant.id;
     env.GEMINI_API_KEY = undefined;
     await patch({...publish, moderationPassed: true}).expect(422);
     await patch({...publish, description: "short"}).expect(422);
     await patch({...publish, title: "online casino bonus"}).expect(422);
     const failure = await patch(publish).expect(503);
-    assert.equal(failure.body.error.code, "JOB_MANUAL_REVIEW_REQUIRED");
+    assert.equal(failure.body.error.code, "CONTENT_CHECK_UNAVAILABLE");
     assert.equal(failure.body.error.details.reason, "CONFIGURATION_MISSING");
     assert.equal(await visible(), false);
-    const review = {attemptId: failure.body.error.details.attemptId, confirmed: true};
+    const review = {attemptId: jobId, confirmed: true};
     await patch({...publish, manualReview: {...review, confirmed: false}}).expect(422);
-    await patch({...publish, title: "Unreviewed revision", manualReview: review}).expect(409);
-    await patch({title: "Construction estimating manager"}).expect(200);
-    await patch({...publish, manualReview: review}).expect(409);
-    review.attemptId = (await patch(publish).expect(503)).body.error.details.attemptId;
-    const confirmed = await Promise.all([patch({...publish, manualReview: review}), patch({...publish, manualReview: review})]);
-    assert.deepEqual(confirmed.map(r => r.status).sort(), [200, 409]);
-    assert.equal(await visible(), true);
-    const audit = await prisma.workspaceEvent.findFirstOrThrow({where:{tenantId:tenant.id,itemId:jobId,action:"JOB_MODERATION_MANUALLY_APPROVED"}});
-    assert.equal(audit.actorId, adminId);
-    assert.ok(audit.createdAt);
-    assert.deepEqual(audit.metadata, {...(audit.metadata as object), confirmed:true, originalState:"PROVIDER_UNAVAILABLE",
-      reason:"CONFIGURATION_MISSING", attemptId:review.attemptId});
-    await patch({status:"PAUSED"}).expect(200);
+    await patch({...publish, title: "Unreviewed revision", manualReview: review}).expect(422);
+    assert.equal(await visible(), false);
     // Exercise the normal approval branch using the provider boundary, leaving persistence and HTTP real.
-    const provider = t.mock.method(contentModerationProvider, "check", async () => [{field:"title",reason:"unrelated",excerpt:"Construction estimating manager"}]);
+    const provider = t.mock.method(contentModerationProvider, "check", async () => [{field:"title",reason:"unrelated",excerpt:"Senior construction estimator"}]);
     await patch(publish).expect(422);
     provider.mock.restore();
     await patch(publish).expect(422).expect(r => assert.equal(r.body.error.code, "JOB_PREVIOUSLY_FLAGGED"));
-    await patch({title:"Senior residential construction estimator"}).expect(200);
     const approval = t.mock.method(contentModerationProvider, "check", async () => []);
+    await patch({title:"Senior residential construction estimator"}).expect(200);
     await patch(publish).expect(200);
     approval.mock.restore();
     assert.equal(await visible(), true);
     await patch({status:"CLOSED"}).expect(200);
     assert.equal(await visible(), false);
     const history = await request(app).get(item+"/history").set("Cookie",adminCookie).expect(200);
-    for (const action of ["JOB_MODERATION_PASSED","JOB_MODERATION_FLAGGED","JOB_MODERATION_MANUALLY_APPROVED","JOB_MODERATION_UNAVAILABLE"]) {
+    for (const action of ["JOB_MODERATION_PASSED","JOB_MODERATION_FLAGGED","JOB_MODERATION_UNAVAILABLE"]) {
       assert.ok(history.body.data.events.some((event: {action:string}) => event.action === action));
     }
+    assert.equal(history.body.data.events.some((event:{action:string})=>event.action==="JOB_MODERATION_MANUALLY_APPROVED"),false);
   }
 });

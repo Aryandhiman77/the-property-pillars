@@ -68,7 +68,7 @@ export function MarketplaceAccountLink({locale, label, header, children}: {local
         }
         setOpen(event.detail > 0 && matchMedia("(hover: hover)").matches ? true : !open);
       }}>
-      {session?.logoUrl ? <Image src={session.logoUrl} alt="" width={40} height={40} unoptimized /> : session ? <span className="market-account-initials">{session.name.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("")}</span> : <Image src="/images/profile-avatar.webp" alt="" width={40} height={40} unoptimized />}
+      <Image src={session?.logoUrl || "/images/account-avatar-placeholder.svg"} alt="" width={40} height={40} unoptimized style={{borderRadius:"50%",objectFit:"cover",background:"#e8f2f3"}} />
       <ChevronDown className="market-account-chevron" size={13} aria-hidden="true"/>
     </MuiButton>
     {open && <div className="market-account-links" data-motion="popover">

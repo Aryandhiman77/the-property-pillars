@@ -2,6 +2,7 @@
 
 import MuiButton from "@mui/material/Button";
 import { createPortal } from "react-dom";
+import {useRouter} from "next/navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -161,17 +162,37 @@ export function useNotifications(enabled = true) {
 function NotificationRow({
   entry,
   onRead,
+  onNavigate,
 }: {
   entry: NotificationEntry;
   onRead: (entry: NotificationEntry) => Promise<void>;
+  onNavigate?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const locale=useLocale();
+  const locale=useLocale(),router=useRouter();
+  const reading=useRef<Promise<boolean>|null>(null);
   const [error, setError] = useState(false);
+  function markRead():Promise<boolean> {
+    if(entry.readAt)return Promise.resolve(true);
+    if(reading.current)return reading.current;
+    setBusy(true);setError(false);
+    reading.current=onRead(entry).then(()=>true).catch(()=>{setError(true);return false;}).finally(()=>{reading.current=null;setBusy(false);});
+    return reading.current;
+  }
   return (
     <li
       className={styles.notificationRow}
       data-unread={!entry.readAt || undefined}
+      onClick={async event=>{
+        const target=event.target instanceof Element?event.target:null;
+        if(target?.closest("button"))return;
+        const link=target?.closest("a");
+        if(link){
+          if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey){void markRead();return;}
+          event.preventDefault();
+          if(await markRead()){onNavigate?.();const href=link.getAttribute("href");if(href?.startsWith("/"))router.push(href);else if(href?.startsWith("tel:"))window.location.assign(href);}
+        }else await markRead();
+      }}
     >
       <span className={styles.notificationSymbol}>
         {entry.readAt ? (
@@ -181,9 +202,9 @@ function NotificationRow({
         )}
       </span>
       <div>
-        <strong>
-          {entry.serviceId ? entry.title : entry.message || entry.title}
-        </strong>
+        <button type="button" className={styles.notificationTitle} onClick={()=>void markRead()} disabled={busy}>
+          <strong>{entry.serviceId ? entry.title : entry.message || entry.title}</strong>
+        </button>
         {entry.serviceId && entry.message && <p>{entry.message}</p>}
         {entry.serviceId && (
           <a
@@ -239,17 +260,7 @@ function NotificationRow({
           className={styles.notificationRead}
           disabled={busy}
           type="button"
-          onClick={async () => {
-            setError(false);
-            setBusy(true);
-            try {
-              await onRead(entry);
-            } catch {
-              setError(true);
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onClick={()=>void markRead()}
         >
           <Check size={16} aria-hidden="true" />
         </MuiButton>
@@ -453,6 +464,7 @@ export function NotificationDropdown({
                       <NotificationRow
                         entry={entry}
                         key={entry.id}
+                        onNavigate={()=>setOpen(false)}
                         onRead={async () => {
                           await inbox.markRead(entry.id);
                         }}

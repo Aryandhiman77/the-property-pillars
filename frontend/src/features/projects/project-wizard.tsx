@@ -1209,14 +1209,14 @@ export function ProjectWizard({
                         label="Starting price"
                         required
                         type="number"
-                        placeholder="e.g. 7500000"
+                        placeholder="e.g. 75 Lakh"
                       />
                       <WizardField
                         {...props}
                         name="maximumPrice"
                         label="Maximum price"
                         type="number"
-                        placeholder="e.g. 12000000"
+                        placeholder="e.g. 1.2 Cr"
                       />
                     </div>
                     {suggestion && (

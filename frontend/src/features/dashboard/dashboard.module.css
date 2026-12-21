@@ -1002,3 +1002,5 @@ fieldset:not([aria-hidden="true"]) > .fieldError { margin-block: 0 0.55rem; }
 @media(max-width:640px){.panel[data-account-role=BUYER] :is(input,textarea){font-size:16px}.notificationPopup .notificationFooter{font-size:15px;color:#00676a;background:none}.notificationPopup .notificationRow strong{font-size:16px;font-weight:750}.notificationPopup .notificationRow small{font-size:11px}.notificationPopup header strong{font-size:25px}.notificationPopup .notificationTabs button{font-size:13px}.notificationPopup .notificationTabs button:last-child{font-size:12px}}
 
 .dashboard [data-language-selector]{display:block!important}
+.notificationTitle{display:block;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;text-align:start;cursor:pointer;line-height:inherit}
+.notificationTitle:focus-visible{outline:2px solid #007c83;outline-offset:4px;border-radius:4px}

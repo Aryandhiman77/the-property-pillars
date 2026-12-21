@@ -42,7 +42,7 @@ export function PropertyCategories({locale,title}: {locale: string;title?:string
       {categoryIds.map((id) => {
         const filters = new URLSearchParams();
         filters.set("types", propertyCategoryCards[id].join(","));
-        return <Link key={id} className={`${styles.category} ${styles[id]}`} href={`${localePrefix(locale)}/properties?${filters}`}>
+        return <Link key={id} className={`${styles.category} ${styles[id]}`} href={scopedLocationHref(`${localePrefix(locale)}/properties?${filters}`,place)}>
           <div className={styles.categoryCopy}><h3>{t(id)}</h3>
             {counts ? <p>{t("propertyCount", {count: counts[id]})}</p> : counts === undefined ? <Skeleton className={styles.countPlaceholder} /> : null}
           </div>

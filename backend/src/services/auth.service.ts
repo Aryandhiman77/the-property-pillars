@@ -8,6 +8,7 @@ import type { AuthSessionContext, AppRole } from '../types/auth.js';
 import { ApiError } from '../utils/api-error.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { sessionService, type IssuedSession } from './session.service.js';
+import {registrationPhoneInUse} from './registration-phone.js';
 import {
   hashVerificationCode, newVerificationCode, requireVerificationDelivery, sendVerificationEmail,
   verificationLifetimeMs, verificationResendDelayMs,
@@ -46,7 +47,7 @@ export class AuthService {
   }
 
   async register(input: RegisterInput): Promise<IssuedSession> {
-    if (input.phone && await prisma.user.findUnique({ where: { phone: input.phone }, select: { id: true } })) {
+    if (input.phone && await registrationPhoneInUse(input.phone)) {
       throw mobileAlreadyRegistered();
     }
     const passwordHash = await hashPassword(input.password);

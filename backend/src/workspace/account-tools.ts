@@ -3,7 +3,7 @@ import {publicBuilderCardDetails, publicDealerCardDetails} from "../profiles/dea
 import {Router, type Router as ExpressRouter} from "express";
 import {isValidPhoneNumber} from "libphonenumber-js/max";
 import {propertyPricePerSqft,placeQuery,placeFilter} from "./search-filters.js";
-import {discoveryPreferenceShape,preferredCityWhere} from "./discovery-order.js";
+import {discoveryPreferenceShape,preferredCityWhere,defaultDiscoveryPlaces} from "./discovery-order.js";
 import {Prisma, UserRole} from "@prisma/client";
 import {z} from "zod";
 import {env} from "../config/env.js";
@@ -72,7 +72,8 @@ accountTools.patch("/admin/accounts/:id/featured",admin,asyncHandler(async(req,r
 }));
 accountTools.get("/public/featured-accounts",asyncHandler(async(req,res) => {
   const tenantId = req.session?.tenantId ?? env.PUBLIC_TENANT_ID;
-  const {place,...preference}=z.object({place:placeQuery,...discoveryPreferenceShape}).parse(req.query);
+  const {place:selectedPlaces,...preference}=z.object({place:placeQuery,...discoveryPreferenceShape}).parse(req.query);
+  const place=selectedPlaces.length?selectedPlaces:defaultDiscoveryPlaces(preference);
   const location:Prisma.UserWhereInput=place.length?{ownedItems:{some:{tenantId,publicAt:{not:null},status:{in:["PUBLISHED","VERIFIED","AVAILABLE","BUSY"]},OR:place.map(p=>placeFilter(p,"serviceProfiles"))}}}:{};
   const preferred=preferredCityWhere(preference,"serviceProfiles");
   const local:Prisma.UserWhereInput=preferred?{ownedItems:{some:{tenantId,publicAt:{not:null},status:{in:["PUBLISHED","VERIFIED","AVAILABLE","BUSY"]},...preferred}}}:{};

@@ -12,6 +12,7 @@ import type {AppRole} from "../types/auth.js";
 import {ApiError} from "../utils/api-error.js";
 import {sessionService} from "./session.service.js";
 import type {GoogleCompletionInput} from "../schemas/auth.schema.js";
+import {registrationPhoneInUse, registrationPhoneMessage} from "./registration-phone.js";
 
 const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 const audience = "the-property-pillar-google-flow";
@@ -115,7 +116,7 @@ function usableMobile(raw: string | undefined) {
 
 async function readGoogleMobile(oauth: {access_token?: string; scope?: string}, claim?: string, verified = false) {
   const phone = usableMobile(claim);
-  if (phone || !oauth.access_token || !oauth.scope?.split(" ").includes(phoneScope)) return phone ? {number: phone, verified} : undefined;
+  if (phone || !oauth.access_token || (oauth.scope ? !oauth.scope.split(" ").includes(phoneScope) : !env.GOOGLE_OAUTH_READ_PHONE)) return phone ? {number: phone, verified} : undefined;
   try {
     const response = await fetch("https://people.googleapis.com/v1/people/me?personFields=phoneNumbers&sources=READ_SOURCE_TYPE_PROFILE", {
       headers: {Authorization: `Bearer ${oauth.access_token}`}, redirect: "error", signal: AbortSignal.timeout(3_000),
@@ -207,10 +208,25 @@ export async function readGoogleOnboarding(cookie: string | undefined) {
   return onboarding;
 }
 
+export async function checkGoogleRegistrationPhone(cookie: string | undefined, phone?: string) {
+  const onboarding=await readGoogleOnboarding(cookie);
+  if(phone && await registrationPhoneInUse(phone,{userId:onboarding.userId,googleSubject:onboarding.subject})) {
+    throw new ApiError(409,"PHONE_IN_USE",registrationPhoneMessage,{phone:[registrationPhoneMessage]});
+  }
+}
+
+export async function googleOnboardingDetails(cookie: string | undefined) {
+  const onboarding=await readGoogleOnboarding(cookie);
+  const inUse=onboarding.phone && await registrationPhoneInUse(onboarding.phone,{userId:onboarding.userId,googleSubject:onboarding.subject});
+  return {fullName:onboarding.name,email:onboarding.email,phone:onboarding.phone,role:onboarding.role,
+    ...(inUse?{fieldErrors:{phone:registrationPhoneMessage}}:{})};
+}
+
 export async function completeGoogleSignIn(cookie: string | undefined, input: GoogleCompletionInput) {
   const onboarding = await readGoogleOnboarding(cookie);
   const include = {tenant: {select: {isDemo: true}}} as const;
   const {role, fullName, phone} = input;
+  await checkGoogleRegistrationPhone(cookie,phone);
   const contact = phone && phone === onboarding.phone && onboarding.phoneVerified
     ? {phone, phoneVerifiedAt: new Date()} : {pendingRegistrationPhone: phone};
   if (onboarding.userId) {
@@ -235,7 +251,7 @@ export async function completeGoogleSignIn(cookie: string | undefined, input: Go
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
     user = await prisma.user.findUnique({where: {googleSubject: onboarding.subject}, include});
     if (!user && phone && await prisma.user.findUnique({where: {phone}, select: {id: true}})) {
-      throw new ApiError(409, "PHONE_IN_USE", "Use another mobile number or leave it blank.", {phone: ["This number is already in use."]});
+      throw new ApiError(409, "PHONE_IN_USE", registrationPhoneMessage, {phone: [registrationPhoneMessage]});
     }
     if (!user) throw googleAccountUnavailable();
   }

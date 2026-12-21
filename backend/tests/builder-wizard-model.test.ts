@@ -109,8 +109,8 @@ test("price suggestions require complete active configurations in one currency",
   assert.equal(suggestedPrice([{ ...first, priceMode: "RANGE", maximumPrice: null }]), null);
   assert.equal(suggestedPrice([{ ...first, priceMode: "RANGE", maximumPrice: 1 }]), null);
   assert.equal(suggestedPrice([{ ...first, priceMode: null }]), null);
-  assert.equal(formatPrice(7500000, "INR"), "₹75 lakh");
-  assert.equal(formatPrice(12500000, "INR"), "₹1.25 crore");
+  assert.equal(formatPrice(7500000, "INR"), "₹75 Lakh");
+  assert.equal(formatPrice(12500000, "INR"), "₹1.25 Cr");
 });
 test("wizard gates required details, stage-specific dates, active configurations and cover classification", () => {
   assert.ok(validateStep(1, {}, "", [], []).name);

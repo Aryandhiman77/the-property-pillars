@@ -4,7 +4,7 @@ import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 
-import { useId, useRef, useState, type FormEvent} from "react";
+import { useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {ArrowRight, MailCheck, ShieldCheck, X} from "lucide-react";
 import {normalizeContactPhone} from "@the-property-pillar/contracts";
 import {PhoneInput, formPhone} from "@/components/ui/phone-input";
@@ -14,11 +14,12 @@ import type {RegisterRole} from "./types";
 import {AuthSurface} from "./auth-surface";
 import {MobileCodeInput} from "./mobile-code-input";
 import {useResendTimer} from "./use-resend-timer";
+import {GoogleSignInButton} from "./google-sign-in";
 import styles from "./mobile-auth.module.css";
 
 export type CompletionRole = {role: RegisterRole; label: string};
 export type MobileOnboarding = {confirmExistingEmail?: boolean; challengeId: string; phone: string; fullName?: string; email?: string | null; role?: RegisterRole};
-export type GoogleOnboarding = {fullName: string; email: string; phone?: string; role?: RegisterRole};
+export type GoogleOnboarding = {fullName: string; email: string; phone?: string; role?: RegisterRole; fieldErrors?:FieldErrors};
 const formKeys = ["firstName", "lastName", "fullName", "email", "phone", "role", "code"];
 
 export function AccountCompletionDialog({info, roles, finish, restart, onDismiss, requireEmail = false, page=false}: {
@@ -42,7 +43,11 @@ export function AccountCompletionDialog({info, roles, finish, restart, onDismiss
   const [expired, setExpired] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<FieldErrors>("fieldErrors" in info?info.fieldErrors??{}:{});
+  const [googlePhone,setGooglePhone]=useState(info.phone??"");
+  const [checkingPhone,setCheckingPhone]=useState(false);
+  const phoneCheck=useRef<AbortController|null>(null);
+  useEffect(()=>()=>phoneCheck.current?.abort(),[]);
   const mobile = "challengeId" in info ? info : undefined;
   const [firstName = "", ...lastName] = (info.fullName ?? "").trim().split(/\s+/);
   const linking = Boolean(mobile?.confirmExistingEmail);
@@ -55,9 +60,23 @@ export function AccountCompletionDialog({info, roles, finish, restart, onDismiss
     return errors[key] && <small id={`${id}-${key}`} role="alert">{errors[key]}</small>;
   }
 
+  async function validateGooglePhone() {
+    phoneCheck.current?.abort();
+    const phone=normalizeContactPhone(googlePhone);
+    if(mobile||!phone||!/^\+[1-9]\d{6,14}$/.test(phone))return;
+    const controller=new AbortController();phoneCheck.current=controller;setCheckingPhone(true);
+    try{
+      await apiRequest("/auth/google/phone/check",{method:"POST",body:{phone},signal:controller.signal});
+      if(!controller.signal.aborted)setErrors(current=>({...current,phone:""}));
+    }catch(error){
+      if(!controller.signal.aborted&&error instanceof ApiClientError&&error.fieldErrors.phone)setErrors(current=>({...current,phone:error.fieldErrors.phone}));
+    }finally{if(!controller.signal.aborted)setCheckingPhone(false);}
+  }
+
   async function perform(action: () => Promise<void>, form?: HTMLFormElement) {
     if (pending.current) return;
     pending.current = true;
+    phoneCheck.current?.abort();setCheckingPhone(false);
     setBusy(true);
     setMessage("");
     setNotice("");
@@ -157,7 +176,9 @@ export function AccountCompletionDialog({info, roles, finish, restart, onDismiss
           <label>Email address {mobile && !requireEmail && "(optional)"}<MaterialInput {...fieldAttributes(id, "email", errors.email)} autoComplete="email" type="email" required={!mobile || requireEmail} readOnly={!mobile || Boolean(mobile.email)} defaultValue={details?.email ?? info.email ?? ""} maxLength={254} />{fieldError("email")}</label>
           {mobile ? <label>Verified mobile number<MaterialInput type="tel" value={mobile.phone} dir="ltr" readOnly /></label> :
             <div className={styles.phoneField}><label htmlFor={id + "-mobile"}>Mobile number (optional)</label>
-              <PhoneInput {...fieldAttributes(id, "phone", errors.phone)} name="phone" id={id + "-mobile"} className={styles.input} defaultValue={info.phone} />
+              <PhoneInput {...fieldAttributes(id, "phone", errors.phone)} name="phone" id={id + "-mobile"} className={styles.input} value={googlePhone}
+                onChange={phone=>{phoneCheck.current?.abort();setCheckingPhone(false);setGooglePhone(phone);setErrors(current=>({...current,phone:""}));}} onBlur={()=>void validateGooglePhone()}/>
+              {checkingPhone&&<small role="status">Checking mobile number…</small>}
               {fieldError("phone")}
             </div>}
           <label>Account role<MaterialSelect {...fieldAttributes(id, "role", errors.role)} required disabled={Boolean(info.role)}
@@ -172,6 +193,7 @@ export function AccountCompletionDialog({info, roles, finish, restart, onDismiss
       </>}
       {notice && <p className={styles.completionNotice} role="status">{notice}</p>}
       {message && <small role="alert">{message}</small>}
+      {mobile&&<GoogleSignInButton disabled={busy}/>}
     </form>
   </AuthSurface>;
 }

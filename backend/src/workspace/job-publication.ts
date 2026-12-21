@@ -7,26 +7,19 @@ import {workspacePrisma} from "./db.js";
 import {moderateListing} from "./listing-moderation.js";
 import {ModerationUnavailable} from "./moderation-provider.js";
 import type {WorkspaceSession} from "./types.js";
+import {jobPosterRoles} from "@the-property-pillar/contracts";
 
 export const manualJobReview = z.object({attemptId: z.string().cuid(), confirmed: z.literal(true)}).strict();
-const outcomeSchema = z.object({revision: z.string(), digest: z.string(), reason: z.string()});
 const changed = () => new ApiError(409, "JOB_REVIEW_STALE", "The job or its review has changed. Check the current content again before publishing.");
 
 export async function reviewJobPublication(session: WorkspaceSession, item: WorkspaceItem, title: string,
   description: string | null, data: Record<string, unknown>, manual?: z.infer<typeof manualJobReview>) {
-  if (session.role !== "ADMIN" || item.collection !== "JOBS" || item.tenantId !== session.tenantId) {
-    throw new ApiError(403, "FORBIDDEN", "Only a account administrator can publish this job.");
+  if (!jobPosterRoles.some(role=>role===session.role) || item.collection !== "JOBS" || item.tenantId !== session.tenantId || session.role!=="ADMIN"&&item.ownerId!==session.userId) {
+    throw new ApiError(403, "FORBIDDEN", "Only the job owner or an administrator can publish this job.");
   }
   const scope = {tenantId: session.tenantId, itemId: item.id};
   const digest = createHash("sha256").update(JSON.stringify([title, description, Object.entries(data).sort(([a],[b]) => a.localeCompare(b))])).digest("hex");
-  if (manual) {
-    const event = await workspacePrisma.workspaceEvent.findFirst({where: {...scope, id: manual.attemptId,
-      actorId: session.userId, action: "JOB_MODERATION_UNAVAILABLE"}});
-    const details = outcomeSchema.safeParse(event?.metadata);
-    if (!details.success || details.data.revision !== item.updatedAt.toISOString() || details.data.digest !== digest) throw changed();
-    return {state: "MANUALLY_APPROVED", originalState: "PROVIDER_UNAVAILABLE", reason: details.data.reason,
-      confirmed: true, attemptId: manual.attemptId, digest};
-  }
+  if(manual)throw new ApiError(422,"JOB_AUTOMATED_REVIEW_REQUIRED","Jobs must pass the automated content review before publication. Retry the check instead of manually approving it.");
   try {
     await moderateListing("jobs", "PUBLISHED", title, description, data);
     return {state: "PASSED", digest};
@@ -53,8 +46,8 @@ export async function reviewJobPublication(session: WorkspaceSession, item: Work
     if (!unavailable) throw error;
     logger.warn("Job moderation provider unavailable", {...scope, reason});
     if (outcome.priorFlag) throw new ApiError(422, "JOB_PREVIOUSLY_FLAGGED", "This content was previously flagged. Correct the job before publishing.");
-    throw new ApiError(503, "JOB_MANUAL_REVIEW_REQUIRED",
-      "Automated content check is temporarily unavailable. Review the content manually before publishing.",
-      {state: "MANUAL_REVIEW_REQUIRED", reason, attemptId: outcome.id, fieldErrors: {}});
+    throw new ApiError(503, "CONTENT_CHECK_UNAVAILABLE",
+      "The automated job content check is temporarily unavailable. Your job has not been published. Please retry.",
+      {state: "PROVIDER_UNAVAILABLE", reason, fieldErrors: {}});
   }
 }

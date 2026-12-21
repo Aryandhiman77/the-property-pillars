@@ -1,0 +1,359 @@
+[
+  {
+    "code": "CEMENT",
+    "name": "Cement",
+    "image": "/images/material-categories/cement.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "READY_MIX_CONCRETE",
+    "name": "Ready-mix concrete",
+    "image": "/images/material-categories/ready-mix-concrete.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "TMT_STEEL",
+    "name": "TMT steel",
+    "image": "/images/material-categories/tmt-steel.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "STRUCTURAL_STEEL",
+    "name": "Structural steel",
+    "image": "/images/material-categories/structural-steel.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "METAL_SHEETS",
+    "name": "Metal sheets, plates & coils",
+    "image": "/images/material-categories/metal-sheets.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "STEEL_PIPES",
+    "name": "Steel pipes & tubes",
+    "image": "/images/material-categories/steel-pipes.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "BRICKS_BLOCKS",
+    "name": "Bricks and blocks",
+    "image": "/images/material-categories/bricks-blocks.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "SAND",
+    "name": "Sand",
+    "image": "/images/material-categories/sand.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "AGGREGATE",
+    "name": "Aggregates & crushed stone",
+    "image": "/images/material-categories/aggregate.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "FLY_ASH",
+    "name": "Fly ash & supplementary cement materials",
+    "image": "/images/material-categories/fly-ash.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "LIME",
+    "name": "Lime",
+    "image": "/images/material-categories/lime.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "TILES",
+    "name": "Tiles",
+    "image": "/images/material-categories/tiles.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "MARBLE",
+    "name": "Marble",
+    "image": "/images/material-categories/marble.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "GRANITE",
+    "name": "Granite",
+    "image": "/images/material-categories/granite.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "NATURAL_STONE",
+    "name": "Natural stone",
+    "image": "/images/material-categories/natural-stone.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "WOOD_VINYL_FLOORING",
+    "name": "Wood, laminate & vinyl flooring",
+    "image": "/images/material-categories/wood-vinyl-flooring.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PAINTS",
+    "name": "Paints",
+    "image": "/images/material-categories/paints.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "WALL_PUTTY",
+    "name": "Wall putty & primers",
+    "image": "/images/material-categories/wall-putty.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PLASTERS_MORTARS",
+    "name": "Plasters & mortars",
+    "image": "/images/material-categories/plasters-mortars.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "GYPSUM_DRYWALL",
+    "name": "Gypsum & drywall",
+    "image": "/images/material-categories/gypsum-drywall.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "FALSE_CEILINGS",
+    "name": "False ceilings & ceiling systems",
+    "image": "/images/material-categories/false-ceilings.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "CLADDING_PANELS",
+    "name": "Cladding & wall panels",
+    "image": "/images/material-categories/cladding-panels.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "WATERPROOFING",
+    "name": "Waterproofing materials",
+    "image": "/images/material-categories/waterproofing.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "INSULATION",
+    "name": "Thermal & acoustic insulation",
+    "image": "/images/material-categories/insulation.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "ADHESIVES",
+    "name": "Adhesives, sealants & grouts",
+    "image": "/images/material-categories/adhesives.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "CONSTRUCTION_CHEMICALS",
+    "name": "Construction chemicals",
+    "image": "/images/material-categories/construction-chemicals.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "ELECTRICALS",
+    "name": "Electricals",
+    "image": "/images/material-categories/electricals.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "LIGHTING",
+    "name": "Lighting & fixtures",
+    "image": "/images/material-categories/lighting.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "SOLAR_PRODUCTS",
+    "name": "Solar products",
+    "image": "/images/material-categories/solar-products.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "HVAC_VENTILATION",
+    "name": "HVAC & ventilation materials",
+    "image": "/images/material-categories/hvac-ventilation.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PLUMBING",
+    "name": "Plumbing",
+    "image": "/images/material-categories/plumbing.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "SANITARYWARE",
+    "name": "Sanitaryware",
+    "image": "/images/material-categories/sanitaryware.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "WATER_TANKS",
+    "name": "Water tanks & storage",
+    "image": "/images/material-categories/water-tanks.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PUMPS",
+    "name": "Pumps & pumping equipment",
+    "image": "/images/material-categories/pumps.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PLYWOOD_BOARDS",
+    "name": "Plywood & boards",
+    "image": "/images/material-categories/plywood-boards.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "TIMBER",
+    "name": "Timber & wood",
+    "image": "/images/material-categories/timber.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "LAMINATES_VENEERS",
+    "name": "Laminates & veneers",
+    "image": "/images/material-categories/laminates-veneers.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "GLASS",
+    "name": "Glass & glazing",
+    "image": "/images/material-categories/glass.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "DOORS_WINDOWS",
+    "name": "Doors & windows",
+    "image": "/images/material-categories/doors-windows.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "HARDWARE",
+    "name": "Building & architectural hardware",
+    "image": "/images/material-categories/hardware.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "ROOFING",
+    "name": "Roofing materials",
+    "image": "/images/material-categories/roofing.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "FABRICATION_MATERIALS",
+    "name": "Fabrication materials",
+    "image": "/images/material-categories/fabrication-materials.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "TOOLS_FASTENERS",
+    "name": "Tools & fasteners",
+    "image": "/images/material-categories/tools-fasteners.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "FENCING_GATES_RAILINGS",
+    "name": "Fencing, gates & railings",
+    "image": "/images/material-categories/fencing-gates-railings.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PAVERS_KERBSTONES",
+    "name": "Pavers & kerbstones",
+    "image": "/images/material-categories/pavers-kerbstones.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "BITUMEN",
+    "name": "Bitumen & road materials",
+    "image": "/images/material-categories/bitumen.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "GEOTEXTILES",
+    "name": "Geotextiles & geosynthetics",
+    "image": "/images/material-categories/geotextiles.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "PRECAST_PRODUCTS",
+    "name": "Precast concrete products",
+    "image": "/images/material-categories/precast-products.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "SAFETY_EQUIPMENT",
+    "name": "Construction safety equipment",
+    "image": "/images/material-categories/safety-equipment.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "KITCHEN_ESSENTIALS",
+    "name": "Kitchen sinks & fittings",
+    "image": "/images/material-categories/kitchen-essentials.png",
+    "width": 512,
+    "height": 384
+  },
+  {
+    "code": "OTHER",
+    "name": "Other materials",
+    "image": "/images/material-categories/other.png",
+    "width": 512,
+    "height": 384
+  }
+]

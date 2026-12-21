@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import {normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import { prisma as db } from "../database/prisma.js";
 import {
   findDeliveryCities,
@@ -8,7 +9,7 @@ import {
 import { publicBusinessProfiles } from "../profiles/public.js";
 import {placeQuery} from "../workspace/search-filters.js";
 import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch} from "../workspace/discovery-order.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces} from "../workspace/discovery-order.js";
 
 export function publicWorkerArea(
   city: unknown,
@@ -23,7 +24,7 @@ export function publicWorkerArea(
   ).find((item) => item.name.toLowerCase() === city.trim().toLowerCase());
   return match ? getDeliveryCityCentre(match.id) : undefined;
 }
-export const workerDiscoveryQuery = z.object({
+export const workerDiscoveryQuery = z.preprocess(input=>normalizeLocationSearchInput(input,"workers"),z.object({
   place: placeQuery,
   q: z.string().trim().max(160).default(""),
   trade: z.string().trim().max(150).optional(),
@@ -61,15 +62,16 @@ export const workerDiscoveryQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(40).default(20),
   exclude: z.string().max(12000).optional(),
-});
+}));
 export async function discoverWorkers(
   tenantId: string,
   q: z.infer<typeof workerDiscoveryQuery>,
 ) {
+  if(!q.place.length)q={...q,place:defaultDiscoveryPlaces(q)};
   const explicitCity=q.location||q.city;
   const usePreference=!hasDiscoverySearch(q);
-  const city = explicitCity || (usePreference?q.nearCity:undefined),
-    country = q.country || (usePreference?q.nearCountry:undefined);
+  const city = explicitCity || q.place.find(place=>place.kind==="city")?.value || (usePreference?q.nearCity:undefined),
+    country = q.country || q.place[0]?.country || (usePreference?q.nearCountry:undefined);
   const origin =
     q.latitude != null && q.longitude != null
       ? { latitude: q.latitude, longitude: q.longitude }
@@ -88,7 +90,7 @@ export async function discoverWorkers(
   if (q.item) filters.push(Prisma.sql`w.id=${q.item}`);
   if (q.q)
     filters.push(
-      Prisma.sql`concat_ws(' ',u."fullName",w.description,w.data->>'trade',w.data->>'skillLevel') ILIKE ${"%" + q.q + "%"}`,
+      Prisma.sql`concat_ws(' ',u."fullName",w.description,w.data->>'trade',w.data->>'skillLevel',w.data->>'city',w.data->>'state',w.data->>'locality') ILIKE ${"%" + q.q + "%"}`,
     );
   if (q.trade) filters.push(Prisma.sql`w.data->>'trade' ILIKE ${q.trade}`);
   if (q.country) filters.push(Prisma.sql`w.data->>'countryCode'=${q.country}`);

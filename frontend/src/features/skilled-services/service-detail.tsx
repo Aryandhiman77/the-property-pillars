@@ -25,6 +25,7 @@ import {liveTrackingGpsPolicy,type GpsPolicy} from "./gps";
 import {canCancelService,serviceLabel,serviceDate} from "./service-display";
 import {WorkerAcceptanceLocation,type AcceptanceLocation} from "./worker-acceptance-location";
 import {WorkerServiceWorkspace} from "./worker-service-workspace";
+import {ServiceCompletionDialog} from "./service-completion-dialog";
 import {CustomerServiceWorkspace} from "./customer-service-workspace";
 import {WorkerRequestOverview} from "./worker-request-overview";
 export {serviceLabel,serviceDate} from "./service-display";
@@ -49,6 +50,8 @@ export function ServiceDetail({
   initialAction?: string | null;
 }) {
   const [acceptanceLocation,setAcceptanceLocation]=useState<AcceptanceLocation>();
+  const [completionOpen,setCompletionOpen]=useState(false);
+  useEffect(()=>{if(s.status!=="ARRIVED")setCompletionOpen(false);},[s.status]);
   const sharing=useWorkerTracking(),[origin,setOrigin]=useState<TrackingOrigin>();
   useEffect(()=>{setAcceptanceLocation(undefined);},[s.id]);
   const [gpsPolicy,setGpsPolicy]=useState<GpsPolicy>({});
@@ -233,7 +236,7 @@ export function ServiceDetail({
   const destination = s.destination;
   return (
     <div className={css.root}>
-      {worker&&s.status==="PENDING" ? <WorkerRequestOverview service={s} connected={connected} busy={busy} error={error} locale={locale} onAccept={()=>setConfirm("accept")} onReject={()=>setConfirm("reject")} back={back}/> : worker&&s.mode==="INSTANT"&&!s.contactOnly ? <WorkerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} code={code} onCode={setCode} onStart={()=>void startThisService()} onCancel={()=>setConfirm("cancel")} onComplete={()=>void act("complete",{code})} back={back}/> : !worker&&!admin&&s.mode==="INSTANT"&&!s.contactOnly ? <CustomerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} otp={otp} onReveal={regenerate=>void reveal(regenerate)} onCopy={()=>{if(!otp?.code)return;if(!navigator.clipboard){setError("Copy is unavailable. Read the completion code from this screen.");return;}void navigator.clipboard.writeText(otp.code).catch(()=>setError("Copy is unavailable. Read the completion code from this screen."));}} onCancel={()=>setConfirm("cancel")} stars={stars} onStars={setStars} review={review} onReview={setReview} onSubmitReview={event=>void submitReview(event)} back={back}/> : <>
+      {worker&&s.status==="PENDING" ? <WorkerRequestOverview service={s} connected={connected} busy={busy} error={error} locale={locale} onAccept={()=>setConfirm("accept")} onReject={()=>setConfirm("reject")} back={back}/> : worker&&s.mode==="INSTANT"&&!s.contactOnly ? <WorkerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} code={code} onCode={value=>{setCode(value);setError("");}} onStart={()=>void startThisService()} onArrived={()=>void act("arrived")} onCancel={()=>setConfirm("cancel")} onComplete={()=>void act("complete",{code})} back={back}/> : !worker&&!admin&&s.mode==="INSTANT"&&!s.contactOnly ? <CustomerServiceWorkspace service={s} socket={socket} connected={connected} locale={locale} busy={busy} error={error} otp={otp} onReveal={regenerate=>void reveal(regenerate)} onCopy={()=>{if(!otp?.code)return;if(!navigator.clipboard){setError("Copy is unavailable. Read the completion code from this screen.");return;}void navigator.clipboard.writeText(otp.code).catch(()=>setError("Copy is unavailable. Read the completion code from this screen."));}} onCancel={()=>setConfirm("cancel")} stars={stars} onStars={setStars} review={review} onReview={setReview} onSubmitReview={event=>void submitReview(event)} back={back}/> : <>
       <header className={css.head}>
         <div>
           <button type="button" className={css.secondary} onClick={back}>
@@ -321,7 +324,7 @@ export function ServiceDetail({
             </p>
             <p>{s.description}</p>
             <p className={css.small}>Contact source: {(s.contactSource||"HIRE").replaceAll("_"," ").toLowerCase()}</p>
-            {Boolean(s.interactions?.length)&&<details><summary>Contact interaction history</summary><ul>{s.interactions!.map((event,index)=><li key={event.at+index}>{event.source==="CALL"?"Call initiated":event.source==="SHOW_NUMBER"?"Contact number requested":"Hire request submitted"} · {date(event.at)}</li>)}</ul></details>}
+            {!worker&&Boolean(s.interactions?.length)&&<details><summary>Contact interaction history</summary><ul>{s.interactions!.map((event,index)=><li key={event.at+index}>{event.source==="CALL"?"Call initiated":event.source==="SHOW_NUMBER"?"Contact number requested":"Hire request submitted"} · {date(event.at)}</li>)}</ul></details>}
             <p>
               {s.locality}, {s.city}
             </p>
@@ -436,6 +439,7 @@ export function ServiceDetail({
               )}
             </section>
           )}
+{admin && <>
           <section className={css.panel}>
             <h2>Service history</h2>
             <ol className={css.history}>
@@ -448,7 +452,8 @@ export function ServiceDetail({
               ))}
             </ol>
           </section>
-          {(worker || admin) && (
+</>}
+          {admin && (
             <section className={css.panel}>
               <InquiryActivity id={s.id} locale={locale} />
             </section>
@@ -617,45 +622,14 @@ export function ServiceDetail({
               )}
             </section>
           )}
-          {s.permissions.complete && active && (
-            <form
-              className={css.panel}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act("complete", { code });
-              }}
-            >
-              <h2>Complete service</h2>
-              <p>
-                Ask the customer for their six-digit completion OTP only after
-                completing the work.
-              </p>
-              <label className={css.field}>
-                Completion OTP
-                <input
-                  required
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={code}
-                  disabled={busy}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                />
-              </label>
-              <button
-                type="submit"
-                className={css.primary}
-                disabled={busy || code.length !== 6}
-              >
-                Verify OTP &amp; Complete
-              </button>
-            </form>
+          {s.permissions.complete && s.status==="ARRIVED" && (
+            <button type="button" className={css.primary} disabled={busy} onClick={()=>{setCode("");setCompletionOpen(true);}}>Complete service</button>
           )}
         </aside>
       </div>
       {!worker&&!admin&&<WorkerRecommendations service={s} locale={locale}/>}
       </>}
+      <ServiceCompletionDialog open={completionOpen&&s.status==="ARRIVED"} code={code} onCode={value=>{setCode(value);setError("");}} busy={busy} error={error} onClose={()=>setCompletionOpen(false)} onComplete={()=>void act("complete",{code})}/>
       <Dialog
         open={Boolean(confirm)}
         onClose={() => {

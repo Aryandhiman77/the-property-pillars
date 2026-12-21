@@ -1,11 +1,21 @@
+import {parseLocationSearch} from "@the-property-pillar/contracts";
 /** One shared scope for homepage feeds, directory URLs and their View all links. */
 export type DiscoveryLocation = {city?: string; county?: string; state?: string; countryCode?: string};
+export function searchLocationName(params:URLSearchParams,fallback?:DiscoveryLocation|null) {
+  const names=params.getAll("place").flatMap(value=>{try{const place=JSON.parse(value);return ["city","state","locality"].includes(place.kind)&&typeof place.value==="string"?[place.value]:[];}catch{return [];}});
+  if(names.length)return [...new Set(names)].join(", ");
+  for(const key of ["city","location","locality","state"])if(params.get(key)?.trim())return params.get(key)!.trim();
+  const phrase=parseLocationSearch(params.get("q")||"");
+  if(phrase)return phrase.locations.join(", ");
+  if(params.get("q")||params.get("country"))return "";
+  return params.get("nearCity")||params.get("nearCounty")||fallback?.city||fallback?.county||"";
+}
 export function discoveryLocationParams(place?: DiscoveryLocation | null) {
   const params=new URLSearchParams();
   for(const [key,value] of Object.entries({nearCity:place?.city,nearCounty:place?.county,nearState:place?.state,nearCountry:place?.countryCode}))if(value?.trim())params.set(key,value.trim());
   return params;
 }
-/** Explicit local counts, separate from the default (non-restricting) order. */
+/** Explicit city scope for counts; near* hints use the same default scope on the API. */
 export function discoveryLocationScopeParams(place?: DiscoveryLocation | null) {
   const params = new URLSearchParams();
   for (const value of [...new Set([place?.city, place?.county].map(s => s?.trim()).filter((s): s is string => Boolean(s)))]) {

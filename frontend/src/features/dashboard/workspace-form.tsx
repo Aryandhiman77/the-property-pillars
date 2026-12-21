@@ -6,6 +6,7 @@ import {listingStepErrors,requiredListingFields} from "./listing-validation";
 import {FieldHelp} from "@/components/ui/field-help";
 import {SearchDropdown} from "@/components/ui/search-dropdown";
 import {LocationCurrency} from "@/components/ui/location-currency";
+import {PriceAmountInput} from "@/components/ui/price-amount-input";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
@@ -94,7 +95,6 @@ export type WorkspaceMutation = {
   description?: string | null;
   status?: string;
   reviewNote?: string;
-  manualReview?: {attemptId: string; confirmed: true};
   data?: Record<string, unknown>;
 };
 
@@ -225,10 +225,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   const [activeUploads, setActiveUploads] = useState<string[]>([]);
   const uploading = activeUploads.length > 0;
   const [error, setError] = useState<string | null>(null);
-  const [reviewAttempt, setReviewAttempt] = useState("");
-  const [reviewing, setReviewing] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const publishJob = jobAddress && posterRole === "ADMIN" && item && status === "PUBLISHED";
   const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
   const savingRef = useRef(false);
@@ -451,14 +447,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
   useEffect(()=>{if(!propertyAddress)return;const key=Object.keys(invalidFields)[0];if(!key)return;const fieldStep=guidedListing ? listingFieldSection(key) : propertyFieldStep(key);if(fieldStep)setStep(fieldStep)},[invalidFields,propertyAddress,guidedListing]);
 
   function showSaveError(saveError: unknown, fieldNames: Set<string>) {
-    if (publishJob && saveError instanceof ApiClientError && saveError.code === "JOB_MANUAL_REVIEW_REQUIRED" && saveError.reviewAttemptId) {
-      setReviewAttempt(saveError.reviewAttemptId);
-      setReviewing(false);
-      setConfirmed(false);
-      setError(saveError.message);
-      return;
-    }
-    setReviewAttempt("");
     if (canEdit && saveError instanceof ApiClientError && saveError.listingIssues.length) {
       applyContentIssues(saveError.listingIssues);
       return;
@@ -627,8 +615,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       publicTask.requestAccess();
       return;
     }
-    const manual = submitter instanceof HTMLButtonElement && submitter.value === "manual-review";
-    if (manual && !(publishJob && reviewAttempt && reviewing && confirmed)) return;
     const advance = !guidedListing && submitter instanceof HTMLButtonElement && submitter.value === "continue";
     const draft = advance || savingDraft || (materialProduct && status === "DRAFT") || (guidedListing && publication==="Unpublish");
     const submitForReview = propertyCreate && !draft;
@@ -661,7 +647,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     }
     if (propertyDraft && !country) delete errors.countryCode;
     if (propertyDraft && !fieldValues.postalCode) delete errors.postalCode;
-    if (canEdit && title.trim().length < 2) errors.title = "Enter a record title with at least 2 characters.";
+    if (canEdit && title.trim().length < 2) errors.title = jobAddress ? "Enter a job title with at least 2 characters." : "Enter a record title with at least 2 characters.";
     if(canEdit&&materialProduct&&!draft&&description.trim().length<20)errors.description="Describe the product in at least 20 characters.";
     if (canEdit && isOtherPropertyType && !String(fieldValues.propertyTypeOther ?? "").trim()) {
       errors.propertyTypeOther = "Specify the property type.";
@@ -770,11 +756,10 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       if (propertyCreate && !postRequest.current) postRequest.current = createRequestId();
       const result = await media.save<WorkspaceMutation, void | false>({
         ...(propertyCreate ? {requestId:postRequest.current} : {}),
-        ...(manual ? {manualReview: {attemptId: reviewAttempt, confirmed: true as const}} : {}),
         ...(isProperty && item?{expectedUpdatedAt:item.updatedAt}:{}),
         title: title.trim(),
         description: description.trim() || (item ? null : undefined),
-        status: materialProduct ? (draft ? "DRAFT" : status) : isProperty&&draft?(item?"DRAFT":undefined):isProperty&&propertyCreate?"PENDING_REVIEW":item ? status : draft ? undefined : publicTask?.submitStatus ?? (submitForReview ? "PENDING_REVIEW" : undefined),
+        status: jobAddress ? (draft ? "DRAFT" : status) : materialProduct ? (draft ? "DRAFT" : status) : isProperty&&draft?(item?"DRAFT":undefined):isProperty&&propertyCreate?"PENDING_REVIEW":item ? status : draft ? undefined : publicTask?.submitStatus ?? (submitForReview ? "PENDING_REVIEW" : undefined),
         data,
       }, async payload=>{
         if(advance){const record=await apiRequest<WorkspaceItem>("/workspace/properties"+(item?"/"+item.id:""),{method:item?"PATCH":"POST",body:{...payload,requestId:item?undefined:payload.requestId,status:item?"DRAFT":undefined}});setSavedDraft(record);if(publicTask){const url=new URL(window.location.href);url.searchParams.set("draft",record.id);window.history.replaceState(window.history.state,"",url)}dirty.current=false;if(guidedListing)goToListingStep(nextStep);else setStep(nextStep);toast.success("Draft saved");return;}
@@ -828,6 +813,10 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
       <option value="">Select project stage</option><option value="NEW_LAUNCH">Upcoming project</option><option value="UNDER_CONSTRUCTION">Ongoing project</option><option value="READY_TO_MOVE">Completed project</option></MaterialSelect>{fieldError(key)}</label>;
     const money=["price","maxPrice","securityDeposit","maintenance"].includes(key);
     const area=key==="areaValue" || key==="openParkingArea" || key==="coveredParkingArea";
+    if(money)return <div key={key} className={styles.field}><label htmlFor={`${fieldErrorId}-${key}-amount`}>{fieldCaption(field)}</label>
+      <PriceAmountInput {...fieldProps(key)} id={`${fieldErrorId}-${key}-amount`} label={fieldLabel(field)} value={fieldValues[key]} currency={String(fieldValues.currency||"INR")} onChange={value=>updateField(key,value)} hint/>
+      {key==="price"&&<LocationCurrency countryCode={country||undefined} name="currency" value={String(fieldValues.currency||"")} onChange={value=>updateField("currency",value)} label="Price currency"/>}
+      {fieldError(key)}{key==="price"&&fieldError("currency")}</div>;
     if(money || area){
       const unitKey=money?"currency":"areaUnit";
       const unitField=descriptor.fields.find(f=>f.key===unitKey);
@@ -843,6 +832,15 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     return renderField(field);
   }
   function renderField(field: CollectionDescriptor["fields"][number]) {
+    if(jobAddress&&field.key==="currency")return null;
+    if(jobAddress&&["salaryMin","salaryMax"].includes(field.key)&&canEdit){
+      const label=fieldLabel(field);
+      return <label key={field.key} className={styles.field}><span>{fieldCaption(field)}</span>
+        <MaterialInput {...fieldProps(field.key)} aria-label={label} type="number" min={0} step="any" value={String(fieldValues[field.key]??"")} onChange={event=>updateField(field.key,event.target.value)}
+          startAdornment={<LocationCurrency countryCode={country||undefined} name={field.key==="salaryMin"?"currency":undefined} value={String(fieldValues.currency||"")} onChange={value=>updateField("currency",value)} label={label+" currency"}/>}/>
+        {fieldError(field.key)}{field.key==="salaryMin"&&fieldError("currency")}
+      </label>;
+    }
     if (materialProduct && ["indicativePrice", "maxPrice"].includes(field.key) && canEdit) {
       if (!includeField(field.key)) return null;
       const label = fieldLabel(field);
@@ -1089,8 +1087,8 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
 
 
   const titleField = (<label className={`${styles.field} ${styles.wideField}`}>
-            <span>{t(propertyAddress ? "listingTitle" : publicTask ? "title" : "recordTitle")} <b>*</b></span>
-            <MaterialInput {...fieldProps("title")} autoFocus={!publicTask && canEdit} onChange={(event) => setTitle(event.target.value)} placeholder={locale === "en" ? (isProperty ? "e.g. Two-bedroom apartment near City Park" : materialProduct ? "e.g. UltraTech PPC cement, 50 kg bag" : `e.g. ${descriptor.singular} reference`) : undefined} required readOnly={!canEdit} maxLength={160} value={title} />
+            <span>{jobAddress?"Job title":t(propertyAddress ? "listingTitle" : publicTask ? "title" : "recordTitle")} <b>*</b></span>
+            <MaterialInput {...fieldProps("title")} autoFocus={!publicTask && canEdit} onChange={(event) => setTitle(event.target.value)} placeholder={locale === "en" ? (jobAddress ? "e.g. Civil engineer" : isProperty ? "e.g. Two-bedroom apartment near City Park" : materialProduct ? "e.g. UltraTech PPC cement, 50 kg bag" : `e.g. ${descriptor.singular} reference`) : undefined} required readOnly={!canEdit} maxLength={160} value={title} />
             {fieldError("title")}
           </label>);
 
@@ -1100,7 +1098,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
     {fieldError("description")}
   </div>:(<label className={`${styles.field} ${styles.wideField}`}>
             <span>{t("description")}{isProperty && <b> *</b>}</span>
-            <MaterialTextarea {...fieldProps("description")} onChange={(event) => setDescription(event.target.value)} placeholder={locale === "en" ? (isProperty ? "Summarise what buyers or tenants should know about this property." : materialProduct ? "Add the key details, features and uses of this product." : "Add the context someone needs to take the next step.") : undefined} readOnly={!canEdit} maxLength={5000} rows={3} value={description} />
+            <MaterialTextarea {...fieldProps("description")} onChange={(event) => setDescription(event.target.value)} placeholder={locale === "en" ? (jobAddress ? "Describe the real estate, construction or building-materials role, responsibilities and requirements." : isProperty ? "Summarise what buyers or tenants should know about this property." : materialProduct ? "Add the key details, features and uses of this product." : "Add the context someone needs to take the next step.") : undefined} readOnly={!canEdit} maxLength={5000} rows={3} value={description} />
             {fieldError("description")}
           </label>);
 
@@ -1135,9 +1133,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
           }} />}
         <form aria-busy={saving} className={`${styles.form} ${materialProduct && canEdit ? materialStyles.form : ""}`} data-material-form={materialProduct && canEdit || undefined} data-guided={guidedListing || undefined} data-public-task={publicTask ? descriptor.key : undefined} noValidate onChange={(event) => {
           dirty.current=true;
-          if (reviewAttempt && !(event.target instanceof HTMLInputElement && event.target.name === "confirmJobReview")) {
-            setReviewAttempt(""); setReviewing(false); setConfirmed(false); setError(null);
-          }
           if (isFormControl(event.target)) clearFieldError(event.target.name);
         }} onSubmit={submit} ref={formRef}>
           {error ? <div className={styles.formError} role="alert">{error}</div> : null}
@@ -1194,17 +1189,6 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
 
           {!guidedListing && isProperty && showsStep(1) && canEdit && posterField}
 
-          {!guidedListing && item && (!materialProduct || !canEdit) && (!isProperty || !canEdit || showsStep(18)) ? (
-            <label className={`${styles.field} ${styles.wideField}`}>
-              <span>{t("workflowStatus")} <b>*</b></span>
-              <MaterialSelect {...fieldProps("status")} onChange={(event) => setStatus(event.target.value)} required value={status}>
-                {[item.status, ...(item.allowedNextStatuses ?? [])].filter((option, index, options) => options.indexOf(option) === index).map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}
-              </MaterialSelect>
-              {fieldError("status")}
-              <small>Status changes are saved to the account activity trail.</small>
-              {["propertyInquiries", "serviceInquiries", "loanInquiries"].includes(descriptor.key) && <small>Accepted confirms a completed transaction. For materials, use it after the customer has purchased the goods; this enables their review.</small>}
-            </label>
-          ) : null}
 
           {isProperty&&item?.linkedProjectId&&canEdit&&<p className={styles.wideField}>Location, layout, price and availability come from the linked unit. <Link href={localePrefix(locale)+"/dashboard?view=project-inventory&project="+encodeURIComponent(item.linkedProjectId)}>Manage project inventory</Link></p>}
           {!guidedListing&&canEdit&&isProperty&&!item?.linkedProjectId&&showsStep(3)&&<AddressSearch onSelect={place=>{const chosen:Record<string,string>={},labels:Record<string,string>={};for(const o of place.items){const k=o.kind?.toLowerCase();if(k){chosen[k+"Id"]=o.id;labels[k==="country"?"countryCode":k]=k==="country"?o.code??"":o.name;if(k==="city")setCatalogCityId(o.code??"");}}setCanonical(chosen);setFieldValues(s=>({...s,...labels,addressLine:place.address}));dirty.current=true;}}/>}
@@ -1280,16 +1264,16 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
           {item && <FeaturePlacement key={item.id} collection={descriptor.key} item={item} onNavigate={onClose} />}
           {item&&["propertyInquiries","serviceInquiries","materialRfqs","loanInquiries"].includes(descriptor.key)&&<InquiryActivity id={item.id} locale={locale}/>}
 
-          {publishJob && reviewAttempt && <section className={styles.reviewFeedback} aria-label="Manual job publication">
-            <div><strong>Automated content check is currently unavailable.</strong>
-              {reviewing ? <label><MaterialInput name="confirmJobReview" type="checkbox" checked={confirmed} disabled={saving}
-                onChange={event => setConfirmed(event.target.checked)} /> I have manually reviewed this job title, description, requirements, salary information and employer details and confirm that it complies with platform policy.</label>
-                : <MuiButton type="button" className={styles.secondaryButton} disabled={saving}
-                  onClick={() => setReviewing(true)}>Review &amp; Publish Manually</MuiButton>}
-              {reviewing && <MuiButton variant="contained" className={styles.primaryButton} type="submit" value="manual-review"
-                disabled={!confirmed || saving}>Confirm and publish job</MuiButton>}
-            </div>
-          </section>}
+          {!guidedListing&&(item||jobAddress)&&(!materialProduct||!canEdit)&&(!isProperty||!canEdit||showsStep(18))&&
+            <label className={styles.field+" "+styles.wideField}>
+              <span>{t("workflowStatus")} <b>*</b></span>
+              <MaterialSelect {...fieldProps("status")} onChange={event=>setStatus(event.target.value)} required value={status}>
+                {(item?[item.status,...(item.allowedNextStatuses??[])]:["DRAFT","PUBLISHED","PAUSED"]).filter((option,index,options)=>options.indexOf(option)===index).map(option=><option key={option} value={option}>{option.replaceAll("_"," ")}</option>)}
+              </MaterialSelect>
+              {fieldError("status")}
+              <small>{jobAddress?"Published jobs appear after the automated content check. Draft and paused jobs remain private.":"Status changes are saved to the account activity trail."}</small>
+              {["propertyInquiries","serviceInquiries","loanInquiries"].includes(descriptor.key)&&<small>Accepted confirms a completed transaction. For materials, use it after the customer has purchased the goods; this enables their review.</small>}
+            </label>}
           <div className={styles.formActions}>
             <UploadProgress progress={media.progress} />
             {(!publicTask || (guidedListing && stage === 0)) && <MuiButton className={styles.secondaryButton} disabled={saving || uploading} onClick={guidedListing ? closeEditor : onClose} type="button">{t("cancel")}</MuiButton>}
@@ -1299,7 +1283,7 @@ export function WorkspaceForm({descriptor: configured, item:originalItem, poster
             {isProperty&&canEdit&&!guidedListing&&step<18&&((!item||item.status==="DRAFT")?<MuiButton variant="contained" className={styles.primaryButton} type="submit" value="continue" disabled={saving}>Save and continue</MuiButton>:<MuiButton variant="contained" type="button" className={styles.primaryButton} onClick={()=>setStep(s=>s+1)}>Continue</MuiButton>)}
             {(!isProperty||!canEdit||(guidedListing ? lastStage : showsStep(18)))&&<MuiButton variant="contained" className={`${styles.primaryButton} ${propertyCreate ? styles.submitListing : ""}`} disabled={saving || uploading || (!canEdit && status === item?.status && !privacyChanged)} type="submit">
               {saving ? <LoaderCircle className={styles.spin} size={17} /> : !materialProduct && <Save size={17} />}
-              {saving ? t("saving") : publishJob ? (reviewAttempt ? "Retry automated check" : "Publish Job") : requiresReviewOnSave ? "Save and send for review" : guidedListing && publication==="Unpublish" ? "Save unpublished" : propertyCreate ? t("submitListing")
+              {saving ? t("saving") : jobAddress ? (status === "PUBLISHED" ? "Publish job" : status === "DRAFT" ? "Save draft" : "Save changes") : requiresReviewOnSave ? "Save and send for review" : guidedListing && publication==="Unpublish" ? "Save unpublished" : propertyCreate ? t("submitListing")
                 : materialProduct ? (item ? t("saveChanges") : status === "DRAFT" ? t("saveDraft") : status === "PAUSED" ? "Save unpublished" : "Publish product") : locale === "en" && publicTask ? publicTask.action : item ? t("saveChanges") : locale === "en" ? descriptor.createLabel : t("submit")}
               {materialProduct && !saving && <ArrowRight size={16} aria-hidden="true"/>}
             </MuiButton>}

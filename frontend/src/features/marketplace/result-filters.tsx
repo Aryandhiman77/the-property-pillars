@@ -6,7 +6,7 @@ import {BadgeCheck, ChevronDown, ShieldCheck, Star} from "lucide-react";
 
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {AREA_UNITS, propertyTypeKey} from "@the-property-pillar/contracts";
-import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
+import {useLocationCurrency} from "@/components/ui/location-currency";
 import {propertyAmenityFields} from "@/config/property-amenities";
 import {PropertyOptionPicker} from "./property-extras";
 import {apiRequest} from "@/lib/api/client";
@@ -33,9 +33,10 @@ function FilterGroup({title, children, initialOpen = false}: {title:string;child
   }}><summary className={css.filterHeading}><span>{title}</span><ChevronDown className={css.filterChevron} size={15} aria-hidden="true"/></summary>{opened && <div>{children}</div>}</details>;
 }
 
-function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilter, clearAll, intent="", onIntentChange}: ResultFilters) {
+function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilter, clearAll, intent="", onIntentChange,defaultCurrency:providedCurrency}: ResultFilters) {
   const [fields, setFields] = useState(() => new URLSearchParams(value));
-  const {currency:defaultCurrency}=useLocationCurrency(fields.get("country")||undefined);
+  const {currency:locationCurrency}=useLocationCurrency(fields.get("country")||undefined);
+  const defaultCurrency=fields.get("currency")||providedCurrency||locationCurrency;
   const [facets, setFacets] = useState<Record<string, string[]>>({});
   const [amenityData,setAmenityData]=useState<{scope:string;items:{code:string;name:string;count:number}[]}>();
   const [typeData,setTypeData]=useState<{scope:string;counts:Record<string,number>}>();
@@ -132,7 +133,6 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
       </div>}
       {!property && locationFilter && <FilterGroup title="Location" initialOpen>{locationFilter?.(facets)}</FilterGroup>}
       {budget && <FilterGroup title="Budget" initialOpen>
-        <label>Currency<LocationCurrency countryCode={fields.get("country")||undefined}/></label>
         {property ? <BudgetRange currency={defaultCurrency} min={fields.get("minPrice") ?? ""} max={fields.get("maxPrice") ?? ""} change={budgetPrice}/> : <div className={styles.rangeFields}>{number("minPrice", "Minimum price")}{number("maxPrice", "Maximum price")}</div>}
       </FilterGroup>}
       {property && <>
@@ -170,7 +170,7 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
       </FilterGroup>)}
       {error && <p role="alert">{error}</p>}
     </>;
-  return <PropertyFilterPanel count={new URLSearchParams(value).size} reset={()=>{setFields(new URLSearchParams());setError("");clearAll?.();}}>
+  return <PropertyFilterPanel count={[...new URLSearchParams(value).keys()].filter(key=>key!=="currency").length} reset={()=>{setFields(new URLSearchParams());setError("");clearAll?.();}}>
     <form onSubmit={submit}><div className={css.filterScroll}>{groups}</div>
 
     </form>

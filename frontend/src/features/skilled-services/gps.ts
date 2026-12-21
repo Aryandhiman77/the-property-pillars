@@ -8,6 +8,7 @@ export type ServiceFix = {
   sequence: number;
 };
 export type GpsPolicy = {
+  enableHighAccuracy?: boolean;
   gpsTargetAccuracy?: number;
   gpsMaxAccuracy?: number;
   gpsMaxAge?: number;
@@ -88,6 +89,7 @@ export function acquireServiceLocation(
     try {
       const receive = (position: GeolocationPosition) => {
           if (done) return;
+          startDeadline();
           const c = position.coords;
           if (
             !Number.isFinite(position.timestamp) ||
@@ -101,7 +103,6 @@ export function acquireServiceLocation(
             c.accuracy <= 0
           )
             return;
-          startDeadline();
           const fix = {
             latitude: c.latitude,
             longitude: c.longitude,
@@ -140,7 +141,7 @@ export function acquireServiceLocation(
               ),
             );
         };
-      const options = {enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0};
+      const options = {enableHighAccuracy: policy.enableHighAccuracy ?? true, timeout: timeoutMs, maximumAge: 0};
       watch = geolocation.watchPosition(receive, failed, options);
       // A direct acquisition also works on browsers where the watch starts slowly.
       if (!done) geolocation.getCurrentPosition?.(receive, failed, options);

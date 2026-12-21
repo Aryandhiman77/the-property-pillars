@@ -132,7 +132,7 @@ function authoritative(u: Detail) {
 function json(data: Record<string, unknown>): Prisma.InputJsonObject {
   return JSON.parse(
     JSON.stringify(
-      Object.fromEntries(Object.entries(data).filter(([, v]) => v != null)),
+      Object.fromEntries(Object.entries({...data,...priceAmountMetadata(data)}).filter(([, v]) => v != null)),
     ),
   );
 }
@@ -427,3 +427,4 @@ export async function saveUnits(
   if (id) await refreshLinked(tx, p, actor, { id });
   return results;
 }
+import {priceAmountMetadata} from "@the-property-pillar/contracts";

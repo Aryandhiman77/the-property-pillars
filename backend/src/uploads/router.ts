@@ -52,7 +52,11 @@ uploadsRouter.get("/:filename", asyncHandler(async (request, response, next) => 
       ? await workspacePrisma.user.findFirst({
         where: {tenantId, id: owner?.userId, profileLogoUrl: url, OR: [
           ...(!owner && session ? [{id: session.userId}] : []),
-          {status: "ACTIVE", tenant: {isDemo: false}, ownedItems: {some: {tenantId, collection: "PROPERTIES", status: "PUBLISHED", publicAt: {not: null}}}},
+          {status: "ACTIVE", tenant: {isDemo: false}, OR: [
+            {ownedItems: {some: {tenantId, collection: "PROPERTIES", status: "PUBLISHED", publicAt: {not: null}}}},
+            {role: "BLUE_COLLAR_WORKER", domainProfiles: {none: {role: "BLUE_COLLAR_WORKER", verification: "SUSPENDED"}},
+              ownedItems: {some: {tenantId, collection: "WORKER_PROFILES", status: {in: ["AVAILABLE", "BUSY"]}, publicAt: {not: null}}}},
+          ]},
         ]}, select: {id: true},
       }) : null;
     const slide = owner?.purpose.startsWith("homepageSlides:") ? await workspacePrisma.homepageSlide.findFirst({

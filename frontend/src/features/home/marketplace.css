@@ -747,6 +747,8 @@
 @media(prefers-reduced-motion:reduce){.market-navigation-skeleton .MuiSkeleton-root{animation:none}}
 
 .market .market-navigation-skeleton h1{font-family:inherit;font-size:24px}
+.market-navigation-filters{display:none}@media(min-width:901px){.market-navigation-body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px}.market-navigation-filters{display:grid;align-content:start;gap:24px;padding:22px;border:1px solid var(--market-line);border-radius:16px;min-height:480px}.market-navigation-filters>span{height:30px!important}.market-navigation-skeleton .market-navigation-search,.market-navigation-skeleton .market-navigation-tabs{display:none}.market .market-navigation-skeleton h1{font-size:36px;margin-block:16px 28px}.market-navigation-skeleton [class*=skeletonPhoto]{height:190px!important;min-height:190px}.market-navigation-skeleton [class*=skeletonCard]{overflow:hidden}}
+.market-nav .market-account-icon:has(img[src*="account-avatar-placeholder"]){width:36px;height:36px;min-width:36px}.market-nav .market-account-icon img[src*="account-avatar-placeholder"]{width:34px;height:34px}
 
 .market-home-header-search{display:none}
 .market-header-home #market-header-search,.market-home-header-search{transition:opacity .2s ease,transform .22s ease,visibility .22s ease}

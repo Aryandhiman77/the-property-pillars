@@ -455,6 +455,7 @@ test(
             assert.equal(listing.status,"BUSY");assert.equal((listing.data as Record<string,unknown>).availableNow,false);
             const requester=active.requester.id===buyer.id?buyer:other;
             if(active.mode==="INSTANT")await reachArrivalRadius(active.id);
+            await post(w,"/"+active.id+"/arrived").expect(200);
             const code=(await get(requester,"/"+active.id+"/completion-otp")).body.data.code;
             await post(w,"/"+active.id+"/complete",{code:code==="000000"?"111111":"000000"}).expect(422);
             assert.equal((await accept(blocked.id)).status,409);
@@ -632,6 +633,22 @@ test(
           });
         },
       );
+      await t.test("arrival radius releases the code but manual arrival is required before completion",async()=>{
+        const s=await create();
+        await accept(s.id);
+        await post(w,"/"+s.id+"/en-route").expect(200);
+        await reachArrivalRadius(s.id);
+        const nearby=(await get(w,"/"+s.id)).body.data;
+        assert.equal(nearby.status,"EN_ROUTE");
+        assert.equal(nearby.permissions.complete,false);
+        assert(nearby.arrival.detectedAt);
+        const code=(await get(buyer,"/"+s.id+"/completion-otp").expect(200)).body.data.code;
+        await post(w,"/"+s.id+"/complete",{code}).expect(409);
+        const arrived=await post(w,"/"+s.id+"/arrived").expect(200);
+        assert.equal(arrived.body.data.status,"ARRIVED");
+        assert.equal(arrived.body.data.permissions.complete,true);
+        await post(w,"/"+s.id+"/complete",{code}).expect(200);
+      });
       await t.test(
         "OTP remains requester-only, attempt limits commit, regeneration invalidates prior code",
         async () => {
@@ -639,6 +656,7 @@ test(
           await accept(s.id).then((r) => assert.equal(r.status, 200));
           await get(buyer,"/"+s.id+"/completion-otp").expect(409);
           await reachArrivalRadius(s.id);
+          await post(w, "/"+s.id+"/arrived").expect(200);
           await get(w, "/" + s.id + "/completion-otp").expect(404);
           await get(other, "/" + s.id + "/completion-otp").expect(404);
           const original = (
@@ -741,6 +759,7 @@ test(
           const s = await create();
           await accept(s.id);
           await reachArrivalRadius(s.id);
+          await post(w, "/"+s.id+"/arrived").expect(200);
           const code = (await get(buyer, "/" + s.id + "/completion-otp")).body
             .data.code;
           await post(w, "/" + s.id + "/complete", { code }).expect(200);
@@ -755,6 +774,7 @@ test(
           const otherService = await create(buyer, w2);
           await accept(otherService.id, w2);
           await reachArrivalRadius(otherService.id,w2);
+          await post(w2, "/"+otherService.id+"/arrived").expect(200);
           const otherCode = (
             await get(buyer, "/" + otherService.id + "/completion-otp")
           ).body.data.code;
@@ -773,6 +793,7 @@ test(
           const s = await create(other);
           await accept(s.id);
           await reachArrivalRadius(s.id);
+          await post(w, "/"+s.id+"/arrived").expect(200);
           const code = (await get(other, "/" + s.id + "/completion-otp")).body
             .data.code;
           const results = await Promise.all([
@@ -796,6 +817,7 @@ test(
         async () => {
           const s = await create(other);
           await accept(s.id);
+          await post(w, "/" + s.id + "/en-route").expect(200);
           const originalFetch = globalThis.fetch;
           await wait(500);
           await (
@@ -1074,7 +1096,7 @@ test(
         },
       );
       await t.test(
-        "arrival pauses travel sharing, unsupported modes fail, and navigation stays participant scoped",
+        "legacy arrival pauses its publisher, preserves persistent-sharing permission, and navigation stays participant scoped",
         async () => {
           const s = await create();
           await post(w, "/" + s.id + "/accept", {
@@ -1101,7 +1123,7 @@ test(
           assert(arrived.arrivedAt);
           assert.equal(
             (await get(w, "/" + s.id)).body.data.permissions.share,
-            false,
+            true,
           );
           const tracking = (await get(buyer, "/" + s.id + "/tracking")).body
             .data;

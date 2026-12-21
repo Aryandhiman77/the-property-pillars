@@ -1,6 +1,6 @@
 import {lockFeaturedOrder,shiftFeaturedOrder} from './featured-order.js';
 import {enquiryDirectory,enquiryDirectoryQuery} from "./inquiry-directory.js";
-import {propertyCompletion} from "@the-property-pillar/contracts";
+import {jobPublicationStatuses,propertyCompletion,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import {publicBusinessProfiles} from "../profiles/public.js";
 import {professionalCards} from "../profiles/professional-cards.js";
 import {acceptWorkerInquiry} from "../skilled-services/service.js";
@@ -54,7 +54,7 @@ import {normalizePropertyKitchen,sanitizePropertyHtml} from "./property-content.
 import {mapLocationSchema} from "./map-location.js";
 import {squareFeet,directoryFacets, placeFilter, placeQuery, propertyBudgetFilter, propertyPricePerSqft, propertyTypeFilter} from "./search-filters.js";
 import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch,preferredCityWhere,preferredPage,discoveryPreferenceShape} from "./discovery-order.js";
+import {hasDiscoverySearch,preferredCityWhere,preferredPage,discoveryPreferenceShape,defaultDiscoveryPlaces} from "./discovery-order.js";
 import {assertResumeUploaded} from "../uploads/resumes.js";
 import {validateImageAttachments} from "../uploads/images.js";
 import {manualJobReview, reviewJobPublication} from "./job-publication.js";
@@ -352,7 +352,8 @@ export function publicDataFor(config: CollectionConfig, data: Record<string, unk
     if (config.key === "properties" || config.key === "jobs" || config.key === "dealerProfiles") safe.countryCode ??= defaultListingCountry;
   if ((config.key === "properties" || config.key === "dealerProfiles") && safe.countryCode !== defaultListingCountry) delete safe.reraNumber;
   if (config.key === "properties") {
-    if(data.priceMode==="ON_REQUEST")delete safe.price;
+    if(data.priceMode==="ON_REQUEST"){delete safe.price;delete safe.maxPrice;}
+    Object.assign(safe,priceAmountMetadata(safe));
     safe.hasMap = data.addressVisibility!=="LOCALITY_ONLY" && mapLocationSchema.safeParse(data.mapLocation).success;
     if (safe.propertyType === "OTHER" && typeof data.propertyTypeOther === "string") safe.propertyType = data.propertyTypeOther;
     safe.mediaUrls = propertyGalleryUrls(safe).slice(0, propertyGalleryLimit);
@@ -498,7 +499,7 @@ const editableContentStatuses = new Set([
 function canEditStatus(key: CollectionKey, status: string) {
   return editableContentStatuses.has(status) || (status === "REJECTED" && singleProfiles.has(key)) ||
     (key === "materialProducts" && status === "OUT_OF_STOCK") ||
-    (["properties","materialProducts"].includes(key) && ["PUBLISHED", "APPROVED", "PENDING_REVIEW"].includes(status));
+    (["properties","materialProducts","jobs"].includes(key) && ["PUBLISHED", "APPROVED", "PENDING_REVIEW"].includes(status));
 }
 
 router.post("/workspace/:collection", (req, res, next) => {
@@ -651,7 +652,8 @@ router.post(
     const body = createBodySchema.parse(req.body);
     const allowedSubmission = workspaceSubmissionStatuses[config.key as keyof typeof workspaceSubmissionStatuses];
     const allowedMaterialStatus = config.key === "materialProducts" && materialPublicationStatuses.some(status => status === body.status);
-    if (body.status && body.status !== allowedSubmission && !allowedMaterialStatus) throw new WorkspaceHttpError(400, "This is not a valid submission status for this form.", "status");
+    const allowedJobStatus = config.key === "jobs" && jobPublicationStatuses.some(status=>status===body.status);
+    if (body.status && body.status !== allowedSubmission && !allowedMaterialStatus && !allowedJobStatus) throw new WorkspaceHttpError(400, "This is not a valid submission status for this form.", "status");
     const parsedData = collectionSchemas[config.key].parse(sanitizeClientData(body.data)) as Record<string, unknown>;
     const catalogData = ["properties", "jobs", "dealerProfiles"].includes(config.key) ? applyCatalogLocation(parsedData) : parsedData;
     const data = config.key === "jobs" ? await resolveJobLocation(catalogData) : prepareMaterialData(config.key, catalogData);
@@ -660,6 +662,7 @@ router.post(
       if (data.contactPhone) data.shareContactWithEnquirers ??= true;
     }
     if (config.key === "properties" || config.key === "jobs") data.countryCode ??= defaultListingCountry;
+    if(config.key==="jobs")data.jobType=body.title.slice(0,100);
     if (leadCollections.has(config.key)) {
       const identity = await readLeadIdentity(req, "workspace:" + config.key);
       data.visitorType = identity?.visitorType ?? session.role;
@@ -938,6 +941,7 @@ router.patch(
       if (config.key === "loanInquiries") validateNewSubmission(config.key, mergedData);
       validateCollectionConsistency(config.key, mergedData);
     }
+    if(config.key==="jobs")mergedData.jobType=(body.title??item.title).slice(0,100);
     const effectiveDescription = body.description === undefined ? item.description : body.description;
     if (statusChanged || (config.key === "properties" && updatesContent && nextStatus === "PENDING_REVIEW") || (config.key === "materialProducts" && updatesContent && ["PUBLISHED", "OUT_OF_STOCK"].includes(nextStatus)) || (config.key === "jobs" && updatesContent && nextStatus === "PUBLISHED")) {
       validateTransitionReadiness(config.key, nextStatus, mergedData, effectiveDescription);
@@ -949,7 +953,7 @@ router.patch(
     let contentReview: Awaited<ReturnType<typeof moderateListing>> = undefined;
     if (config.key === "jobs" && nextStatus === "PUBLISHED" && (statusChanged || updatesContent)) {
       jobDecision = await reviewJobPublication(session, item, body.title ?? item.title, effectiveDescription, trustedData, body.manualReview);
-    } else if ((updatesContent && !privacyOnlyPatch) || statusChanged) {
+    } else if ((updatesContent && !privacyOnlyPatch) || (statusChanged && config.key !== "jobs")) {
       contentReview=await moderateListing(config.key, nextStatus, body.title ?? item.title, effectiveDescription, trustedData);
     }
 
@@ -1047,8 +1051,7 @@ router.patch(
       if (jobDecision) {
         await tx.workspaceEvent.create({data: {tenantId: session.tenantId, itemId: item.id, actorId: session.userId,
           fromStatus: item.status, toStatus: nextStatus, action: "JOB_MODERATION_" + jobDecision.state,
-          metadata: asInputJson({...jobDecision, reviewNote: jobDecision.confirmed
-            ? "Administrator confirmed manual review after " + jobDecision.reason + "." : "Automated content check passed."})}});
+          metadata: asInputJson({...jobDecision, reviewNote: "Automated content check passed."})}});
       }
       const decisionEvent = await tx.workspaceEvent.create({
         data: {
@@ -1209,8 +1212,10 @@ async function publicTenantId(req: WorkspaceRequest) {
 
 router.get(["/public/top-builders", "/public/builders/search"], asyncRoute(async (req,res) => {
   const directory=req.path.endsWith("/builders/search");
-  const {q,page,limit,featured,verified}=z.object({q:z.string().trim().max(120).default(""),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(100).default(directory?24:12),featured:z.enum(["1"]).optional(),verified:z.enum(["1"]).optional()}).parse(req.query);
-  const {place,country,...preference}=z.object({place:placeQuery,country:listingCountry.optional(),...discoveryPreferenceShape}).parse(req.query);
+  const input=normalizeLocationSearchInput(req.query,"builders");
+  const {q,page,limit,featured,verified}=z.object({q:z.string().trim().max(120).default(""),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(100).default(directory?24:12),featured:z.enum(["1"]).optional(),verified:z.enum(["1"]).optional()}).parse(input);
+  const {place:chosenPlaces,country,...preference}=z.object({place:placeQuery,country:listingCountry.optional(),...discoveryPreferenceShape}).parse(input);
+  const place=chosenPlaces.length?chosenPlaces:defaultDiscoveryPlaces({...preference,q,country});
   const preferredNames=[...new Set([preference.nearCity,preference.nearCounty].filter((name):name is string=>Boolean(name)).flatMap(name=>discoveryCityNames(name,preference.nearCountry,preference.nearState)))];
   const localOrder=!place.length&&!country&&preferredNames.length?Prisma.sql`bool_or(lower(trim(w.data->>'city')) IN (${Prisma.join(preferredNames.map(name=>name.toLowerCase()))}) ${preference.nearCountry?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${preference.nearCountry}`:Prisma.empty} ${preference.nearState?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${preference.nearState}))`:Prisma.empty}) DESC,`:Prisma.empty;
   const locationSql=place.length?Prisma.sql`AND (${Prisma.join(place.map(p=>Prisma.sql`(lower(trim(w.data->>'city')) IN (${Prisma.join(discoveryCityNames(p.value,p.country,p.context).map(name=>name.toLowerCase()))}) ${p.country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${p.country}`:Prisma.empty} ${p.context?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${p.context}))`:Prisma.empty})`)," OR ")})`:country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${country}`:Prisma.empty;
@@ -1411,7 +1416,8 @@ router.get(
   asyncRoute(async (req, res) => {
     const config = publicAliasToCollection[routeParam(req.params.collection, "collection")];
     if (!config?.publicStatuses) throw new WorkspaceHttpError(404, "Unknown public collection");
-    const query = publicQuerySchema.parse(req.query);
+    const query = publicQuerySchema.parse(normalizeLocationSearchInput(req.query,routeParam(req.params.collection,"collection")));
+    if(!query.place.length)query.place=defaultDiscoveryPlaces(query);
     const paginated = req.path.endsWith("/search");
     if (paginated && !["properties", "dealerProfiles", "serviceProfiles", "workerProfiles", "jobs", "materialProducts"].includes(config.key)) throw new WorkspaceHttpError(404, "Unknown paginated directory.");
     if (paginated && query.sort.startsWith("price-") && !query.currency) throw new WorkspaceHttpError(422, "Select a currency to sort by price.", "currency");
@@ -1464,7 +1470,7 @@ router.get(
     const materials = config.key === "materialProducts" && !query.item;
     if (query.q && !query.item) {
       const search = query.q;
-      const fields = ["trade", "primaryTrade", "category", "categoryId", "employmentType", "workMode", "propertyType", "areaUnit", "brand", "brandName", "unit", "serviceType", "employerName", "reraNumber", "propertyCategory", "projectType", "agencyName", "variant", "specification", "projectName"];
+      const fields = ["city","state","locality","cityName","localityName","trade", "primaryTrade", "category", "categoryId", "employmentType", "workMode", "propertyType", "areaUnit", "brand", "brandName", "unit", "serviceType", "employerName", "reraNumber", "propertyCategory", "projectType", "agencyName", "variant", "specification", "projectName"];
       const propertyKeywordMatches: Prisma.WorkspaceItemWhereInput[] = config.key === "properties" ? [
         ...["city", "state", "locality", "projectOrSociety", "propertyTypeOther", "constructionStatus"].map((key) => ({data: {path: [key], string_contains: search, mode: "insensitive" as const}})),
         placeFilter({kind: "city", value: search, country: query.country}, config.key),
@@ -1926,3 +1932,4 @@ router.use((error: unknown, _req: WorkspaceRequest, res: Response, next: NextFun
 });
 
 export {router as workspaceRouter};
+import {priceAmountMetadata} from "@the-property-pillar/contracts";

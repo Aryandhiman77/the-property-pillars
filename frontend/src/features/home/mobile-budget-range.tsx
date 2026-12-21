@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from "react";
 import Slider from "@mui/material/Slider";
-import {LocationCurrency} from "@/components/ui/location-currency";
+import {formatCompactPrice} from "@the-property-pillar/contracts";
 import styles from "./market-search.module.css";
 
 export function MobileBudgetRange({min,max,currency,countryCode,intent,propertySearch,locale,error,onChange}:{
@@ -17,10 +17,10 @@ export function MobileBudgetRange({min,max,currency,countryCode,intent,propertyS
   useEffect(()=>{setScale({scope,cap});},[scope,cap]);
   const amount=(position:number)=>Math.round(position/1000*cap);
   const position=(value:number)=>Math.max(0,Math.min(1000,Math.max(0,value)/cap*1000));
-  const format=(value:number)=>new Intl.NumberFormat(currency==="INR"&&locale==="en"?"en-IN":locale,{style:"currency",currency,notation:"compact",maximumFractionDigits:1}).format(value);
+  const format=(value:number)=>formatCompactPrice(value,currency,locale);
   const lower=Math.min(cap,Math.max(0,Number(min)||0)),upper=max?Math.max(lower,Math.min(cap,Number(max)||0)):cap;
   return <section className={styles.mobileBudget} aria-label="Budget range">
-    <div className={styles.budgetHeading}><strong>Budget</strong><LocationCurrency countryCode={countryCode} label="Budget currency"/></div>
+    <div className={styles.budgetHeading}><strong>Budget</strong></div>
     <div className={styles.budgetAmounts}><span>Min <strong>{format(lower)}</strong></span><span>Max <strong>{max?format(upper):"No limit"}</strong></span></div>
     <Slider size="small" min={0} max={1000} step={1} value={[position(lower),position(upper)]} disableSwap
       getAriaLabel={index=>index===0?"Minimum budget":"Maximum budget"}

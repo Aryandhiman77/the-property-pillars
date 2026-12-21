@@ -887,3 +887,9 @@
     white-space: nowrap;
   }
 }
+@media(max-width:680px){
+ .calculator .field{row-gap:3px}
+ .calculator .field>:global(.MuiSlider-root){padding-block:9px;margin-block:0}
+ .calculator .presets{gap:5px}
+ .calculator .presets button{padding:3px 2px;font-size:10px;line-height:1.35;border-radius:6px;min-height:25px}
+}

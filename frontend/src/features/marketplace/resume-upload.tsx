@@ -15,7 +15,7 @@ export function ResumeUpload({value, onChange, onBusy, onFailure, ...attributes}
   onChange: (url: string) => void;
   onBusy: (busy: boolean) => void;
   onFailure?: (error: unknown) => void;
-} & Pick<ComponentProps<"input">, "name" | "aria-invalid" | "aria-describedby">) {
+} & Pick<ComponentProps<"input">, "id" | "name" | "aria-invalid" | "aria-describedby">) {
   const id = useId();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

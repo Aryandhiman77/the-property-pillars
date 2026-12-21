@@ -5,7 +5,7 @@ const groups = {
   unrelated: ["online casino bonus", "buy casino chips", "betting promo code", "सट्टा लगाओ"],
 } as const;
 
-export type ListingIssue = {field: string; reason: "profanity" | "adult" | "unrelated" | "unreadable" | "unsafe"; excerpt?: string; mediaUrl?: string};
+export type ListingIssue = {field: string; reason: "profanity" | "adult" | "illegal" | "unrelated" | "unreadable" | "unsafe"; excerpt?: string; mediaUrl?: string};
 export const listingContexts: Record<string, string> = {
   properties: "real estate property for sale or rent", materialProducts: "construction material or home improvement product",
   builderProjects: "real estate development project", dealerProfiles: "real estate agency profile",
@@ -36,6 +36,7 @@ export function materialSpecificationFields(value:unknown):Record<string,string>
 export const listingIssueMessages: Record<ListingIssue["reason"], string> = {
   profanity: "Remove abusive language from this field.",
   adult: "Replace the adult content before posting.",
+  illegal: "Remove illegal content from this field before posting.",
   unrelated: "Use content relevant to this listing.",
   unreadable: "Upload a new copy of this file so it can be checked.",
   unsafe: "The safety check flagged this file. Choose a different one.",

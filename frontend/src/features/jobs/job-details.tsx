@@ -8,7 +8,9 @@ import {ReportProblem} from "@/features/marketplace/property-report";
 import {publicTaskHref} from "@/config/public-tasks";
 import {JobBookmark,JobCard,jobFacts,jobText} from "./job-card";
 import styles from "./jobs.module.css";
+import {useMarketplaceSession} from "@/features/auth/marketplace-session";
 export function JobDetails({item,locale}:{item:Listing;locale:string}) {
+  const session=useMarketplaceSession();
   const facts=jobFacts(item,locale),prefix=localePrefix(locale);
   const related=useListingQuery<Listing[]>(`/public/jobs/${encodeURIComponent(item.id)}/similar`);
   const jobs=[...new Map((related.data??[]).filter(job=>job.id!==item.id).map(job=>[job.id,job])).values()].slice(0,20);
@@ -24,7 +26,7 @@ export function JobDetails({item,locale}:{item:Listing;locale:string}) {
       {skills.length>0&&<section><h2>Technical skills</h2><ul className={styles.skills}>{skills.map(skill=><li key={skill}>{skill}</li>)}</ul></section>}
       {entries("benefits").length>0&&<section><h2>Benefits</h2><ul>{entries("benefits").map((value,index)=><li key={index}>{value}</li>)}</ul></section>}
     </div><aside className={styles.sidebar}>
-      <section><h2>Apply for this role</h2><p>Submit your application and resume.</p>{closed?<p role="status">Applications have closed.</p>:<Link className={styles.button} href={publicTaskHref(locale,"jobs/apply",new URLSearchParams({record:item.id,title:item.title}))}>Apply now</Link>}<h3>Application process</h3><ol className={styles.process}><li>Submit application</li><li>Employer review</li><li>Interview if shortlisted</li></ol></section>
+      <section><h2>Apply for this role</h2><p>Submit your application and resume.</p>{session?.role==="BLUE_COLLAR_WORKER"?<p>Job applications are unavailable for skilled worker accounts.</p>:closed?<p role="status">Applications have closed.</p>:<Link className={styles.button} href={publicTaskHref(locale,"jobs/apply",new URLSearchParams({record:item.id,title:item.title}))}>Apply now</Link>}<h3>Application process</h3><ol className={styles.process}><li>Submit application</li><li>Employer review</li><li>Interview if shortlisted</li></ol></section>
       <section><h2>About the employer</h2>{facts.employer&&<p>{facts.employer}</p>}<p>Employer profile and current opportunities.</p>{employerProfile&&<Link href={`${prefix}/advertisers/${encodeURIComponent(employerProfile)}`}>View employer profile</Link>}<Link href={openJobs}>View open jobs</Link></section>
       <ReportProblem target="jobs" id={item.id} title={item.title}/>
     </aside></div>

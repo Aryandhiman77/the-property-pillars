@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import MuiButton from "@mui/material/Button";
+import {canApplyForJobs} from "@the-property-pillar/contracts";
 
 import Link from "next/link";
 import {Copy, Send} from "lucide-react";
@@ -33,12 +34,12 @@ function SaveJob({id}:{id:string}) {
   const [saved,setSaved]=useState<boolean|null>(null),[error,fail]=useState(""),[busy,setBusy]=useState(false);
   const role=session?.role;
   useEffect(()=>{
-    if(role!=="WHITE_COLLAR_SEEKER")return;
+    if(!canApplyForJobs(role))return;
     const c=new AbortController();
     apiRequest<{saved:boolean}>("/profiles/saved-jobs/"+id,{signal:c.signal}).then(r=>setSaved(r.saved)).catch(e=>{if(!c.signal.aborted)fail(e.message);});
     return ()=>c.abort();
   },[id,role]);
-  if(role!=="WHITE_COLLAR_SEEKER")return null;
+  if(!canApplyForJobs(role))return null;
   return <><MuiButton type="submit" className={styles.secondaryButton} disabled={busy || saved===null} aria-pressed={saved??false} onClick={async()=>{
     setBusy(true);try{const r=await apiRequest<{saved:boolean}>("/profiles/saved-jobs/"+id,{method:saved?"DELETE":"PUT"});setSaved(r.saved);fail("");}
     catch(e){fail(e instanceof Error?e.message:"Could not save this job.");}finally{setBusy(false);}

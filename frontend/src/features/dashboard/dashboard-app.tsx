@@ -251,8 +251,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
   const buyerAccount = config.role === "BUYER";
   const canViewLeads = getCollectionDescriptor("properties").createRoles.includes(session.role);
   const logo = imageSource(session.logoUrl);
-  const initials = buyerAccount ? session.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("") : session.name.slice(0, 1);
-  const avatar = logo ? <Image src={logo} alt="" fill sizes="46px" unoptimized /> : initials.toUpperCase();
+  const avatar = <Image src={logo || "/images/account-avatar-placeholder.svg"} alt="" fill sizes="46px" unoptimized style={{borderRadius:"50%",objectFit:"cover",background:"#e8f2f3"}} />;
   const pathname = usePathname();
   const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -577,7 +576,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
             </section>
           ) : workspace ? (
             <>
-              {activeView==="skilled-services"?<ServiceRequestsDashboard session={session} locale={locale}/>:activeView==="archived" ? <ArchivedRecords locale={locale}/> : (activeView==="builderProjects"||activeView==="project-inventory")&&(isAdmin||session.role==="BUILDER") ? <ProjectWorkbench key={activeView+String(openedProject)} initialId={openedProject} locale={locale} admin={isAdmin} inventory={activeView==="project-inventory"}/> : activeView==="material-categories" && isAdmin ? <MasterAdmin key="material-categories" materialCategoriesOnly/> : activeView==="professional-categories" && isAdmin ? <MasterAdmin key="professional-categories" fixedKind="PROFESSIONAL_CATEGORY" title="Professional categories"/> : activeView==="master-data" && isAdmin ? <MasterAdmin key="master-data"/> : activeView==="profile-reviews" && isAdmin ? <ProfileReviews/> : activeView==="saved-jobs" && session.role==="WHITE_COLLAR_SEEKER"?<SavedJobs locale={locale}/> : activeView === "billing" ? (
+              {activeView==="skilled-services"?<ServiceRequestsDashboard session={session} locale={locale}/>:activeView==="archived" ? <ArchivedRecords locale={locale}/> : (activeView==="builderProjects"||activeView==="project-inventory")&&(isAdmin||session.role==="BUILDER") ? <ProjectWorkbench key={activeView+String(openedProject)} initialId={openedProject} locale={locale} admin={isAdmin} inventory={activeView==="project-inventory"}/> : activeView==="material-categories" && isAdmin ? <MasterAdmin key="material-categories" materialCategoriesOnly/> : activeView==="professional-categories" && isAdmin ? <MasterAdmin key="professional-categories" fixedKind="PROFESSIONAL_CATEGORY" title="Professional categories"/> : activeView==="master-data" && isAdmin ? <MasterAdmin key="master-data"/> : activeView==="profile-reviews" && isAdmin ? <ProfileReviews/> : activeView==="saved-jobs" && session.role!=="BLUE_COLLAR_WORKER"?<SavedJobs locale={locale}/> : activeView === "billing" ? (
                 <BillingView collections={collections} memberName={session.name} onSessionExpired={onSessionExpired} role={session.role} />
               ) : activeView === "material-specifications" && isAdmin ? <SpecificationManager/> : activeView === "role-reviews" && isAdmin ? <RoleReviews /> : activeView === "website-theme" && isAdmin ? <WebsiteThemePanel /> : activeView === "homepage-slides" && isAdmin ? <HomepageSlidesPanel />
                 : activeView === "site-pages" && isAdmin ? <SitePagesPanel locale={locale}/>

@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {sanitizePropertyHtml} from "./property-content.js";
 import {inquiryWorkflow} from "./inquiry-workflow.js";
-import {materialAvailability,materialPricingTypes,materialPublicationStatuses} from "@the-property-pillar/contracts";
+import {jobApplicantRoles,jobPosterRoles,materialAvailability,materialPricingTypes,materialPublicationStatuses} from "@the-property-pillar/contracts";
 import {domainFields} from "../properties/domain.js";
 import {propertySpecificationFields} from "@the-property-pillar/contracts";
 import {normalizePropertyKitchen, propertyContentFields} from "./property-content.js";
@@ -104,7 +104,12 @@ const quoteItem = z
   })
   .strict();
 
+const priceDisplayFields={
+  priceAmount:nonNegativeNumber.nullish(),priceUnit:z.enum(priceUnits.map(unit=>unit.value) as [string,...string[]]).nullish(),priceDisplay:optionalText(100).nullable(),
+  maxPriceAmount:nonNegativeNumber.nullish(),maxPriceUnit:z.enum(priceUnits.map(unit=>unit.value) as [string,...string[]]).nullish(),maxPriceDisplay:optionalText(100).nullable(),
+};
 const propertyInput = z.object({
+      ...priceDisplayFields,
       ...domainFields,
       listingIntent: z.enum(["SALE", "RENT","LEASE"]).optional(),
       propertyCategory: optionalText(80),
@@ -159,7 +164,7 @@ export const collectionSchemas = {
       if ((data.countryCode ?? "IN") !== "IN") delete data.instantDeliveryAvailable;
       if (!data.instantDeliveryAvailable) delete data.instantDeliveryApps;
       if (!data.instantDeliveryApps?.includes("OTHER")) delete data.instantDeliveryOther;
-      const listing = {...data, ...(mediaUrls || videoUrl ? {mediaUrls: propertyGalleryUrls({mediaUrls, videoUrl})} : {})};
+      const listing = {...data,...priceAmountMetadata(data), ...(mediaUrls || videoUrl ? {mediaUrls: propertyGalleryUrls({mediaUrls, videoUrl})} : {})};
       if (!propertyType) return listing;
       const key = propertyTypeKey(propertyType);
       const type = knownPropertyTypes.has(key) ? key : propertyType;
@@ -325,6 +330,8 @@ export const collectionSchemas = {
   jobApplications: z
     .object({
       jobId: text(80),
+      fullName: optionalText(120),
+      email: z.string().trim().email().max(254).optional(),
       resumeUrl: z.union([z.string().url().max(2048), z.string().regex(/^\/api\/v1\/uploads\/resumes\/[a-f0-9]{64}-[a-f0-9-]{36}\.(pdf|docx|doc)$/)]).optional(),
       coverNote: optionalText(2000),
       phone: optionalPhone,
@@ -523,14 +530,14 @@ export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
   },
   jobs: {
     key: "jobs", label: "Jobs", dbCollection: "JOBS",
-    visibleRoles: ["ADMIN"], createRoles: ["ADMIN"], initialStatus: "DRAFT",
+    visibleRoles: [...jobPosterRoles], createRoles: [...jobPosterRoles], initialStatus: "DRAFT",
     statuses: ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "PAUSED", "REJECTED", "EXPIRED", "CLOSED", "SUSPENDED", "ARCHIVED"],
-    ownerTransitions: {}, adminTransitions: {...reviewAdmin, DRAFT: ["PUBLISHED", "ARCHIVED"], CHANGES_REQUESTED: ["PUBLISHED", "ARCHIVED"], PUBLISHED: ["PAUSED", "CLOSED", "EXPIRED"], PAUSED: ["PUBLISHED", "CLOSED"]}, publicAlias: "jobs", publicStatuses: ["PUBLISHED"],
+    ownerTransitions: {DRAFT:["PUBLISHED","PAUSED","ARCHIVED"],PUBLISHED:["PAUSED","CLOSED","ARCHIVED"],PAUSED:["PUBLISHED","CLOSED","ARCHIVED"],CHANGES_REQUESTED:["DRAFT","PUBLISHED","ARCHIVED"],REJECTED:["DRAFT","PUBLISHED","ARCHIVED"],CLOSED:["ARCHIVED"]}, adminTransitions: {...reviewAdmin, DRAFT: ["PUBLISHED", "ARCHIVED"], CHANGES_REQUESTED: ["PUBLISHED", "ARCHIVED"], PUBLISHED: ["PAUSED", "CLOSED", "EXPIRED"], PAUSED: ["PUBLISHED", "CLOSED"]}, publicAlias: "jobs", publicStatuses: ["PUBLISHED"],
     publicDataKeys: ["employerName", "jobType", "employmentType", "workMode", "countryCode", "state", "city", "locality", "placeCityId", "salaryMin", "salaryMax", "currency", "experienceYears", "skills", "responsibilities", "qualifications", "benefits", "applicationDeadline"]
   },
   jobApplications: {
     key: "jobApplications", label: "Job Applications", dbCollection: "JOB_APPLICATIONS",
-    visibleRoles: ["WHITE_COLLAR_SEEKER", "BLUE_COLLAR_WORKER", "ADMIN"], createRoles: ["WHITE_COLLAR_SEEKER","BLUE_COLLAR_WORKER"], initialStatus: "SUBMITTED",
+    visibleRoles: jobApplicantRoles, createRoles: jobApplicantRoles, initialStatus: "SUBMITTED",
     statuses: ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "INTERVIEW_SCHEDULED", "OFFERED", "HIRED", "REJECTED", "WITHDRAWN"],
     ownerTransitions: {SUBMITTED: ["WITHDRAWN"], UNDER_REVIEW: ["WITHDRAWN"], SHORTLISTED: ["WITHDRAWN"], INTERVIEW_SCHEDULED: ["WITHDRAWN"]},
     adminTransitions: {SUBMITTED: ["UNDER_REVIEW", "SHORTLISTED", "REJECTED"], UNDER_REVIEW: ["SHORTLISTED", "INTERVIEW_SCHEDULED", "REJECTED"], SHORTLISTED: ["INTERVIEW_SCHEDULED", "OFFERED", "REJECTED"], INTERVIEW_SCHEDULED: ["OFFERED", "REJECTED"], OFFERED: ["HIRED", "REJECTED"]}
@@ -578,3 +585,4 @@ export const publicAliasToCollection = Object.values(collectionConfigs).reduce<R
   },
   {}
 );
+import {priceAmountMetadata,priceUnits} from "@the-property-pillar/contracts";

@@ -13,6 +13,8 @@ import {directories, isDirectory} from "@/config/marketplace";
 import {directoryTasks, isPublicTask, publicTaskHref, publicTasks} from "@/config/public-tasks";
 import {countryName} from "@/config/listing-geography";
 import {MarketplaceDirectory} from "@/features/marketplace/directory";
+import {LocationTitle} from "@/features/location/location-title";
+import {MarketSearch} from "@/features/home/market-search";
 import {readPropertySearch} from "@/features/home/property-search-params";
 import {readDealerSearch} from "@/features/home/dealer-search-params";
 import {readMaterialSearch} from "@/features/home/material-search-params";
@@ -58,8 +60,8 @@ export default async function MarketplacePage({params, searchParams}: {
     </>}>
       {!financing && <MarketplaceBreadcrumbs locale={locale} current={t(info.title)} />}
       {!financing && section !== "properties" && section !== "dealers" && section !== "materials" && <header className={design.heading}>
-        <div><h1>{t(info.title)}</h1><p>{t(info.hint)}</p></div>
-        <Link className="market-button" href={action.href}>{action.label}</Link>
+        <div><h1>{financing?t(info.title):<LocationTitle title={t(section==="workers"?"workers":section==="professionals"?"professionals":info.title)}/>}</h1><p>{t(info.hint)}</p><Link className="market-text-link" href={action.href}>{action.label}</Link></div>
+        <MarketSearch locale={locale} compact simple/>
       </header>}
       {section !== "properties" && section !== "dealers" && secondary.length > 0 && <nav className="market-task-links" aria-label="Start a marketplace task">
         {secondary.map((path) => <Link key={path} className="market-text-link" href={publicTaskHref(locale, path)}>{t(publicTasks[path].title)}</Link>)}

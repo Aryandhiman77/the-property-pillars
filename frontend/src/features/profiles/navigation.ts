@@ -1,4 +1,4 @@
-import type { ProfileRole } from "@the-property-pillar/contracts";
+import {canApplyForJobs, jobPosterRoles, type ProfileRole} from "@the-property-pillar/contracts";
 export const inquiryLabels:Record<string,string> = {
   materialRfqs:"Material inquiries",serviceInquiries:"My enquiries",propertyInquiries:"My enquiries",
   loanInquiries:"Home loan inquiries",grievances:"Complaints",
@@ -51,3 +51,9 @@ export const profileMenu: Record<ProfileRole, [string, string][]> = {
     ["serviceInquiries", "My enquiries"],
   ],
 };
+
+for (const [role, menu] of Object.entries(profileMenu)) {
+  if (!canApplyForJobs(role) || role === "WHITE_COLLAR_SEEKER") continue;
+  menu.push(["jobApplications", "Applications"], ["saved-jobs", "Saved jobs"]);
+  if(jobPosterRoles.some(poster=>poster===role))menu.push(["jobs", "My jobs"]);
+}

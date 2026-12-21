@@ -2,6 +2,9 @@ import {localePrefix} from "@the-property-pillar/contracts";
 import {PropertyFilterPanel} from "@/features/marketplace/property-filter-panel";
 import {ListingGridSkeleton} from "@/features/marketplace/listing-grid-skeleton";
 import {ProjectResultsView} from "./project-results-view";
+import {ProjectLocationScope} from "./project-location-scope";
+import {LocationTitle} from "@/features/location/location-title";
+import {MarketSearch} from "@/features/home/market-search";
 import {propertyTypeLabel} from "@the-property-pillar/contracts";
 import design from "@/features/marketplace/listing-results.module.css";
 import directory from "@/features/marketplace/directory.module.css";
@@ -66,19 +69,20 @@ export async function ProjectsDirectory({
   query: Query;
 }) {
   const params = new URLSearchParams();
-  for (const key of [...Object.keys(filters), "page", "builderId"]) {
+  for (const key of [...Object.keys(filters), "page", "builderId", "country", "nearCity", "nearCounty", "nearState", "nearCountry"]) {
     const value = query[key];
     if (typeof value === "string" && value.trim())
       params.set(key, value.trim());
   }
+  for(const place of Array.isArray(query.place)?query.place:query.place?[query.place]:[])params.append("place",place);
   const builderId = params.get("builderId");
   const root = localePrefix(locale) + "/projects";
   return (
-    <div className={styles.directoryPage}>
+    <ProjectLocationScope locale={locale}><div className={styles.directoryPage}>
       <MarketplaceBreadcrumbs locale={locale} current="Builder projects" />
       <header className={design.heading}>
-        <div><h1>Builder projects</h1><p>Browse new developments by location, construction stage and budget.</p></div>
-        <Link className="market-button" href={localePrefix(locale) + "/projects/new"}>List a project</Link>
+        <div><h1><LocationTitle title="Builder projects"/></h1><p>Browse new developments by location, construction stage and budget.</p><Link className="market-text-link" href={localePrefix(locale) + "/projects/new"}>List a project</Link></div>
+        <MarketSearch locale={locale} compact simple/>
       </header>
       {builderId && <Suspense key={builderId} fallback={<LoadingRows label="Loading builder" count={1}/>}><BuilderProfile builderId={builderId}/></Suspense>}
       <div className={`${directory.resultsLayout} ${design.layout}`}>
@@ -93,7 +97,7 @@ export async function ProjectsDirectory({
           </Suspense>
         </div>
       </div>
-    </div>
+    </div></ProjectLocationScope>
   );
 }
 async function ProjectFilters({root,params}:{root:string;params:URLSearchParams}) {
@@ -134,6 +138,7 @@ async function ProjectFilters({root,params}:{root:string;params:URLSearchParams}
   return (
           <Form id="project-search" action={root}>
             {builderId && <input type="hidden" name="builderId" value={builderId} />}
+            {params.getAll("place").map(place=><input key={place} type="hidden" name="place" value={place}/>)}
             <div className={design.filterScroll}>
               {([
                 ["Search", ["q","city","status","sort"]],

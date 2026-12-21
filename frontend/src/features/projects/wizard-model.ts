@@ -318,19 +318,6 @@ export function formatPrice(amount: unknown, currency: unknown): string {
   const value = Number(amount),
     code = str(currency) || "INR";
   if (!Number.isFinite(value) || value <= 0) return "Price on request";
-  if (code === "INR")
-    return value >= 1e7
-      ? `₹${Number((value / 1e7).toFixed(2))} crore`
-      : value >= 1e5
-        ? `₹${Number((value / 1e5).toFixed(2))} lakh`
-        : `₹${value.toLocaleString("en-IN")}`;
-  try {
-    return new Intl.NumberFormat("en", {
-      style: "currency",
-      currency: code,
-      maximumFractionDigits: 0,
-    }).format(value);
-  } catch {
-    return `${code} ${value.toLocaleString("en")}`;
-  }
+  return formatCompactPrice(value,code);
 }
+import {formatCompactPrice} from "@the-property-pillar/contracts";

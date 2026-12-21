@@ -1,11 +1,12 @@
 "use client";
 
-import {localePrefix, unlocalizedPath} from "@the-property-pillar/contracts";
+import {localePrefix, unlocalizedPath, normalizeLocationSearchParams, parseLocationSearch} from "@the-property-pillar/contracts";
 import Link from "next/link";
 import {MarketplaceShortcuts} from "./quick-explore";
 import {SearchPreview} from "./search-preview";
 import {MobileBudgetRange} from "./mobile-budget-range";
-import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
+import {useLocationCurrency} from "@/components/ui/location-currency";
+import {PriceAmountInput} from "@/components/ui/price-amount-input";
 import {useMobileSearchLink} from "./mobile-search-link";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
@@ -18,7 +19,6 @@ import {apiRequest} from "@/lib/api/client";
 import {useTranslations} from "next-intl";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
-import {createPortal} from "react-dom";
 import type {ReactNode} from "react";
 import {directoryFilterOptions, marketplaceSearchScopes, type MarketplaceSearchScope} from "./search-scopes";
 import styles from "./market-search.module.css";
@@ -44,12 +44,12 @@ type Recognition = {
 const scopeOrder = ["properties", "materials", "professionals", "dealers", "builders", "jobs", "workers", "projects"] as const satisfies readonly MarketplaceSearchScope[];
 type SearchTab = typeof scopeOrder[number];
 
-type SearchProps = {locale: string; children?: ReactNode; compact?: boolean; advanced?: boolean};
+type SearchProps = {locale: string; children?: ReactNode; compact?: boolean; advanced?: boolean;simple?:boolean};
 export function MarketSearch(props: SearchProps) {
   return <Suspense><SearchForm {...props} /></Suspense>;
 }
 
-function SearchForm({locale, children, compact = false, advanced = false}: SearchProps) {
+function SearchForm({locale, children, compact = false, advanced = false,simple=false}: SearchProps) {
   const routeQuery = useSearchParams().toString();
   const pathname = usePathname();
   const t = useTranslations("Site");
@@ -60,21 +60,18 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   const panelId = useId();
   const filtersId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const dockMarker = useRef<HTMLSpanElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const searchForm = useRef<HTMLFormElement>(null);
-  const restoreFocus = useRef(false);
   const budgetPanel = useRef<HTMLDetailsElement>(null);
   const voice = useRef<Recognition | null>(null);
+  const restoredSearch=useRef<string|null>(null);
   const [intent, setIntent] = useState(advanced ? "" : "SALE");
-  const [scope, setScope] = useState<SearchTab>("properties");
+  const [scope, setScope] = useState<SearchTab>(()=>scopeOrder.find(key=>marketplaceSearchScopes[key].route===unlocalizedPath(pathname).split("/")[1])??"properties");
   const [filterPopover, setFiltersOpen] = useState(false);
   const filtersOpen = filterPopover;
   const [places, setPlaces] = useState<Suggestion[]>([]);
   const [directoryFilters, setDirectoryFilters] = useState<Record<string, string>>({});
   const [facets, setFacets] = useState<Record<string, string[]>>({});
-  const [pinned, setPinned] = useState(false);
-  const [heldHeight, setHeldHeight] = useState(0);
   const [segment, setSegment] = useState<Segment>(advanced ? "ALL" : "RESIDENTIAL");
   const [selectedTypes, setSelectedTypes] = useState<string[]>(typesForSegment[segment]);
   const [typeOpen, setTypeOpen] = useState(false);
@@ -138,6 +135,9 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       } catch {return [];}
     });
     const activeScope = scopeOrder.find(key => marketplaceSearchScopes[key].route === unlocalizedPath(route).split("/")[1]);
+    const searchKey=JSON.stringify([route,...["q","place","city","locality","projectName","state"].map(key=>params.getAll(key))]);
+    const changedSearch=restoredSearch.current!==searchKey;
+    restoredSearch.current=searchKey;
     if (activeScope) setScope(activeScope);
     const savedSegment = params.get("segment");
     const nextSegment: Segment = savedSegment && savedSegment in typesForSegment ? savedSegment as Segment : "ALL";
@@ -149,44 +149,15 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     setConstruction(params.get("construction") || "");
     setPostedBy(params.get("postedBy") || "");
     setFeatured(params.get("featured") === "1");
-    setPlaces(savedPlaces);
-    setTerm(params.get("q") || params.get("city") || params.get("locality") || params.get("projectName") || params.get("state") || "");
+    if(changedSearch){
+      setPlaces(savedPlaces);
+      setTerm(params.get("q") || params.get("city") || params.get("locality") || params.get("projectName") || params.get("state") || savedPlaces[0]?.value || "");
+      setSelected(null);setFocused(false);setFiltersOpen(false);
+    }
     setCountry(params.get("country") || "");
     setIntent(params.get("intent") || (advanced ? "" : "SALE"));
-    setSelected(null);
-    setFocused(false);
-    setFiltersOpen(false);
   }, [routeQuery, compact, advanced, pathname]);
 
-  useEffect(() => {
-    const element=host.current,marker=dockMarker.current;
-    const header=document.querySelector<HTMLElement>(".market-header-home");
-    if(advanced||compact||!element||!marker||!header)return;
-    const desktop=matchMedia("(min-width:901px)");
-    let docked=false,anchorY=0,headerHeight=0,frame=0;
-    const update=()=>{
-      frame=0;
-      if(!desktop.matches){docked=false;setPinned(false);return;}
-      // Freeze the threshold while docked. Moving the form into the header must not move its own threshold.
-      if(!docked){anchorY=marker.getBoundingClientRect().top+window.scrollY;headerHeight=header.getBoundingClientRect().height;}
-      const distance=window.scrollY-(anchorY-headerHeight);
-      const next=docked?distance>=-20:distance>8;
-      if(next===docked)return;
-      if(next)setHeldHeight(element.getBoundingClientRect().height);
-      restoreFocus.current=document.activeElement===input.current;
-      docked=next;setPinned(next);
-    };
-    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
-    const resize=new ResizeObserver(schedule);resize.observe(header);
-    window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule);desktop.addEventListener("change",schedule);update();
-    return()=>{cancelAnimationFrame(frame);resize.disconnect();window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);desktop.removeEventListener("change",schedule);};
-  },[advanced,compact]);
-
-  useEffect(() => {
-    if (!restoreFocus.current) return;
-    restoreFocus.current = false;
-    input.current?.focus({preventScroll: true});
-  }, [pinned]);
 
   useEffect(() => {
     if (advanced || !filtersOpen) return;
@@ -213,16 +184,13 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   }, [filtersOpen, scope, currentScope.route]);
 
   useEffect(() => {
-    if (q.length < 2 || selected || !focused || scope==="builders" || (advanced && scope==="materials")) return;
+    if (q.length < 2 || selected || !focused) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({q});
+    const phrase=parseLocationSearch(q,scope);
+    const params = new URLSearchParams({q:phrase?.locations.at(-1)||q});
     if (country) params.set("country", country);
-    const materialParams=new URLSearchParams({q});
     const timeout = window.setTimeout(() => {
-      const request = currentScope.route === "materials"
-        ? apiRequest<{items:{id:string;title:string}[]}>(`/public/materials/search?${materialParams}`, {signal:controller.signal})
-          .then(result=>result.items.slice(0,8).map(item=>({kind:"listing" as const,value:item.title,id:item.id,country:"",context:""})))
-        : apiRequest<Suggestion[]>(`/public/properties/suggestions?${params}&directory=${currentScope.route}`, {signal: controller.signal});
+      const request = apiRequest<Suggestion[]>(`/public/properties/suggestions?${params}&directory=${scope==="builders"?"properties":currentScope.route}`, {signal: controller.signal});
       void request.then((items) => {if (!controller.signal.aborted) {setSuggestionFailure(""); setSuggestions({term: q, country, directory: currentScope.route, items});}})
         .catch(() => {if (!controller.signal.aborted) {setSuggestions(null); setSuggestionFailure(q);}});
     }, 220);
@@ -236,9 +204,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       if (value) {
         const nearby: Suggestion = {kind: place.city ? "city" : place.area ? "locality" : "state", value, country: place.countryCode ?? "",
           context: place.city ? place.state : "", id: null};
-        setPlaces((current) => current.some((item) => item.kind === nearby.kind && item.value === value && item.country === nearby.country) ? current : [...current.slice(0, 7), nearby]);
-        setTerm("");
-        setSelected(null);
+        chooseSuggestion(nearby);
       }
       setFeedback("");
     } else setFeedback(t("searchLocationUnavailable"));
@@ -253,6 +219,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
 
   function setSearchText(value: string) {
     setTerm(value.slice(0, 120));
+    setPlaces([]);
     setSelected(null);
     setActive(-1);
     setFocused(true);
@@ -260,17 +227,12 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
   }
 
   function chooseSuggestion(suggestion: Suggestion) {
-    if (suggestion.kind === "project" || suggestion.kind === "listing") {
-      setSelected(suggestion);
-      setTerm(suggestion.value);
-    } else {
-      setPlaces((current) => scope === "projects" ? [suggestion] : current.some((item) => item.kind === suggestion.kind && item.value === suggestion.value && item.country === suggestion.country && item.context === suggestion.context)
-        ? current : [...current.slice(0, 7), suggestion]);
-      setTerm("");
-      setSelected(null);
-    }
+    setSelected(suggestion);setTerm(suggestion.value);
+    setPlaces(["city","state","locality"].includes(suggestion.kind)?[suggestion]:[]);
     setActive(-1);
     setFocused(false);
+    setFiltersOpen(false);
+    void runSearch(suggestion);
   }
 
   function chooseSegment(value: Segment, open = false) {
@@ -339,7 +301,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     if (propertySearch && selectedTypes.length && selectedTypes.length !== availableTypes.length) {
       params.set("types", selectedTypes.map(propertyTypeKey).join(","));
     }
-    if (q) {
+    if (q&&(!places.length||!places.some(place=>place.value.toLowerCase()===q.toLowerCase()))) {
       if (propertySearch && selected?.kind === "project" && !selected.id) params.set("projectName", q);
       else params.set("q", q);
     }
@@ -347,21 +309,19 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     if (country && scope !== "projects") params.set("country", country);
     if (hasBudget && (min || max)) params.set("currency", currencyCode);
     for (const {kind, value, country: code, context} of places) {
-      if (scope === "projects") params.set(kind === "locality" ? "locality" : kind === "city" ? "city" : "q", value);
-      else params.append("place", JSON.stringify({kind, value, country: code || undefined, context: context || undefined}));
+      params.append("place", JSON.stringify({kind, value, country: code || undefined, context: context || undefined}));
     }
     const selectedFilters = {
       ...directoryFilters, ...(hasBudget ? {minPrice: min, maxPrice: max} : {}), ...(propertySearch ? {bedrooms, construction, postedBy} : {}),
     };
     for (const [key, value] of Object.entries(selectedFilters)) if (value) params.set(key, value);
-    return params.toString();
+    return normalizeLocationSearchParams(params,scope).toString();
   }
   const queryString = searchParams();
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!advanced && selected?.id && (selected.kind === "project" || selected.kind === "listing")) {
-      router.push(`${localePrefix(locale)}/${selected.kind === "project" ? "projects" : currentScope.route}/${encodeURIComponent(selected.id)}`);
+  async function runSearch(picked:Suggestion|null=selected) {
+    if (picked?.id && (picked.kind === "project" || picked.kind === "listing")) {
+      router.push(`${localePrefix(locale)}/${picked.kind === "project" ? "projects" : currentScope.route}/${encodeURIComponent(picked.id)}`);
       return;
     }
     if (hasBudget && ([min, max].some((value) => value && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 1e15)) ||
@@ -370,8 +330,29 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       setFiltersOpen(true);
       return;
     }
-    router.push(`${localePrefix(locale)}/${currentScope.route}?${queryString}`);
+    const params=new URLSearchParams(queryString),phrase=parseLocationSearch(q,scope);
+    if(picked){
+      for(const key of ["q","place","city","locality","state","projectName"])params.delete(key);
+      if(["city","state","locality"].includes(picked.kind)){
+        if(phrase?.keyword)params.set("q",phrase.keyword);
+        params.set("place",JSON.stringify({kind:picked.kind,value:picked.value,country:picked.country||undefined,context:picked.context||undefined}));
+      }else params.set(propertySearch&&picked.kind==="project"?"projectName":"q",picked.value);
+    }else if(q&&!phrase){
+      const normal=(value:string)=>value.trim().toLocaleLowerCase();
+      let known=matches.find(item=>["city","state","locality"].includes(item.kind)&&normal(item.value)===normal(q));
+      if(!known){
+        try{
+          const lookup=new URLSearchParams({q,...(country?{country}:{})});
+          const rows=await apiRequest<Suggestion[]>(`/public/properties/suggestions?${lookup}`);
+          const exact=rows.filter(item=>["city","state","locality"].includes(item.kind)&&normal(item.value)===normal(q));
+          known=exact.find(item=>item.country===place?.countryCode)??exact[0];
+        }catch{/* A failed suggestion lookup must not prevent a keyword search. */}
+      }
+      if(known){params.delete("q");params.delete("place");params.set("place",JSON.stringify({kind:known.kind,value:known.value,country:known.country||undefined,context:known.context||undefined}));}
+    }
+    router.push(`${localePrefix(locale)}/${currentScope.route}?${params}`);
   }
+  function onSubmit(event:FormEvent<HTMLFormElement>){event.preventDefault();void runSearch();}
 
   const segmentLabel = {ALL: t("allSearchTypes"), RESIDENTIAL: t("searchResidential"), COMMERCIAL: t("searchCommercial"), PLOT_LAND: t("land")};
   const kindLabels = {state: t("searchState"), city: t("searchCity"), locality: t("searchLocality"), project: t("searchProject"), listing: t("listingTitle")};
@@ -379,8 +360,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     properties: t("properties"), materials: t("materials"), professionals: t("professionals"), dealers: t("dealers"),
     jobs: t("jobs"), workers: t("workers"), projects: t("projects"), builders: t("propertyPosterBuilder"),
   };
-  const target = pinned ? document.getElementById("market-header-search") : null;
-  const headerSearch = compact || Boolean(target);
+  const headerSearch = compact;
 
   function changeScope(key:SearchTab) {
     if(key!==scope){
@@ -454,9 +434,8 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         {hasBudget && <details name={panelId} ref={budgetPanel} className={styles.budget}>
           <summary data-active={Boolean(min || max)}>{t("searchBudget")} <ChevronDown size={15} aria-hidden="true" /></summary>
           <div className={styles.budgetPanel}>
-            <label>{t("currency")}<LocationCurrency countryCode={currencyCountry}/></label>
-            <label>{t("searchMinBudget")}<MaterialInput type="number" min="0" max="1000000000000000" step="any" value={min} aria-invalid={budgetError} aria-describedby={budgetError ? `${panelId}-budget` : undefined} onChange={(event) => {setMin(event.target.value); setBudgetError(false);}} /></label>
-            <label>{t("searchMaxBudget")}<MaterialInput type="number" min="0" max="1000000000000000" step="any" value={max} aria-invalid={budgetError} aria-describedby={budgetError ? `${panelId}-budget` : undefined} onChange={(event) => {setMax(event.target.value); setBudgetError(false);}} /></label>
+            <label>{t("searchMinBudget")}<PriceAmountInput label="Minimum budget" value={min} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMin(value);setBudgetError(false);}}/></label>
+            <label>{t("searchMaxBudget")}<PriceAmountInput label="Maximum budget" value={max} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMax(value);setBudgetError(false);}}/></label>
             {budgetError && <p className={styles.budgetError} id={`${panelId}-budget`} role="alert">{t("searchBudgetError")}</p>}
           </div>
         </details>}
@@ -485,7 +464,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       </>}
   </div> : null;
 
-  const form = <form data-typing={(typing && !filtersOpen) || undefined} className={headerSearch ? styles.headerSearch : styles.search} ref={searchForm} noValidate onSubmit={onSubmit} aria-label={t("search")}
+  const form = <form action={`${localePrefix(locale)}/${currentScope.route}`} method="get" data-typing={(typing && !filtersOpen) || undefined} className={headerSearch ? styles.headerSearch : styles.search} ref={searchForm} noValidate onSubmit={onSubmit} aria-label={t("search")}
     onBlur={(event) => {if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setFiltersOpen(false);}}
     onKeyDown={(event) => {if (event.key === "Escape" && !event.defaultPrevented && (filtersOpen || focused)) {
       event.preventDefault();
@@ -493,6 +472,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       setFiltersOpen(false);
       setFocused(false);
     }}}>
+    {[...new URLSearchParams(queryString)].filter(([key])=>!["q","place","city","locality","state","projectName"].includes(key)).map(([key,value],index)=><input key={key+index} type="hidden" name={key} value={value}/>)}
     {!headerSearch && !advanced && scopeBar}
     <div className={styles.searchRow}>
       {advanced&&filtersAllowed&&<MuiButton className={styles.advancedFilterButton} type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={()=>{setFocused(false);setFiltersOpen(!filtersOpen);}}><SlidersHorizontal size={16}/>Filters</MuiButton>}
@@ -503,14 +483,7 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
       <div className={styles.searchField}>
         <Search size={18} aria-hidden="true" />
         <div className={styles.searchEntry}>
-          {places.length > 0 && <ul className={styles.placeChips} role="list" aria-label="Selected locations">{places.map((item) =>
-            <li key={JSON.stringify(item)}>
-              <MuiButton type="button" aria-label={"Remove " + item.value} title={item.value} onClick={() => {
-                setPlaces((current) => current.filter((other) => other !== item));
-                input.current?.focus({preventScroll: true});
-              }}><span>{item.value}</span><X size={14} aria-hidden="true" /></MuiButton>
-            </li>)}</ul>}
-          <MaterialInput ref={input} type="search" value={term} aria-label={searchLabel}
+          <MaterialInput ref={input} name="q" type="search" value={term} aria-label={searchLabel}
             placeholder={searchLabel}
             maxLength={120} autoComplete="off" role="combobox"
             aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined} aria-details={filtersOpen ? filtersId : undefined}
@@ -521,10 +494,10 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
         </div>
       </div>
       <div className={styles.controls}>
-        <MuiButton className={styles.filterToggle} data-active={activeFilterCount > 0} type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => {setFocused(false); setFiltersOpen(!filtersOpen);}}>Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}</MuiButton>
+        {!simple&&<MuiButton className={styles.filterToggle} data-active={activeFilterCount > 0} type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => {setFocused(false); setFiltersOpen(!filtersOpen);}}>Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}</MuiButton>}
         {!headerSearch && locationTool}
-        <MuiButton className={`${styles.iconButton} ${styles.voiceButton}`} type="button" title={t("searchVoice")} aria-label={t("searchVoice")}
-          aria-pressed={voiceActive} onClick={toggleVoice}><Mic size={19} aria-hidden="true" /></MuiButton>
+        {!simple&&<MuiButton className={`${styles.iconButton} ${styles.voiceButton}`} type="button" title={t("searchVoice")} aria-label={t("searchVoice")}
+          aria-pressed={voiceActive} onClick={toggleVoice}><Mic size={19} aria-hidden="true" /></MuiButton>}
         <MuiButton variant="contained" className={`market-button ${styles.submit}`} type="submit" aria-label={t("search")}>{advanced ? <><Search className={styles.mobileSearchIcon} size={18} aria-hidden="true"/><span className={styles.searchText}>{t("search")}</span></> : headerSearch ? <ArrowRight size={17} aria-hidden="true" /> : t("search")}</MuiButton>
       </div>
     </div>
@@ -535,9 +508,8 @@ function SearchForm({locale, children, compact = false, advanced = false}: Searc
     {advanced && <div className={styles.resultsBar}><MuiButton type="submit" variant="contained" className={styles.viewResults}>{total!==null&&total!==undefined?(locale==="en"?`View all ${total} results`:`${t("viewResults")} (${total})`):t("viewResults")}</MuiButton></div>}
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
   </form>;
-  return <div className={advanced ? styles.advanced : styles.inlineSearch} ref={host} data-home-search={!advanced&&!compact||undefined} style={target ? {minHeight: heldHeight || 112} : undefined}>
-    {!advanced && !compact && <span className={styles.dockMarker} ref={dockMarker} aria-hidden="true" />}
-    {!advanced && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || (compact ? "Search marketplace" : searchLabel)}</Link>}
-    {target ? createPortal(form, target) : form}
+  return <div className={simple?styles.directorySearch:advanced ? styles.advanced : styles.inlineSearch} ref={host} data-home-search={!advanced&&!compact||undefined}>
+    {!advanced&&!simple && <Link className={styles.mobileTrigger} {...mobileLink}><Search size={18} aria-hidden="true"/>{term || places.map(item => item.value).join(", ") || (compact ? "Search marketplace" : searchLabel)}</Link>}
+    {form}
   </div>;
 }

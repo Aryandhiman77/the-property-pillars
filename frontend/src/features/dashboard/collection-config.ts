@@ -1,4 +1,4 @@
-import {inquiryStatuses} from "@the-property-pillar/contracts";
+import {inquiryStatuses, jobApplicantRoles, jobPosterRoles} from "@the-property-pillar/contracts";
 import type {UserRole} from "@/features/auth/types";
 import {AREA_UNITS, constructionStatuses, materialAvailability, materialPricingTypes, propertyGalleryLimit, propertyTypeKey, propertyTypesByCategory} from "@the-property-pillar/contracts";
 import {listingCountries, listingCurrencies} from "@/config/listing-geography";
@@ -180,8 +180,8 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "consentAccepted", label: "I agree to share these details with the advertiser", type: "toggle", required: true, wide: true},
   ], [...inquiryStatuses]),
 
-  jobs: make("jobs", "Jobs", "job", "Real-estate and construction career opportunities.", "Post job", ["ADMIN"], [
-    {key: "employerName", label: "Employer name", type: "text"}, {key: "jobType", label: "Job title", type: "text"}, {key: "employmentType", label: "Employment type", type: "select", options: ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"].map((value) => ({label: value.replaceAll("_", " "), value}))},
+  jobs: make("jobs", "Jobs", "job", "Real-estate and construction career opportunities.", "Post job", [...jobPosterRoles], [
+    {key: "employerName", label: "Employer name", type: "text", required:true}, {key: "employmentType", label: "Employment type", type: "select", options: ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"].map((value) => ({label: value.replaceAll("_", " "), value}))},
     {key: "workMode", label: "Work mode", type: "select", options: [{value: "ON_SITE", label: "On-site"}, {value: "HYBRID", label: "Hybrid"}, {value: "REMOTE", label: "Remote"}]},
     ...listingAddressFields(),
     {key: "salaryMin", label: "Minimum salary", type: "number"}, {key: "salaryMax", label: "Maximum salary", type: "number"},
@@ -191,8 +191,12 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     {key: "benefits", label: "Benefits", type: "list", wide: true, placeholder: "Enter one benefit per line"},
   ], ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "PAUSED", "REJECTED", "EXPIRED", "CLOSED", "SUSPENDED", "ARCHIVED"]),
 
-  jobApplications: make("jobApplications", "Job applications", "job application", "Candidate progress through the hiring workflow.", "Apply for job", ["WHITE_COLLAR_SEEKER","BLUE_COLLAR_WORKER"], [
-    {key: "jobId", label: "Job", type: "text", required: true}, {key: "resumeUrl", label: "Résumé", type: "resume", required: true, wide: true}, {key: "coverNote", label: "Cover note", type: "text", wide: true}, {key: "phone", label: "Phone", type: "tel"},
+  jobApplications: make("jobApplications", "Job applications", "job application", "Candidate progress through the hiring workflow.", "Apply for job", jobApplicantRoles, [
+    {key: "jobId", label: "Job", type: "text", required: true},
+    {key: "fullName", label: "Name", type: "text", required: true},
+    {key: "email", label: "Email", type: "email", required: true},
+    {key: "phone", label: "Mobile number", type: "tel", required: true},
+    {key: "resumeUrl", label: "Résumé", type: "resume", required: true, wide: true},
     {key: "consentAccepted", label: "I agree to share this application with the employer", type: "toggle", required: true, wide: true},
   ], ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "INTERVIEW_SCHEDULED", "OFFERED", "HIRED", "REJECTED", "WITHDRAWN"]),
 

@@ -1,0 +1,5 @@
+.link{display:none!important;align-items:center;justify-content:center;flex:none;width:32px;min-width:32px;height:40px;box-sizing:border-box;padding:0;border:0;border-radius:8px;color:inherit;background:transparent;text-decoration:none}
+.allDevices{display:inline-flex!important}
+.link:hover{background:#0b65700c}
+.link:focus-visible{outline:2px solid #087c87;outline-offset:1px}
+@media(max-width:900px){.link{display:inline-flex!important}}

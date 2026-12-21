@@ -9,7 +9,7 @@ import {ListingCard,type Listing} from "@/features/marketplace/directory";
 import {HomeRail} from "./home-rail";
 import css from "./home-sections.module.css";
 
-function LocalDirectory({locale,kind,title}:{locale:string;kind:"materials"|"professionals"|"jobs";title:string}) {
+export function LocalDirectory({locale,kind,title}:{locale:string;kind:"materials"|"professionals"|"jobs";title:string}) {
   const {place}=useSiteLocation();
   const params=discoveryLocationParams(place);params.set("limit","6");
   const {data}=useListingQuery<{items:Listing[]}>(`/public/${kind}/search?${params}`,{waitForLocation:true});
@@ -20,5 +20,5 @@ function LocalDirectory({locale,kind,title}:{locale:string;kind:"materials"|"pro
   </section>;
 }
 export function LocalMarketplace({locale}:{locale:string}) {
-  return <><LocalDirectory locale={locale} kind="professionals" title="Professionals near you"/><LocalDirectory locale={locale} kind="materials" title="Construction materials near you"/><LocalDirectory locale={locale} kind="jobs" title="Jobs near you"/></>;
+  return <><LocalDirectory locale={locale} kind="professionals" title="Professionals near you"/><LocalDirectory locale={locale} kind="jobs" title="Jobs near you"/></>;
 }

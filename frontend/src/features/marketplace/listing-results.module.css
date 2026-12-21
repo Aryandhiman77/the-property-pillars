@@ -209,3 +209,4 @@ main:has(.layout)>nav[aria-label="Breadcrumb"] {margin-bottom:10px}
   .propertyCard[data-view="list"] .cover .photoCount {inset:auto auto 6px 6px;top:auto;font-size:9px;padding:3px 5px;max-width:calc(100% - 12px);box-sizing:border-box}
   .propertyCard[data-view="list"] .cover .heart {top:6px;right:6px;width:30px;height:30px}
 }
+.budget .amounts{grid-template-columns:1fr;gap:8px}
