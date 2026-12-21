@@ -47,7 +47,7 @@ export function MarketplaceHeader({locale}: {locale: AppLocale}) {
   const categoryPage = listingPage || unlocalizedPath(displayPath) === "/finance-services";
   const searchScope = Object.values(marketplaceSearchScopes).find(scope => scope.route === unlocalizedPath(displayPath).split("/")[1]);
   const searchPlaceholder = searchScope && "placeholder" in searchScope ? t(searchScope.placeholder) : t("searchPlaces");
-  const home = !navigationState.pending && (pathname === prefix || pathname === prefix + "/");
+  const home = !navigationState.pending && unlocalizedPath(pathname) === "/";
   const [homeSearchScrolled,setHomeSearchScrolled]=useState(false);
   useEffect(()=>{
     if(!home){setHomeSearchScrolled(false);return;}
