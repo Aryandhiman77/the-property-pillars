@@ -24,9 +24,10 @@ test("published property sync inserts once, preserves live accounts and archived
   const email="sync-"+randomUUID()+"@example.invalid";
   await db.user.create({data:{id:existing.id,tenantId:tenant.id,fullName:"Keep live name",role:"OWNER",email,passwordHash:"keep-existing-hash",emailVerifiedAt:new Date()}});
   await db.workspaceItem.create({data:{id:"99acres-"+ids[0],tenantId:tenant.id,ownerId:existing.id,collection:"PROPERTIES",status:"ARCHIVED",title:"Keep archived title",data:{}}});
-  const source=bundle([existing,fresh],[item(existing,ids[0]),item(existing,ids[1]),item(fresh,ids[2])]);
+  const source=bundle([existing,fresh],[item(fresh,ids[0]),item(existing,ids[1]),item(fresh,ids[2])]);
   const before=await planPublicProperties(source,{tenantId:tenant.id});
   assert.equal(before.existing,1);assert.equal(before.newListings,2);assert.equal(before.newPublishers,1);
+  assert.equal(before.preservedOwnership,1);assert.deepEqual(before.conflicts,[]);
   assert.equal(await db.user.count({where:{tenantId:tenant.id}}),1);
   const result=await importPublicProperties(source,{tenantId:tenant.id,apply:true});
   assert.equal(result.imported,2);
@@ -35,6 +36,7 @@ test("published property sync inserts once, preserves live accounts and archived
   for(const field of ["phone","email","passwordHash","googleSubject","phoneVerifiedAt","emailVerifiedAt"])assert.equal(unclaimed[field],null,field);
   const archived=await db.workspaceItem.findUnique({where:{id:"99acres-"+ids[0]}});
   assert.equal(archived.status,"ARCHIVED");assert.equal(archived.title,"Keep archived title");
+  assert.equal(archived.ownerId,existing.id,"A differing source owner must never reassign an existing listing");
   const repeated=await importPublicProperties(source,{tenantId:tenant.id,apply:true});
   assert.equal(repeated.newListings,0);assert.equal(await db.workspaceItem.count({where:{tenantId:tenant.id}}),3);
   const rejected=bundle([fresh],[item(fresh,ids[3]),{...item(fresh,ids[4]),data:{...item(fresh,ids[4]).data,canonicalLocation:{countryId:"nonexistent-country"}}}]);

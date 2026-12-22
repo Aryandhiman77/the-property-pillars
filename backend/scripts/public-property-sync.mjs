@@ -60,11 +60,12 @@ export async function planPublicProperties(bundle,{db=prisma,tenantId=env.PUBLIC
   db.workspaceItem.findMany({where:{id:{in:bundle.items.map(item=>item.id)}},select:{id:true,tenantId:true,ownerId:true,collection:true,status:true}}),
  ]);
  const knownOwners=new Map(owners.map(owner=>[owner.id,owner])),knownItems=new Map(items.map(item=>[item.id,item])),sourceOwners=new Map(bundle.owners.map(owner=>[owner.id,owner]));
- const conflicts=[],missing=[];
+ const conflicts=[],missing=[],preservedOwnership=[];
  for(const item of bundle.items){
   const existing=knownItems.get(item.id),owner=knownOwners.get(item.ownerId),source=sourceOwners.get(item.ownerId);
   if(existing){
-   if(existing.tenantId!==tenantId||existing.ownerId!==item.ownerId||existing.collection!=="PROPERTIES")conflicts.push({id:item.id,reason:"Existing listing has different ownership"});
+   if(existing.tenantId!==tenantId||existing.collection!=="PROPERTIES")conflicts.push({id:item.id,reason:"Existing listing belongs to another tenant or collection"});
+   else if(existing.ownerId!==item.ownerId)preservedOwnership.push(item.id);
    continue; // Never overwrite or republish an existing record, including archived listings.
   }
   if(owner&&(owner.tenantId!==tenantId||owner.role!==source.role||owner.status!=="ACTIVE"||
@@ -74,12 +75,12 @@ export async function planPublicProperties(bundle,{db=prisma,tenantId=env.PUBLIC
   missing.push(item);
  }
  const newOwnerIds=[...new Set(missing.map(item=>item.ownerId))].filter(id=>!knownOwners.has(id));
- return {total:bundle.items.length,existing:items.length,newListings:missing.length,newPublishers:newOwnerIds.length,conflicts,missing,newOwnerIds};
+ return {total:bundle.items.length,existing:items.length,newListings:missing.length,newPublishers:newOwnerIds.length,preservedOwnership:preservedOwnership.length,conflicts,missing,newOwnerIds};
 }
 
 export async function importPublicProperties(bundle,{db=prisma,tenantId=env.PUBLIC_TENANT_ID,apply=false}={}){
  const plan=await planPublicProperties(bundle,{db,tenantId});
- const summary={total:plan.total,existing:plan.existing,newListings:plan.newListings,newPublishers:plan.newPublishers,conflicts:plan.conflicts,applied:false};
+ const summary={total:plan.total,existing:plan.existing,newListings:plan.newListings,newPublishers:plan.newPublishers,preservedOwnership:plan.preservedOwnership,conflicts:plan.conflicts,applied:false};
  if(plan.conflicts.length)throw Error("Import has ownership or moderation conflicts: "+JSON.stringify(plan.conflicts));
  if(!apply||!plan.missing.length)return summary;
  const imported=await db.$transaction(async tx=>{
