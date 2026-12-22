@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "sha256": "9ca4d2a087cf5f7a1e47599a8dec09538f46400c7cf8696d70b374ba011f0d5a",
+  "properties": 177,
+  "publishers": 147,
+  "byCity": {
+    "Pune West": 5,
+    "Noida": 23,
+    "Central Delhi": 1,
+    "Chandigarh": 23,
+    "Patna": 14,
+    "Western Mumbai": 24,
+    "Delhi South West": 1,
+    "Bangalore East": 9,
+    "Pune North": 4,
+    "West Delhi": 11,
+    "Pune East": 11,
+    "Ambala": 21,
+    "Bangalore North": 3,
+    "Bangalore West": 4,
+    "South Delhi": 8,
+    "Navi Mumbai": 2,
+    "Pune South": 3,
+    "Bihar": 4,
+    "Bangalore Central": 3,
+    "Bangalore South": 2,
+    "Pune Central": 1
+  },
+  "localMedia": []
+}
