@@ -30,13 +30,13 @@ test("conditional property specifications reject incompatible layouts and prices
 });
 
 test(
-  "M3 property, media, leads and publication on restored PostgreSQL",
+  "M3 property, media, leads and publication on isolated PostgreSQL",
   { skip: process.env.RUN_PROPERTY_REHEARSAL !== "1" },
   async (t) => {
     const u = new URL(env.DATABASE_URL);
     assert.ok(
       ["127.0.0.1", "localhost"].includes(u.hostname) &&
-        /^\/tpp_rehearsal_\d+$/.test(u.pathname),
+        /^\/tpp_(?:test|rehearsal)_[\w-]+$/.test(u.pathname),
     );
     const tenant = await prisma.tenant.create({
         data: { id: "m3-" + randomUUID(), name: "Property acceptance" },
@@ -68,14 +68,16 @@ test(
       });
       cookies[role] = env.SESSION_COOKIE_NAME + "=" + session.token;
     }
-    // Current posting policy requires paid Dealer credits; the rehearsal uses
-    // a captured test order rather than bypassing that production check.
+    // Use captured fixture credits for the Dealer and repeated Owner submissions;
+    // the normal posting entitlement checks remain active.
+    for(const role of ['DEALER','OWNER'] as const){
     const order = await prisma.billingOrder.create({ data: {
-      tenantId: tenant.id, userId: users.DEALER!, priceId: "test", planName: "Rehearsal posting credits", postingCredits: 3,
+      tenantId: tenant.id, userId: users[role]!, priceId: "test", planName: "Rehearsal posting credits", postingCredits: 10,
       status: "CAPTURED", entitlementType: "POSTING_CREDITS", entitlementDays: 30, idempotencyKey: randomUUID(), requestHash: "rehearsal", receipt: randomUUID(),
       basePaise: 10000, taxRateBps: 0, taxPaise: 0, totalPaise: 10000, billingSnapshot: {}, supplierSnapshot: {}, termsAcceptedAt: new Date(),
     } });
-    await prisma.billingEntitlement.create({ data: { tenantId: tenant.id, userId: users.DEALER!, sourceOrderId: order.id, type: "POSTING_CREDITS", startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86400000) } });
+    await prisma.billingEntitlement.create({ data: { tenantId: tenant.id, userId: users[role]!, sourceOrderId: order.id, type: "POSTING_CREDITS", startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86400000) } });
+    }
     const prefix = "/api/v1/workspace/properties";
     const post = (role: string, body: object) =>
       request(app).post(prefix).set("Cookie", cookies[role]!).send(body);
@@ -101,6 +103,7 @@ test(
         .png()
         .toBuffer(),
       pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF");
+    assert.equal(await prisma.masterItem.count({where:{tenantId:tenant.id}}),0,'first property writes cannot depend on opening a master picker');
     await t.test(
       "seller identity, immutable source and denied writes",
       async () => {
@@ -116,7 +119,8 @@ test(
               propertyCategory: "RESIDENTIAL",
               propertyType: "APARTMENT",
             },
-          }).expect(201);
+          });
+          assert.equal(result.status,201,JSON.stringify(result.body.error));
           const p = await prisma.property.findUniqueOrThrow({
             where: { id: result.body.data.id },
           });
@@ -514,6 +518,26 @@ test(
         }).expect(201);
         assert.equal(submission.body.data.status, "PENDING_REVIEW");
       }
+    });
+    for(const intent of ['SALE','RENT','LEASE'] as const)await t.test(intent+' posting retains its purpose through review and publication',async test=>{
+      test.mock.method(contentModerationProvider,'check',async()=>[]);
+      const created=await post('OWNER',{
+        title:intent+' acceptance apartment',
+        description:'A bright apartment with private bedrooms, working utilities and convenient transport connections nearby.',
+        status:'PENDING_REVIEW',
+        data:{listingIntent:intent,propertyCategory:'RESIDENTIAL',propertyType:'APARTMENT',countryCode:'GB',city:'London',
+          currency:'GBP',price:intent==='SALE'?350000:1500,areaValue:80,areaUnit:'SQM',bedrooms:2,
+          constructionStatus:'READY_TO_MOVE',mediaUrls:[imageUrl],consentAccepted:true,
+          ...(intent==='SALE'?{}:{priceFrequency:intent==='RENT'?'Monthly':'Yearly'})},
+      });
+      assert.equal(created.status,201,JSON.stringify(created.body.error));
+      const propertyId=created.body.data.id;
+      await request(app).patch(prefix+'/'+propertyId).set('Cookie',cookies.ADMIN!).send({status:'PUBLISHED'}).expect(200);
+      const saved=await prisma.workspaceItem.findUniqueOrThrow({where:{id:propertyId}}),data=saved.data as Record<string,unknown>;
+      assert.equal(data.listingIntent,intent);assert.equal(saved.status,'PUBLISHED');
+      if(intent!=='SALE')assert.equal(data.priceFrequency,intent==='RENT'?'Monthly':'Yearly');
+      const publicRecord=(await request(app).get('/api/v1/public/properties').query({item:propertyId,limit:1}).expect(200)).body.data;
+      assert.equal(publicRecord[0]?.id,propertyId);assert.equal(publicRecord[0]?.data.listingIntent,intent);
     });
   },
 );

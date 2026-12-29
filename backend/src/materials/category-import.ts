@@ -1,10 +1,12 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
-import {canonicalMaterialCategory, materialCategories, materialOptionValue} from "@the-property-pillar/contracts";
+import {materialCategories} from "@the-property-pillar/contracts";
 import {masterCode, masterSeed} from "../profiles/masters.js";
 import {ApiError} from "../utils/api-error.js";
+import {masterDependencies,recordMasterChange,updateMasterEntry} from "../profiles/master-maintenance.js";
+import {readCatalogueMetadata} from "../profiles/catalogue-metadata.js";
 
-export const categoryImportInput=z.object({csv:z.string().min(1).max(250_000),mode:z.enum(["preview","apply"])}).strict();
+export const categoryImportInput=z.object({csv:z.string().min(1).max(250_000),mode:z.enum(["preview","apply"]),acknowledgeDependencies:z.boolean().optional(),versions:z.record(z.string(),z.string().datetime()).optional()}).strict();
 type Category={code:string;name:string;active:boolean;sortOrder:number};
 export type CategoryImportRow=Category&{row:number;action:"create"|"update"};
 type Issue={row:number;message:string};
@@ -43,8 +45,10 @@ export function planCategoryImport(csv:string,existing:Category[]){
     const values=Object.fromEntries(names.map((key,index)=>[key,entry.cells[index]!]));
     const name=values.name!.trim();
     const matchingName=existing.find(row=>row.name.toLowerCase()===name.toLowerCase());
-    const canonical=canonicalMaterialCategory(values.code?.trim()||name,name);
-    const code=(canonical?.value||values.code?.trim()||matchingName?.code||materialOptionValue(materialCategories,name)||masterCode(name)).toUpperCase();
+    // Explicit codes and exact existing names identify rows. Search aliases do
+    // not establish that categories can be merged during an import.
+    const preset=materialCategories.find(row=>row.label.toLowerCase()===name.toLowerCase());
+    const code=(values.code?.trim()||matchingName?.code||preset?.value||masterCode(name)).toUpperCase();
     if(!name||name.length>120){fail("Name must contain 1 to 120 characters.");continue;}
     if(!/^[A-Z0-9_][A-Z0-9_-]{0,99}$/.test(code)){fail("Code must contain up to 100 letters, numbers, underscores or hyphens.");continue;}
     const previous=byCode.get(code),active=values.active?.toLowerCase();
@@ -60,14 +64,24 @@ export function planCategoryImport(csv:string,existing:Category[]){
 }
 
 export async function categoryImportPlan(tx:Prisma.TransactionClient,tenantId:string,csv:string){
-  return planCategoryImport(csv,await tx.masterItem.findMany({where:{tenantId,kind:"MATERIAL_CATEGORY"},select:{name:true,code:true,sortOrder:true,active:true}}));
+  const entries=await tx.masterItem.findMany({where:{tenantId,kind:"MATERIAL_CATEGORY"}});
+  const plan=planCategoryImport(csv,entries);
+  const deactivations=[];
+  for(const row of plan.rows){const entry=entries.find(entry=>entry.code===row.code);if(entry?.active&&!row.active)deactivations.push({code:row.code,...await masterDependencies(entry,tx)});}
+  return {...plan,versions:Object.fromEntries(entries.filter(entry=>plan.rows.some(row=>row.code===entry.code)).map(entry=>[entry.code,entry.updatedAt.toISOString()])),deactivations};
 }
-export async function applyCategoryImport(tx:Prisma.TransactionClient,tenantId:string,csv:string){
+export async function applyCategoryImport(tx:Prisma.TransactionClient,tenantId:string,csv:string,actorId?:string,options:{acknowledgeDependencies?:boolean;versions?:Record<string,string>}={}){
   const plan=await categoryImportPlan(tx,tenantId,csv);
   if(plan.errors.length)throw new ApiError(422,"CATEGORY_IMPORT_INVALID","Fix the CSV errors before importing.",{rows:plan.errors});
   for(const {name,code,active,sortOrder} of plan.rows){
-    await tx.masterItem.upsert({where:{tenantId_kind_code:{tenantId,kind:"MATERIAL_CATEGORY",code}},
-      create:{...masterSeed(tenantId,"MATERIAL_CATEGORY",code,name),active,sortOrder},update:{name,active,sortOrder}});
+    const before=await tx.masterItem.findUnique({where:{tenantId_kind_code:{tenantId,kind:"MATERIAL_CATEGORY",code}}});
+    if(before&&actorId){
+      const metadata=readCatalogueMetadata(before.catalogue);
+      if(before.name!==name)metadata.aliases=[...new Set([...(metadata.aliases??[]),before.name])];
+      await updateMasterEntry(tx,before,actorId,{name,active,sortOrder,...(before.name!==name?{catalogue:metadata as Prisma.InputJsonValue}:{})},{acknowledgeDependencies:options.acknowledgeDependencies,expectedUpdatedAt:options.versions?.[code]});
+    }
+    else if(before)await tx.masterItem.update({where:{id:before.id},data:{name,active,sortOrder}});
+    else {const after=await tx.masterItem.create({data:{...masterSeed(tenantId,"MATERIAL_CATEGORY",code,name),active,sortOrder}});if(actorId)await recordMasterChange(tx,actorId,null,after);}
   }
   return plan;
 }

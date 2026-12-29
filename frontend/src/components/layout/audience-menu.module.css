@@ -80,8 +80,8 @@
   line-height: 1.25;
   padding: 15px 15px 0;
 }
-.offer span {
-  display: flex;
+.offer > span {
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
   padding: 12px 15px 18px;
@@ -124,8 +124,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.offer span {
+.offer > span {
   width: fit-content;
+  max-width: calc(100% - 30px);
+  justify-content: flex-start;
+  line-height: 1.25;
   margin: 12px 15px 17px;
   padding: 7px 11px;
   gap: 7px;

@@ -4,6 +4,7 @@ import {workspacePrisma as db} from './db.js';
 import {advertiserRatings} from './advertiser-ratings.js';
 import {collectionConfigs} from './config.js';
 import {sanitizePropertyHtml} from './property-content.js';
+import {supplierCover} from '../materials/supplier-cover.js';
 
 const text=(value:unknown)=>typeof value==='string'?value.trim():'';
 const selection={id:true,title:true,description:true,status:true,data:true,ownerId:true,publicAt:true,
@@ -46,7 +47,7 @@ export async function materialDiscovery(tenantId:string,id:string){
     const location=[...new Set([vendor?.localityText,...(profile?.choices??[]).filter(c=>c.field==='city'||c.field==='state').map(c=>c.master.name)].filter(Boolean))].join(', ')||owner.profileLocation||[text(d.city),text(d.state)].filter(Boolean).join(', ');
     const rating=ratings.get(owner.id);
     return {id:owner.id,name:vendor?.businessName||owner.fullName,logo:owner.profileLogoUrl,
-      cover:profile?.files[0]?'/api/v1/profiles/files/'+profile.files[0].id:null,location,
+      ...supplierCover(profile?.files[0]?.id,d.mediaUrls),location,
       verified:profile?.verification==='VERIFIED',featured:Boolean(owner.featuredAt),rating:rating?.rating??null,reviewCount:rating?.reviewCount??0,
       productCount:counts.find(c=>c.ownerId===owner.id)?._count._all??0,materialId:row.id,materialTitle:row.title,
       hasPhone:d.publicContactConsent!==false&&Boolean(normalizeContactPhone(text(d.photoEnquiryPhone)||owner.phone||'')),

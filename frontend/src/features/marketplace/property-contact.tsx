@@ -19,7 +19,7 @@ import styles from "./directory.module.css";
 
 const fields = ["fullName", "email", "phone", "visitorType", "message", "consentAccepted"] as const;
 
-export function PropertyContact({id, locale, masked, row, profileCard, inline = false, photos = false, contactRole, photoKind = "properties", professionalTitle, materialTitle, workerTitle, advertiser,iconOnly=false,triggerClassName,triggerLabel,renderActions,actionsClassName}: {id: string; locale: string; masked?: string; profileCard?: React.ReactNode; row?: boolean; inline?: boolean; photos?: boolean; contactRole?: string; professionalTitle?: string; materialTitle?: string;workerTitle?:string;iconOnly?:boolean;triggerClassName?:string;triggerLabel?:string;advertiser?: {id:string; phone:boolean; whatsapp:boolean; phoneEnquiry:boolean; whatsappEnquiry:boolean}; photoKind?: "properties" | "professionals" | "materials" | "projects";actionsClassName?:string;renderActions?:(actions:{enquire:()=>void;reveal:(channel:"phone"|"whatsapp")=>void;busy:boolean;canEnquire:boolean})=>ReactNode}) {
+export function PropertyContact({id, locale, masked, row, profileCard, inline = false, photos = false, contactRole, photoKind = "properties", professionalTitle, professionalServiceId, materialTitle, materialBulk=false, workerTitle, advertiser,iconOnly=false,triggerClassName,triggerLabel,renderActions,actionsClassName}: {id: string; locale: string; masked?: string; profileCard?: React.ReactNode; row?: boolean; inline?: boolean; photos?: boolean; contactRole?: string; professionalTitle?: string;professionalServiceId?:string; materialTitle?: string;materialBulk?:boolean;workerTitle?:string;iconOnly?:boolean;triggerClassName?:string;triggerLabel?:string;advertiser?: {id:string; phone:boolean; whatsapp:boolean; phoneEnquiry:boolean; whatsappEnquiry:boolean}; photoKind?: "properties" | "professionals" | "materials" | "projects";actionsClassName?:string;renderActions?:(actions:{enquire:()=>void;reveal:(channel:"phone"|"whatsapp")=>void;busy:boolean;canEnquire:boolean})=>ReactNode}) {
   const directInquiryTitle = materialTitle || workerTitle || professionalTitle;
   const t = useTranslations("Site");
   const labels = useTranslations("PropertyContact");
@@ -49,11 +49,13 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
   const loading = auth?.state === "loading";
   const canEnquire = auth?.session?.role !== "ADMIN";
   const subject = {properties: "property", professionals: "portfolio", materials: "product", projects: "project"}[photoKind];
-  const enquiryTitle = materialTitle ? `Request ${materialTitle}` : directInquiryTitle ? `Enquire with ${directInquiryTitle}` : photos ? `Request ${subject} photos` : t("enquireAboutProperty");
+  const enquiryTitle = materialTitle ? `${materialBulk?"Bulk enquiry":"Request quote"}: ${materialTitle}` : directInquiryTitle ? `Enquire with ${directInquiryTitle}` : photos ? `Request ${subject} photos` : t("enquireAboutProperty");
   const successTitle = directInquiryTitle ? "Enquiry sent" : photos ? "Photo request sent" : t("propertyEnquirySent");
   const directoryPhoto = photoKind === "professionals" || photoKind === "materials";
   const path = "/public/properties/" + encodeURIComponent(id);
   const professionalContact = Boolean(professionalTitle);
+  const [professionalServices,setProfessionalServices]=useState<{id:string;name:string}[]>([]),[serviceError,setServiceError]=useState("");
+  useEffect(()=>{if(!professionalContact||(!open&&!inline))return;const controller=new AbortController();setServiceError("");apiRequest<{id:string;name:string}[]>("/public/professionals/"+encodeURIComponent(id)+"/services",{signal:controller.signal}).then(setProfessionalServices).catch(error=>{if(!controller.signal.aborted)setServiceError(error.message);});return()=>controller.abort();},[professionalContact,open,inline,id]);
   function refreshVerifiedSession(){if(refreshOnClose.current){refreshOnClose.current=false;void auth?.refresh();}}
 
   useEffect(() => {
@@ -184,7 +186,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
           title: directInquiryTitle,
           requestId: requestId.current,
           locale,
-          data: {...(materialTitle ? {materialProductId: id} : workerTitle ? {workerProfileId: id} : {serviceProfileId: id}), fullName: name, phone: contactPhone, email: emailAddress, message,
+          data: {...(materialTitle ? {materialProductId: id} : workerTitle ? {workerProfileId: id} : {serviceProfileId: id,...(values.get("professionalServiceId")?{professionalServiceId:values.get("professionalServiceId")}:professionalServiceId?{professionalServiceId}:{})}), fullName: name, phone: contactPhone, email: emailAddress, message,
             consentAccepted: values.get("consentAccepted") === "on"},
         }});
         if (materialTitle) setPhone(result.phone ?? "");
@@ -272,6 +274,7 @@ export function PropertyContact({id, locale, masked, row, profileCard, inline = 
       {fieldError("visitorType")}
     </label>}
     {directInquiryTitle ? <>
+      {professionalContact&&!revealAfterEnquiry.current&&(professionalServices.length>0||professionalServiceId)&&<label><span>Service requested</span><MaterialSelect name="professionalServiceId" aria-label="Service requested" defaultValue={professionalServiceId??""} disabled={sending}><option value="">Primary service / general enquiry</option>{professionalServices.map(service=><option key={service.id} value={service.id}>{service.name}</option>)}</MaterialSelect>{serviceError&&<small role="alert">Could not load additional services. You can send a general enquiry.</small>}</label>}
       <label><span>Message</span>
         <MaterialTextarea {...fieldAttributes(formId, "message", fieldErrors.message)} required maxLength={1000} rows={4} placeholder={materialTitle ? "Tell the vendor the quantity, delivery location and when you need this material" : workerTitle?"Describe the work, location and when you need help":"Describe the service you need"} disabled={sending}/>
         {fieldError("message")}

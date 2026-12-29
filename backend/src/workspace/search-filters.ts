@@ -1,9 +1,9 @@
 import {Prisma} from "@prisma/client";
 import {propertyBudgetBoundaries, propertyTypeKey, type PropertyBudgetTier} from "@the-property-pillar/contracts";
 import {z} from "zod";
-import {findDeliveryCities} from "../locations/delivery-cities.js";
+import {findDeliveryCities,getDeliveryCity} from "../locations/delivery-cities.js";
 import {listingCountry} from "./listing-geography.js";
-import {discoveryCityNames} from "../locations/discovery-names.js";
+import {discoveryPlaceNames} from "../locations/discovery-names.js";
 
 export const squareFeet: Record<string, number> = {SQFT: 1, SQM: 10.7639104167, GAJ: 9, ACRE: 43_560, HECTARE: 107_639.104167};
 
@@ -28,7 +28,12 @@ export function propertyBudgetFilter(tier: PropertyBudgetTier): Prisma.Workspace
 }
 
 const label = z.string().trim().min(1).max(160);
-export const placeSchema = z.object({kind: z.enum(["state", "city", "locality"]), value: label, context: label.optional(), country: listingCountry.optional()}).strict();
+export const placeSchema = z.object({kind: z.enum(["state", "city", "locality"]), value: label, context: label.optional(), country: listingCountry.optional(),cityId:z.string().regex(/^\d{1,12}$/).optional(),exact:z.boolean().optional()}).strict().superRefine((place,ctx)=>{
+  if(!place.cityId)return;
+  const city=getDeliveryCity(place.cityId),normal=(s:string)=>s.normalize("NFKD").replace(/\p{Mark}/gu,"").toLowerCase();
+  if(!city||(place.country&&city.countryCode!==place.country)||(place.kind==="city"&&place.context&&normal(city.region)!==normal(place.context)))ctx.addIssue({code:"custom",path:["cityId"],message:"Choose a city in the selected country and region."});
+  if(city&&place.kind==="city"&&!discoveryPlaceNames({value:city.name,exact:true}).some(name=>normal(name)===normal(place.value)))ctx.addIssue({code:"custom",path:["cityId"],message:"The city name does not match the selected city."});
+});
 export const placeQuery = z.preprocess((input) => {
   if (input === undefined) return [];
   return (Array.isArray(input) ? input : [input]).map((value: unknown) => {
@@ -49,6 +54,7 @@ export function propertyTypeFilter(type: string): Prisma.WorkspaceItemWhereInput
   return {OR: [
     {data: {path: ["propertyType"], equals: key}},
     same("propertyType", key.replaceAll("_", " ")),
+    same("propertyType", key.replaceAll("_", "-")),
     ...(key === "APARTMENT" ? [same("propertyType", "Flat"), same("propertyType", "Apartment / Flat")] : []),
   ]};
 }
@@ -56,22 +62,25 @@ export function propertyTypeFilter(type: string): Prisma.WorkspaceItemWhereInput
 export function placeFilter(place: Place, collection: string): Prisma.WorkspaceItemWhereInput {
   const {kind, value, country, context} = place;
   const cityName = kind === "city" ? value : kind === "locality" ? context : undefined;
-  const relatedCityIds = cityName ? findDeliveryCities(cityName, country, kind === "city" ? context : undefined).map(({id}) => id) : [];
+  const normal=(s:string)=>s.normalize("NFKD").replace(/\p{Mark}/gu,"").toLowerCase();
+  const exactNames=discoveryPlaceNames(place).map(normal);
+  const relatedCityIds = place.cityId?[place.cityId]:cityName ? findDeliveryCities(cityName, country, kind === "city" ? context : undefined).filter(city=>(!context||kind!=="city"||normal(city.region)===normal(context))&&(!place.exact||exactNames.includes(normal(city.name)))).map(({id}) => id) : [];
   const countryCondition: Prisma.WorkspaceItemWhereInput[] = country ? [{OR: [
     {data: {path: ["countryCode"], equals: country}},
     ...(country === "IN" ? [{data: {path: ["countryCode"], equals: Prisma.AnyNull}}] : []),
   ]}] : [];
   const field = kind === "state" ? "state" : kind === "city" ? "city" : "locality";
   const contextCondition:Prisma.WorkspaceItemWhereInput[] = context ? [kind==="city"?{OR:[same("state",context),{data:{path:["state"],equals:Prisma.AnyNull}},{data:{path:["state"],equals:""}}]}:same("city",context)] : [];
-  const locationMatch:Prisma.WorkspaceItemWhereInput = kind==="city"?{OR:discoveryCityNames(value,country,context).map(name=>same("city",name))}:same(field,value);
+  const locationMatch:Prisma.WorkspaceItemWhereInput = kind==="city"?{OR:discoveryPlaceNames(place).map(name=>same("city",name))}:same(field,value);
   if (collection === "properties" || collection === "jobs" || collection === "builderProjects") {
-    return {AND: [...countryCondition,...contextCondition, {OR: [locationMatch, ...(kind === "city" ? relatedCityIds.map((id) => ({data: {path: ["placeCityId"], equals: id}})) : [])]}]};
+    const legacy=place.cityId?{AND:[{OR:[{data:{path:["placeCityId"],equals:Prisma.AnyNull}},{data:{path:["placeCityId"],equals:""}}]},locationMatch]}:locationMatch;
+    return {AND: [...countryCondition,...contextCondition, {OR: [legacy, ...(kind === "city" ? relatedCityIds.map((id) => ({data: {path: ["placeCityId"], equals: id}})) : [])]}]};
   }
   if (collection === "materialProducts" && cityName) {
     return {OR: [{data: {path: ["deliveryCities"], array_contains: [cityName]}},
       ...relatedCityIds.map((id) => ({data: {path: ["deliveryCityIds"], array_contains: [id]}}))]};
   }
-  if (cityName) return {AND: [...countryCondition,...contextCondition, {OR: discoveryCityNames(cityName,country,kind==="city"?context:undefined).flatMap(name=>[same("city",name),{data:{path:["citiesServed"],array_contains:[name]}},{data:{path:["serviceAreas"],array_contains:[name]}}])}]};
+  if (cityName) return {AND: [...countryCondition,...contextCondition, {OR: discoveryPlaceNames({...place,value:cityName,context:kind==="city"?context:undefined}).flatMap(name=>[same("city",name),{data:{path:["citiesServed"],array_contains:[name]}},{data:{path:["serviceAreas"],array_contains:[name]}}])}]};
   return {AND: [...countryCondition,...contextCondition, same(field, value)]};
 }
 

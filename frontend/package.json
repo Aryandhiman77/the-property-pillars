@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "node --conditions=development --import tsx --test --test-concurrency=1 tests/*.test.ts tests/*.test.cjs",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

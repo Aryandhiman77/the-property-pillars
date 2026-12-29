@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import {basic} from "../src/projects/validation.js";
 import {
   basePatch,
   configurationErrors,
@@ -10,6 +11,15 @@ import {
   validateStep,
   formatPrice,
 } from "../../frontend/src/features/projects/wizard-model.js";
+
+test("typed project localities round-trip through the wizard patch and existing API schema",()=>{
+  const old={localityId:"legacy-locality",localityName:"Sector 3"};
+  const patch=basePatch(1,{localityId:null,localityName:"New neighbourhood"},old,"",false);
+  assert.deepEqual(basic.parse(patch),{localityId:null,localityName:"New neighbourhood"});
+  assert.deepEqual(basePatch(1,old,old,"",false),{});
+  assert.deepEqual(basic.parse(basePatch(1,{localityId:null,localityName:""},old,"",false)),{localityId:null,localityName:null});
+  assert(!basic.safeParse({localityName:"x".repeat(161)}).success);
+});
 
 test("wizard partial patches preserve untouched rich descriptions and advanced project data", () => {
   const old = {
@@ -112,7 +122,7 @@ test("price suggestions require complete active configurations in one currency",
   assert.equal(formatPrice(7500000, "INR"), "₹75 Lakh");
   assert.equal(formatPrice(12500000, "INR"), "₹1.25 Cr");
 });
-test("wizard gates required details, stage-specific dates, active configurations and cover classification", () => {
+test("wizard gates required details, stage-specific dates, active configurations and the cover image", () => {
   assert.ok(validateStep(1, {}, "", [], []).name);
   assert.ok(validateStep(1, {}, "<p></p>", [], []).description);
   const regulatory = {
@@ -129,7 +139,7 @@ test("wizard gates required details, stage-specific dates, active configurations
   assert.ok(
     validateStep(3, { priceOnRequest: true }, "", [], []).configurations,
   );
-  assert.ok(
+  assert.deepEqual(
     validateStep(
       4,
       {},
@@ -143,7 +153,7 @@ test("wizard gates required details, stage-specific dates, active configurations
           classification: "",
         },
       ],
-    ).media,
+    ), {},
   );
   assert.deepEqual(
     validateStep(

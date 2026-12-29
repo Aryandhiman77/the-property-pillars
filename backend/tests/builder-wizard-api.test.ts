@@ -331,7 +331,6 @@ test(
     await child("media", {
       url: upload.body.data.url,
       category: "Cover",
-      classification: "Render",
       sortOrder: 0,
     });
     const legacyImage = await prisma.projectMedia.create({
@@ -392,6 +391,10 @@ test(
       .get(`/api/v1/projects/${id}/assets/${stored.id}/document`)
       .set("Cookie", cookies.other!)
       .expect(404);
+    const removed = await http.delete('/api/v1/projects/' + id + '/assets/documents/' + stored.id + '?revision=' + revision)
+      .set("Cookie", cookies.builder!).expect(200);
+    revision = removed.body.data.revision;
+    assert.equal(await prisma.projectDocument.count({where:{projectId:id}}), 0);
     await patch({ name: "Renamed safely", step: 20 });
     const restored = (
       await http
@@ -420,7 +423,7 @@ test(
           .set("Cookie", cookies.builder!)
           .send({
             revision,
-            status: "PENDING_REVIEW",
+            status: "PUBLISHED",
             wizardSubmission: true,
             declaration: true,
             submissionId,
@@ -438,25 +441,6 @@ test(
     assert.equal(replayed.body.data.revision, submitted.body.data.revision);
   await review({ verifyRegistration: true }).expect(403);
     revision = submitted.body.data.revision;
-    await http.get(`/api/v1/public/new-projects/${id}`).expect(404);
-    await patch({ name: "Cannot edit during review" }, 409);
-    await http
-      .post(`${base}/${id}/review`)
-      .set("Cookie", cookies.builder!)
-      .send({ revision, status: "PUBLISHED", verifyRegistration: true })
-      .expect(403);
-    const approved = await http
-      .post(`${base}/${id}/review`)
-      .set("Cookie", cookies.admin!)
-      .send({ revision, status: "APPROVED", verifyRegistration: true })
-      .expect(200);
-    revision = approved.body.data.revision;
-    const published = await http
-      .post(`${base}/${id}/review`)
-      .set("Cookie", cookies.admin!)
-      .send({ revision, status: "PUBLISHED" })
-      .expect(200);
-    revision = published.body.data.revision;
     const publicProject = await http
       .get(`/api/v1/public/new-projects/${id}`)
       .expect(200);
@@ -468,11 +452,11 @@ test(
     assert.equal(
       (await prisma.builderProject.findUniqueOrThrow({ where: { id } }))
         .regulatoryVerified,
-      true,
+      false,
     );
     assert.equal(
       await prisma.workspaceEvent.count({
-        where: { itemId: id, action: "PROJECT_PENDING_REVIEW" },
+        where: { itemId: id, action: "PROJECT_PUBLISHED" },
       }),
       1,
     );

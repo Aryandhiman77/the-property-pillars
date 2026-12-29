@@ -1,9 +1,9 @@
 "use client";
 import {useCallback,useEffect,useRef,useSyncExternalStore} from 'react';
 import {apiRequest} from '@/lib/api/client';
-import {listingQueryCache,emptyListingQuerySnapshot,type ListingQuerySnapshot} from '@/lib/listing-query-cache';
+import {listingQueryCache,listingRequestKey,emptyListingQuerySnapshot,type ListingQuerySnapshot} from '@/lib/listing-query-cache';
 import {useMarketplaceAuth} from '@/features/auth/marketplace-session';
-import {useSiteLocation} from '@/features/location/site-location';
+import {useDiscoveryLocation as useSiteLocation} from '@/features/location/use-discovery-location';
 
 // Separate cache entries between signed-in sessions without putting credentials in storage.
 const sessions=new WeakMap<object,number>();let nextSession=0;
@@ -12,7 +12,7 @@ export function useListingQuery<T>(path:string|null,{load,maxAge=30_000,retry=0,
   const location=useSiteLocation();
   const locationReady=!waitForLocation||Boolean(location.place)||!["idle","loading"].includes(location.status);
   const auth=useMarketplaceAuth(),enabled=Boolean(path)&&locationReady&&(auth?.state!=='loading'||Boolean(auth.session));
-  const key=scope(auth?.session)+'|'+(path??''),loader=useRef(load);loader.current=load;
+  const key=scope(auth?.session)+'|'+listingRequestKey(path??''),loader=useRef(load);loader.current=load;
   const subscribe=useCallback((listener:()=>void)=>enabled?listingQueryCache.subscribe(key,listener):()=>{},[enabled,key]);
   const snapshot=useCallback(()=>enabled?listingQueryCache.snapshot<T>(key):emptyListingQuerySnapshot as ListingQuerySnapshot<T>,[enabled,key]);
   const result=useSyncExternalStore(subscribe,snapshot,()=>emptyListingQuerySnapshot as ListingQuerySnapshot<T>);

@@ -5,10 +5,11 @@ import Link from "next/link";
 import Image from "next/image";
 import {ArrowUpRight, Award, Calculator, ChartNoAxesCombined, Landmark} from "lucide-react";
 import {useListingQuery} from "./use-listing-query";
-import {useSiteLocation} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {scopedLocationHref} from "@/features/location/discovery-location";
 import {imageSource} from "@/lib/image-source";
 import {FeaturedProfileSection} from "@/features/home/featured-profile-section";
+import {HomeRail} from "@/features/home/home-rail";
 import {FeaturedDealers} from "@/features/home/home-discovery-sections";
 import type {FeaturedDealerIdentity} from "@/features/home/featured-profile-types";
 import styles from "./property-resources.module.css";
@@ -40,13 +41,13 @@ export function FeaturedAccounts({locale}:{locale:string}) {
     }
     if(!choices.length && (role==="WHITE_COLLAR_SEEKER" || role==="BLUE_COLLAR_WORKER")) return null;
     return <section key={role} className={styles.section}><h2>{title}</h2>
-      {choices.length ? <div className={styles.cards}>{choices.map(person=>{
+      {choices.length ? <HomeRail className={styles.profileRail} label={title.toLowerCase()}>{choices.map(person=>{
         const logo=imageSource(person.profileLogoUrl);
         const content=<>{logo?<Image src={logo} alt="" unoptimized width={54} height={54}/>:<span className={styles.initial}>{person.fullName.slice(0,1)}</span>}
           <span><strong>{person.fullName}</strong>{person.profileLocation&&<small>{person.profileLocation}</small>}</span>
           <span className={styles.badge} data-shine="true"><Award size={13}/> Featured</span></>;
         return person.path?<Link key={person.id} href={localePrefix(locale)+"/"+person.path} className={styles.person}>{content}</Link>:<article key={person.id} className={styles.person}>{content}</article>;
-      })}</div>:<p>{!response?"Loading profiles…":response.error?"Profiles could not be loaded.":"No featured profiles yet."}</p>}
+      })}</HomeRail>:<p>{!response?"Loading profiles…":response.error?"Profiles could not be loaded.":"No featured profiles yet."}</p>}
     </section>;
   })}</div>;
 }

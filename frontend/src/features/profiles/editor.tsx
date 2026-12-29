@@ -11,6 +11,7 @@ import type {WorkLocationPoint} from "./free-work-pin-editor";
 import {FieldHelp} from "@/components/ui/field-help";
 import toast from "react-hot-toast";
 import { normalizeProfileUrl, profileFieldRequired, profileFieldVisible, roleSections } from "@the-property-pillar/contracts";
+import {ProfessionalServicesManager} from "./professional-services";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
 import {splitFieldErrors} from "@/lib/form-validation";
 import {completionTarget, focusProfileField, profileFieldId, profileSteps} from "./completion-navigation";
@@ -19,6 +20,7 @@ import {
   ProfileInput,
   type Completion,
   type Profile,
+  type ProfileAsset,
   type Values,
   type Option,
 } from "./controls";
@@ -503,11 +505,28 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
     setP(fresh);
     return fresh;
   }
+  async function removeFile(asset: ProfileAsset, clearField: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const query = new URLSearchParams({revision: String(profile.revision), scope: clearField ? "field" : "file"});
+      const fresh = await apiRequest<Profile>("/profiles/files/" + encodeURIComponent(asset.id) + "?" + query, {method:"DELETE"});
+      const [parent, child] = asset.field.split(".");
+      if (child) setChanges(old => {
+        const rows = old[parent];
+        return Array.isArray(rows) ? {...old, [parent]: rows.map(row => row?.[child] === asset.id ? {...row,[child]:null} : row)} : old;
+      });
+      setP(fresh);
+      window.dispatchEvent(new CustomEvent(profileCompletionEvent,{detail:{role:fresh.role,completion:fresh.completion}}));
+      setError("");
+      toast.success("Saved file removed.");
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }
   const renderField=(f: typeof roleSections[Profile["role"]][number]["fields"][number],endAdornment?:ReactNode)=><ProfileInput
     key={f.key} field={{...f,required:profileFieldRequired(f,values,[...p.selected,...opts])}} values={values} profile={{...p,selected:[...p.selected,...opts]}} error={p.role==="BLUE_COLLAR_WORKER"&&["workerAddress","googleMapsUrl"].includes(f.key)?[errors.workerAddress,errors.googleMapsUrl].filter(Boolean).join(" "):workerErrors[f.key]??errors[f.key]}
     onOption={option=>setOpts(old=>[...old.filter(item=>item.id!==option.id),option])}
     endAdornment={endAdornment}
-    change={change} upload={upload} pendingFiles={pendingFiles}
+    change={change} upload={upload} pendingFiles={pendingFiles} removeFile={removeFile} removingDisabled={busy}
     stageFile={(path,file)=>setPendingFiles(current=>({...current,[path]:file}))}/>;
   const roleAccount = index===0&&Boolean(section);
   const worker=p.role==="BLUE_COLLAR_WORKER";
@@ -535,7 +554,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       <p>
         {p.account.fullName}
         &middot; {worker?(p.listing?.listed?"listed":"not listed"):(p.history[0]?.reason?.startsWith("Automated profile check completed")?"profile checked":p.verification==="SUSPENDED"?"restricted":"profile saved")}
-      </p>{worker&&<span className={styles.workerAvailability} data-busy={values.availability==="Busy"||undefined} role="status">{values.availability==="Busy"?"Busy":"Available"}</span>}</div></header>
+      </p>{worker&&<span className={styles.workerAvailability} data-busy={values.availability==="Busy"||values.availabilityPreference==="Busy"||undefined} role="status">{values.availability==="Busy"||values.availabilityPreference==="Busy"?"Busy":String(values.availabilityPreference||"Available")}</span>}</div></header>
       {p.history[0]?.reason && !p.history[0].reason.startsWith("Automated profile check completed") && (
         <small>Latest update &middot; {p.history[0].reason}</small>
       )}
@@ -675,6 +694,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
           )}
         </div>
       </form>}
+      {p.role==="PROFESSIONAL"&&section?.title==="Practice"&&<ProfessionalServicesManager profileId={p.id} country={p.selected.find(option=>option.id===p.values.country)?.code}/>}
       {ready && !["BUYER","OWNER"].includes(p.role) && (
         <div className={`${styles.verificationActions} ${worker?styles.workerListingActions:""}`} aria-label={worker?"Profile listing actions":undefined}>
         <MuiButton type="button" variant="contained" className={styles.verificationSubmit}

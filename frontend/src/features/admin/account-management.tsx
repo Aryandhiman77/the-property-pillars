@@ -3,6 +3,8 @@ import {useEffect,useState,type FormEvent} from "react";
 import {Inbox,Users,House,Star,BadgeCheck} from "lucide-react";
 import {apiRequest} from "@/lib/api/client";
 import styles from "./account-management.module.css";
+import table from "@/features/dashboard/records-table.module.css";
+
 
 type Member={id:string;fullName:string;role:string;status:string;featuredAt:string|null;verified:boolean;_count:{ownedItems:number}};
 type Message={id:string;name:string;email:string;phone:string|null;whatsapp:string;message:string;createdAt:string};
@@ -52,16 +54,7 @@ export function AccountManagement({support=false}:{support?:boolean}){
       <label>Locality<input name="locality" maxLength={160} defaultValue={edit.data.locality}/></label>
       <nav><button disabled={busy}>{busy?"Saving…":"Save listing"}</button><button type="button" disabled={busy} onClick={()=>setEdit(undefined)}>Cancel</button></nav></form>}
     {!result?<p role="status">{(data?.key===key&&data.failure)||"Loading…"}</p>:<><small>{result.total} {view}</small>
-      {result.items.map(row=><article key={row.id} className={styles.row}>{"fullName" in row?<><div><strong>{row.fullName}</strong><small>{label(row.role)} · {row.status.toLowerCase()}</small></div>
-        <button onClick={()=>open("listings",row)}>{row._count.ownedItems} listings</button>
-        {row.status==="ACTIVE" && ["BUILDER","DEALER","PROFESSIONAL"].includes(row.role) && <button disabled={busy} aria-pressed={row.verified}
-          onClick={()=>void write("/admin/accounts/"+encodeURIComponent(row.id)+"/verification",{verified:!row.verified},row.verified?"Verification removed.":"Profile verified.")}><BadgeCheck size={15}/>{row.verified?"Remove verification":"Verify profile"}</button>}
-        {(!!row.featuredAt || roles.includes(row.role)&&row.status==="ACTIVE")&&<button aria-pressed={!!row.featuredAt} disabled={busy}
-          onClick={()=>void write("/admin/accounts/"+encodeURIComponent(row.id)+"/featured",{featured:!row.featuredAt},row.featuredAt?"Featured status removed.":"Account featured.")}><Star size={15}/>{row.featuredAt?"Unfeature":"Feature"}</button>}</>
-        :"message" in row?<div><strong>{row.name}</strong><small>{new Date(row.createdAt).toLocaleString()}</small><p>{row.message}</p>
-          <a href={"mailto:"+row.email}>{row.email}</a> · WhatsApp {row.whatsapp}{row.phone&&" · Phone "+row.phone}</div>:
-        <><div><strong>{row.title}</strong><small>{[row.status,row.data.listingContact,row.data.city].filter(Boolean).join(" · ")}</small></div>
-        <button onClick={()=>{setEdit(row);setError("");setNotice("")}}>Edit listing</button></>}</article>)}
+      <div className={table.surface}><div className={table.scroll} tabIndex={0} role="region" aria-label="Account management records"><table className={table.table}><thead><tr><th>{view==="users"?"Account":view==="messages"?"Sender":"Property"}</th><th>{view==="messages"?"Message":"Status / role"}</th><th>{view==="messages"?"Contact":"Actions"}</th></tr></thead><tbody>{result.items.map(row=><tr key={row.id}>{"fullName" in row?<><td><strong>{row.fullName}</strong></td><td>{label(row.role)}<small>{row.status.toLowerCase()}</small></td><td><div className={table.actions}><button onClick={()=>open("listings",row)}>{row._count.ownedItems} listings</button>{row.status==="ACTIVE"&&["BUILDER","DEALER","PROFESSIONAL"].includes(row.role)&&<button disabled={busy} aria-pressed={row.verified} onClick={()=>void write("/admin/accounts/"+encodeURIComponent(row.id)+"/verification",{verified:!row.verified},"Verification updated.")}><BadgeCheck size={15}/>{row.verified?"Remove verification":"Verify profile"}</button>}{(!!row.featuredAt||roles.includes(row.role)&&row.status==="ACTIVE")&&<button disabled={busy} aria-pressed={!!row.featuredAt} onClick={()=>void write("/admin/accounts/"+encodeURIComponent(row.id)+"/featured",{featured:!row.featuredAt},"Featured status updated.")}><Star size={15}/>{row.featuredAt?"Unfeature":"Feature"}</button>}</div></td></>:"message" in row?<><td><strong>{row.name}</strong><small>{new Date(row.createdAt).toLocaleString()}</small></td><td>{row.message}</td><td><a href={"mailto:"+row.email}>{row.email}</a><small>WhatsApp {row.whatsapp}</small>{row.phone&&<small>{row.phone}</small>}</td></>:<><td><strong>{row.title}</strong><small>{row.data.city}</small></td><td>{row.status}</td><td><button onClick={()=>{setEdit(row);setError("");setNotice("")}}>Edit listing</button></td></>}</tr>)}</tbody></table></div></div>
       {result.total>20&&<nav><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {Math.ceil(result.total/20)}</span><button disabled={page*20>=result.total} onClick={()=>setPage(p=>p+1)}>Next</button></nav>}</>}
   </section>;
 }

@@ -1,6 +1,7 @@
 .explore {
   margin-block: 18px 28px;
 }
+.shortcutFrame {position: relative; min-width: 0;}
 .shortcuts {
   display: flex;
   gap: 10px;
@@ -31,7 +32,7 @@
   font-size: 23px;
   margin: 6px 0 12px;
 }
-.types > div {
+.types .typeRail {
   display: flex;
   gap: 10px;
   overflow-x: auto;

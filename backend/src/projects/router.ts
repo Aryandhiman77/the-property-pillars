@@ -22,7 +22,7 @@ import {
   setup,
 } from "./service.js";
 import { stableProjectSlug, projectStates } from "./legacy.js";
-import { basic, name, revision } from "./validation.js";
+import { basic, name, revision, inventoryQuery } from "./validation.js";
 import { saveChild, removeChild } from "./entities.js";
 import { saveUnits, createListing, refreshLinked } from "./inventory.js";
 import { mirrorProjectMedia } from "./workspace-bridge.js";
@@ -32,6 +32,7 @@ import { validateWizardSubmission } from "./wizard-submission.js";
 export const projectsRouter: ExpressRouter = Router();
 const r = projectsRouter;
 r.use(requireSession, requireRole("BUILDER", "ADMIN"));
+
 r.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -41,6 +42,7 @@ r.get(
         page: z.coerce.number().int().positive().default(1),
         search: z.string().max(160).optional(),
         moderation: name.optional(),
+        publication: z.enum(["PUBLISHED","UNPUBLISHED"]).optional(),
       }),
       req.query,
     );
@@ -50,6 +52,7 @@ r.get(
         ? { builderProfile: { profile: { userId: s.userId } } }
         : {}),
       moderation: q.moderation || {not: "ARCHIVED"},
+      ...(q.publication?{publication:q.publication}:{}),
       ...(q.search
         ? { name: { contains: q.search, mode: "insensitive" } }
         : {}),
@@ -91,7 +94,7 @@ r.get(
     const s = req.session!,
       where: Prisma.BuilderProjectWhereInput = {
         tenantId: s.tenantId,
-        ...(s.role === "BUILDER" ? { workspace: { ownerId: s.userId } } : {}),
+        ...(s.role === "BUILDER" ? { builderProfile: {profile:{userId:s.userId}} } : {}),
       };
     const [activeProjects, inventory, pendingReviews, newEnquiries] =
       await prisma.$transaction([
@@ -379,6 +382,10 @@ r.patch(
             if (id !== p[key]) changed = true;
           }
         }
+        if (Object.hasOwn(fields,"localityName")) {
+          localityName=fields.localityName??null;
+          location.localityId=null;
+        }
         if (fields.contactMethod === "WhatsApp") {
           const profile =
             p.builderProfileId &&
@@ -514,12 +521,12 @@ r.post(
       if (!v.submissionId || !v.wizardSubmission) return null;
       const previous = await prisma.workspaceEvent.findFirst({
         where: { itemId: id, tenantId: s.tenantId, actorId: s.userId,
-          action: "PROJECT_PENDING_REVIEW", metadata: { path: ["submissionId"], equals: v.submissionId } },
+          action: "PROJECT_" + v.status, metadata: { path: ["submissionId"], equals: v.submissionId } },
         select: { id: true },
       });
       return previous ? { revision: project.revision, result: { status: project.workspace.status }, replayed: true } : null;
     };
-    if (v.wizardSubmission && (v.status !== "PENDING_REVIEW" || !v.declaration || !v.submissionId))
+    if (v.wizardSubmission && (!["PENDING_REVIEW", "PUBLISHED"].includes(v.status) || !v.declaration || !v.submissionId))
       throw invalid("declaration", "Confirm that the information is accurate and you are authorised to list this project.");
     const previous = await replay();
     if (previous) { sendSuccess(res, previous); return; }
@@ -557,6 +564,10 @@ r.post(
           );
           return { status: "UNDER_REVIEW" };
         }
+        const builderPost = s.role === "BUILDER" && v.wizardSubmission === true &&
+          v.status === "PUBLISHED" && p.workspace.ownerId === s.userId &&
+          ((current === "DRAFT" && p.moderation === "DRAFT") ||
+           (current === "PUBLISHED" && p.publication === "PUBLISHED"));
         const allowed: Record<string, string[]> = {
           DRAFT: ["PENDING_REVIEW", "ARCHIVED"],
           CHANGES_REQUESTED: ["PENDING_REVIEW", "ARCHIVED"],
@@ -575,7 +586,7 @@ r.post(
         };
         if (
           s.role !== "ADMIN" &&
-          (!["PENDING_REVIEW", "ARCHIVED"].includes(v.status) ||
+          ((!builderPost && !["PENDING_REVIEW", "ARCHIVED"].includes(v.status)) ||
             (current === "SUSPENDED" && v.status !== "ARCHIVED") ||
             v.verifyRegistration !== undefined)
         )
@@ -584,7 +595,7 @@ r.post(
             "ADMIN_REQUIRED",
             "Admin review is required.",
           );
-        if (!allowed[current]?.includes(v.status))
+        if (!builderPost && !allowed[current]?.includes(v.status))
           throw invalid("status", "This transition is unavailable.");
         if (
           ["CHANGES_REQUESTED", "REJECTED", "SUSPENDED"].includes(v.status) &&
@@ -661,18 +672,7 @@ r.get(
   asyncHandler(async (req, res) => {
     const p = await access(prisma, req.session!, String(req.params.id));
     const q = parseInput(
-      z.object({
-        page: z.coerce.number().int().positive().default(1),
-        search: name.optional(),
-        phaseId: name.optional(),
-        towerId: name.optional(),
-        configurationId: name.optional(),
-        availability: z.enum(availability).optional(),
-        floor: z.coerce.number().int().optional(),
-        minPrice: z.coerce.number().nonnegative().optional(),
-        maxPrice: z.coerce.number().nonnegative().optional(),
-        currency: name.optional(),
-      }),
+      inventoryQuery,
       req.query,
     );
     const where: Prisma.ProjectUnitWhereInput = {

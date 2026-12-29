@@ -1,6 +1,7 @@
 "use client";
 
 import {SiteLocationPicker} from "./site-location-picker";
+import {readSearchLocation} from "./discovery-location";
 
 import {
   createContext,
@@ -30,6 +31,8 @@ import {
 } from "./location-address";
 
 export type Place = {
+  cityId?:string;
+  locationMode?:"city"|"nearby"|"all";
   addressId?: string;
   postalCode?: string;
   area: string;
@@ -190,6 +193,7 @@ export function SiteLocationProvider({
           // The address book seeds only the first address, never each pickup.
           setAddressCandidate(candidate);
           const nearby: Place = {
+            locationMode:"city",
             area: precise ? candidate.addressLine2 : "",
             city: candidate.city,
             county: candidate.county,
@@ -303,6 +307,7 @@ export function SiteLocationProvider({
     }
     const requestLocation = () => {
       if (!active) return;
+      if(readSearchLocation(new URLSearchParams(window.location.search)))return;
       browserPermission.current = permission?.state;
       if (permission?.state === "denied") {
         activeLocation.current?.abort();
@@ -314,6 +319,7 @@ export function SiteLocationProvider({
         return;
       }
       const current = selectedPlace.current;
+      if(current?.source==="MANUAL"||current?.source==="ADDRESS")return;
       acquireLocation(Boolean(current && current.source !== "GPS"));
     };
     // Do not let a slow/unsupported Permissions API delay the actual GPS request.

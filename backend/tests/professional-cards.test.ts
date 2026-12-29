@@ -16,7 +16,6 @@ test("professional cards require editable identity, practice, expertise and loca
     "practiceName",
     "category",
     "designation",
-    "serviceFocus",
     "about",
     "yearsExperience",
     "localityText",
@@ -27,6 +26,9 @@ test("professional cards require editable identity, practice, expertise and loca
       true,
       key,
     );
+  const serviceFocus = fields.find((field) => field.key === "serviceFocus")!;
+  assert.ok(serviceFocus);
+  assert.equal(profileFieldRequired(serviceFocus, {}), false, "Historical specialisation text stays optional alongside controlled service selection");
   const rera = fields.find((field) => field.key === "reraNumber")!;
   assert.equal(profileFieldRequired(rera, { reraRegistered: false }), false);
   assert.equal(profileFieldRequired(rera, { reraRegistered: true }), true);
@@ -119,7 +121,7 @@ test("professional public cards read profile values without exposing the phone o
   assert.equal(values.serviceType, "Property Consultant");
   assert.equal(values.reraNumber, "EXAMPLE-RERA-123");
   assert.equal(values.approximateDistanceKm, 1.1);
-  assert.equal(values.contactPhoneMasked, "+120255XXXXX");
+  assert.equal(values.contactPhoneMasked, "+XXXXXXXX100");
   assert(!JSON.stringify(values).includes("+12025550100"));
   assert(!Object.hasOwn(values, "latitude"));
   assert(!Object.hasOwn(values, "longitude"));
@@ -127,8 +129,12 @@ test("professional public cards read profile values without exposing the phone o
     ...profile,
     verification: "NOT_SUBMITTED",
   });
-  assert.equal(unverified.hasPhone, false);
-  assert.equal(unverified.contactPhoneMasked, undefined);
+  assert.equal(unverified.verified, false);
+  assert.equal(unverified.hasPhone, true);
+  assert.equal(unverified.contactPhoneMasked, "+XXXXXXXX100");
+  assert(!JSON.stringify(unverified).includes("+12025550100"));
+  assert(!Object.hasOwn(unverified, "latitude"));
+  assert(!Object.hasOwn(unverified, "longitude"));
   assert.equal(
     professionalCardData({
       ...profile,

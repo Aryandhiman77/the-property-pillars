@@ -10,10 +10,8 @@ import {
 import { flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { unlocalizedPath } from "@the-property-pillar/contracts";
-import { Skeleton, LoadingRows } from "@/components/ui/loading-skeleton";
-import { ListingGridSkeleton } from "./listing-grid-skeleton";
-import { isDirectory } from "@/config/marketplace";
-import {LocationTitle} from "@/features/location/location-title";
+import {PageContentSkeleton} from "@/components/ui/page-skeleton";
+import {navigationSearchMatches} from "./directory-navigation";
 type Pending = { href: string; from: string };
 const NavigationContext = createContext<{
   pending: Pending | null;
@@ -43,9 +41,7 @@ export function MarketplaceNavigationProvider({
     if (
       current.pathname === target.pathname &&
       current.pathname + current.search !== pending.from &&
-      [...target.searchParams].every(
-        ([key, value]) => current.searchParams.get(key) === value,
-      )
+      navigationSearchMatches(current.searchParams,target.searchParams)
     )
       setPending(null);
   }, [pathname, children, pending]);
@@ -79,38 +75,7 @@ export function MarketplaceNavigationSkeleton({ href }: { href?: string }) {
     url.searchParams.get("postedBy") === "BUILDER"
       ? "Builder properties"
       : (titles[kind] ?? "Marketplace");
-  return (
-    <main
-      className="market-width market-navigation-skeleton"
-      data-market-navigation-loading
-      aria-busy="true"
-      aria-label={`Loading ${title.toLowerCase()}`}
-    >
-      <h1><LocationTitle title={kind==="properties"?"Properties":title} query={url.searchParams.toString()}/></h1>
-      {kind === "properties" && (
-        <div className="market-navigation-tabs" aria-hidden="true">
-          <span>Buy</span>
-          <span>Rent</span>
-          <span>Commercial</span>
-        </div>
-      )}
-      <div className="market-navigation-body"><aside className="market-navigation-filters" aria-hidden="true"><strong>Filters</strong>{Array.from({length:6},(_,index)=><Skeleton key={index}/>)}</aside><div>
-      <div className="market-navigation-search" aria-hidden="true">
-        <Skeleton />
-        <Skeleton />
-      </div>
-      <div className="market-navigation-toolbar" aria-hidden="true">
-        <Skeleton />
-        <Skeleton />
-      </div>
-      {kind === "builders" ? <ListingGridSkeleton kind="dealers" count={6}/> : isDirectory(kind) ? (
-        <ListingGridSkeleton kind={kind} count={6} />
-      ) : (
-        <LoadingRows label="Loading page" count={5} />
-      )}
-      </div></div>
-    </main>
-  );
+  return <PageContentSkeleton href={href??pathname} title={kind==="properties"?"Properties":title} navigation/>;
 }
 export function MarketplaceRouteContent({ children }: { children: ReactNode }) {
   const { pending } = useMarketplaceNavigation();

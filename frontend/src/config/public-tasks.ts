@@ -9,6 +9,7 @@ export const publicTasks = {
   "professionals/request": {collection: "serviceInquiries", title: "requestService", action: "Send service request", directory: "professionals"},
   "professionals/register": {collection: "serviceProfiles", title: "registerProfessional", action: "Submit professional profile", directory: "professionals"},
   "jobs/apply": {collection: "jobApplications", title: "applyJob", action: "Submit application", directory: "jobs"},
+  "jobs/post": {collection: "jobs", title: "postJob", action: "Save job", directory: "jobs"},
   "workers/register": {collection: "workerProfiles", title: "registerWorker", action: "Submit worker profile", directory: "workers"},
   "dealers/register": {collection: "dealerProfiles", title: "registerDealer", action: "Submit dealer profile", directory: "dealers"},
   "projects/new": {collection: "builderProjects", title: "submitProject", action: "Submit project", directory: "projects"},

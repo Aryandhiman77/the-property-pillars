@@ -23,6 +23,7 @@ import {
 } from "./service.js";
 import { name } from "./validation.js";
 import type { AuthSessionContext } from "../types/auth.js";
+import {publicProjectWhere} from "./public-visibility.js";
 
 const base = "/projects/:id/assets";
 const kinds = [
@@ -73,6 +74,7 @@ async function view(id: string, s?: AuthSessionContext) {
   const p = await prisma.builderProject.findFirst({
     where: { id, tenantId: s?.tenantId ?? env.PUBLIC_TENANT_ID },
     include: {
+      builderProfile:{select:{profile:{select:{userId:true}}}},
       workspace: {
         select: {
           ownerId: true,
@@ -86,13 +88,11 @@ async function view(id: string, s?: AuthSessionContext) {
   const privileged = Boolean(
     s &&
     (s.role === "ADMIN" ||
-      (s.role === "BUILDER" && p.workspace.ownerId === s.userId)),
+      (s.role === "BUILDER" && (p.workspace.ownerId === s.userId || p.builderProfile?.profile.userId === s.userId))),
   );
   if (
     !privileged &&
-    (p.publication !== "PUBLISHED" ||
-      !p.workspace.publicAt ||
-      p.workspace.tenant.isDemo)
+    !(await prisma.builderProject.count({where:{id,...publicProjectWhere(s?.tenantId ?? env.PUBLIC_TENANT_ID)}}))
   )
     throw missing();
   return privileged;

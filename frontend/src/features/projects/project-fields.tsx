@@ -3,6 +3,8 @@
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import {LocationCurrency} from "@/components/ui/location-currency";
 import {PriceAmountInput} from "@/components/ui/price-amount-input";
+import {FieldHelp} from "@/components/ui/field-help";
+import {projectFieldHelp} from "@/features/marketplace/form-field-guidance";
 import MuiButton from "@mui/material/Button";
 import { useId } from "react";
 import { MasterSelect, type Option } from "@/features/profiles/controls";
@@ -242,6 +244,7 @@ export function ProjectFields({
             <label htmlFor={id}>
               {f.label}
               {f.required ? " *" : ""}
+              {projectFieldHelp[f.key] && <FieldHelp label={f.label}>{projectFieldHelp[f.key]}</FieldHelp>}
             </label>
             {input}
             {err && (

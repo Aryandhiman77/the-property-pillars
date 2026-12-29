@@ -1,11 +1,15 @@
 "use client";
 
 import {LoadingRows} from "@/components/ui/loading-skeleton";
+import {FieldHelp} from "@/components/ui/field-help";
 
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 
-import {useEffect, useState, type FormEvent} from "react";
-import {LockKeyhole, MapPin, ArrowUpRight} from "lucide-react";
+import {useEffect, useId, useRef, useState, type FormEvent} from "react";
+import {LockKeyhole, LocateFixed, MapPin, ArrowUpRight} from "lucide-react";
+import {googleMapsCoordinates, googleMapsPinUrl, LocationAccuracyError, preciseLocation} from "@/features/location/precise-location";
+import {FreeWorkPinEditor, type WorkLocationPoint} from "@/features/profiles/free-work-pin-editor";
+import {GoogleWorkMap} from "@/features/profiles/google-work-map";
 import {ApiClientError, apiRequest} from "@/lib/api/client";
 import {Button} from "@/components/ui/button";
 import {PhoneInput, formPhone} from "@/components/ui/phone-input";
@@ -24,41 +28,86 @@ export function MapFrame({pin}: {pin: MapPinValue}) {
   return <iframe className={styles.frame} title="Property location map" src={src} referrerPolicy="no-referrer" loading="lazy" />;
 }
 
-export function MapPinInput({value, error, onChange}: {value: MapPinValue | null; error?: string; onChange: (pin: MapPinValue | null) => void}) {
+export function MapPinInput({value, error, onChange, label = "Property map", compact = false}: {value: MapPinValue | null; error?: string; onChange: (pin: MapPinValue | null) => void; label?: string; compact?: boolean}) {
   const [link, setLink] = useState(value?.sourceUrl ?? "");
   const [preview, setPreview] = useState<MapPinValue | null>(value);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [editing, setEditing] = useState<WorkLocationPoint | null>(null);
+  const locationRequest = useRef<AbortController | null>(null);
+  const request = useRef(0);
+  const linkId = useId();
+  useEffect(() => () => {request.current++;locationRequest.current?.abort();}, []);
   const latitude=value?.latitude, longitude=value?.longitude, sourceUrl=value?.sourceUrl;
   useEffect(()=>{
+    request.current++;
+    locationRequest.current?.abort();
+    setLocating(false);
+    setLoading(false);
+    setEditing(null);
     const pin=latitude!=null&&longitude!=null?{latitude,longitude,sourceUrl}:null;
     setPreview(pin);
     setLink(sourceUrl||(pin?"https://maps.google.com/?q="+pin.latitude+","+pin.longitude:""));
   },[latitude,longitude,sourceUrl]);
-  async function resolve() {
-    setLoading(true);
-    setMessage("");
+  async function locate() {
+    locationRequest.current?.abort();
+    const controller = new AbortController();locationRequest.current=controller;
+    const current = ++request.current;
+    setLocating(true);setMessage("");setEditing(null);
     try {
-      const pin = await apiRequest<MapPinValue>("/workspace/property-map/resolve", {method: "POST", body: {url: link}});
-      setPreview(pin);
-    } catch (failure) {setMessage(failure instanceof Error ? failure.message : "Could not read the map link.");}
-    finally {setLoading(false);}
+      const point=await preciseLocation({signal:controller.signal});
+      if (current !== request.current) return;
+      const pin = {latitude:point.latitude,longitude:point.longitude,sourceUrl:googleMapsPinUrl(point)};
+      setLink(pin.sourceUrl);setPreview(pin);setEditing(point);
+    } catch (failure) {
+      if (current !== request.current) return;
+      if (failure instanceof LocationAccuracyError) {
+        setEditing(failure.candidate);
+        setMessage("");
+      } else if (!controller.signal.aborted) setMessage(failure instanceof Error?failure.message:"Could not get your location. Try again or paste a map link.");
+    } finally {if(current===request.current)setLocating(false);}
+  }
+  async function resolve() {
+    const coordinates=googleMapsCoordinates(link);
+    if(coordinates){setPreview(coordinates);setEditing(coordinates);setMessage("");return;}
+    locationRequest.current?.abort();
+    const controller=new AbortController();locationRequest.current=controller;
+    const current=++request.current;
+    setLoading(true);
+    setMessage("");setEditing(null);
+    try {
+      const pin = await apiRequest<MapPinValue>("/workspace/property-map/resolve", {method: "POST", body: {url: link},signal:controller.signal});
+      if(current===request.current){setPreview(pin);setEditing(pin);}
+    } catch {if(current===request.current&&!controller.signal.aborted)setMessage("Could not open this map link. Paste a pin link with coordinates or use your location.");}
+    finally {if(current===request.current)setLoading(false);}
+  }
+  function selectPin(point:WorkLocationPoint) {
+    const pin={latitude:point.latitude,longitude:point.longitude,sourceUrl:googleMapsPinUrl(point)};
+    setLink(pin.sourceUrl);setPreview(pin);setEditing(null);setMessage("");onChange(pin);
+  }
+  function cancelEdit() {
+    setEditing(null);setPreview(value);setLink(value?.sourceUrl||(value?googleMapsPinUrl(value):""));setMessage("");
   }
   function confirm() {
     if(!preview){setMessage("Preview a valid Maps link first.");return;}
     onChange(preview); setMessage("");
   }
+  function finishLink() {
+    if(!compact||loading||locating)return;
+    if(!link.trim()){setPreview(null);setEditing(null);setMessage("");if(value)onChange(null);return;}
+    if(link!==value?.sourceUrl)void resolve();
+  }
   return <fieldset className={styles.pinInput}>
-    <legend>Property map</legend>
-    <small>A saved map pin helps locate nearby places for this listing.</small>
-    <label>Map link<MaterialInput type="url" value={link} placeholder="Google Maps or OpenStreetMap pin link" onChange={(event) => {setLink(event.target.value); setPreview(null);}} /></label>
-    <Button type="button" variant="outline" disabled={!link.trim() || loading} onClick={() => void resolve()}>{loading ? "Finding pin…" : "Preview link pin"}</Button>
-    <div className={styles.actions}>
-      <Button type="button" variant="outline" disabled={loading||!preview} onClick={confirm}>Use this pin</Button>
+    <legend>{label} <FieldHelp label={label}>“Use my location” waits for a fresh accurate reading, using the same system as profile addresses. Check the map and tap the correct spot or drag the pin, then choose “Use this location”. A rough device reading is only a starting point for manual adjustment. Changing address text does not move the saved pin.</FieldHelp></legend>
+    <div className={styles.linkField}><label htmlFor={linkId}><span>Map link <FieldHelp label="Map link">Paste a Google Maps or OpenStreetMap pin link, or choose “Use my location” to generate a Google Maps link. {compact?"Leave the field or press Enter to open the pin.":"Choose Preview link pin to open it."} Adjust the marker if needed and choose “Use this location” to confirm it.</FieldHelp></span></label><MaterialInput id={linkId} type="url" value={link} disabled={loading||locating} placeholder="Google Maps or OpenStreetMap pin link" onBlur={event=>{if(!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('[data-device-locate]')))finishLink();}} onKeyDown={event=>{if(compact&&event.key==="Enter"){event.preventDefault();finishLink();}}} onChange={(event) => {request.current++;locationRequest.current?.abort();setLink(event.target.value);setPreview(null);setEditing(null);}} endAdornment={<button data-device-locate className={styles.locateButton} type="button" disabled={loading||locating} onClick={()=>void locate()}><LocateFixed size={18} aria-hidden="true"/>{locating?"Locating…":"Use my location"}</button>} /></div>
+    {!compact&&<Button type="button" variant="outline" disabled={!link.trim() || loading||locating} onClick={() => void resolve()}>{loading ? "Finding pin…" : "Preview link pin"}</Button>}
+    {!compact&&<div className={styles.actions}>
+      {!editing && <Button type="button" variant="outline" disabled={loading||locating||!preview} onClick={confirm}>Use this pin</Button>}
       {value && <Button type="button" variant="outline" onClick={() => {onChange(null); setPreview(null); setLink("");}}>Remove pin</Button>}
-    </div>
+    </div>}
     {(message || error) && <small className={styles.error} role="alert">{message || error}</small>}
-    {preview && <MapFrame pin={preview} />}
+    {editing ? <FreeWorkPinEditor key={`${editing.latitude},${editing.longitude},${editing.accuracy}`} label={label} point={editing} showAccuracy={false} onSelect={selectPin} onClose={cancelEdit}/> : preview && <GoogleWorkMap label={label} showTitle={!compact} point={preview} onEdit={()=>setEditing(preview)}/>}
     {value && <small>Map location saved.</small>}
   </fieldset>;
 }

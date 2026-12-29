@@ -16,7 +16,7 @@ import {
   ChevronDown,
   Table2,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useNow, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import {
   LocationCurrency,
@@ -35,9 +35,9 @@ import { BankOfferComparison } from "./bank-offer-comparison";
 import { LoanEligibility } from "./loan-eligibility";
 import {
   homeLoanOffers,
-  offerExpired,
-  ratesReviewedOn,
+  loanQuoteStatus,
 } from "@/config/home-loan-rates";
+import {LoanQuoteSource} from "./loan-quote-source";
 import Image from "next/image";
 import Link from "next/link";
 import { localePrefix } from "@the-property-pillar/contracts";
@@ -106,6 +106,7 @@ export function LoanCalculator({
   showBankOffers?: boolean;
 }) {
   const t = useTranslations("Site");
+  const now = useNow({updateInterval: 60_000});
   const mobile=useMediaQuery("(max-width:680px)");
   const homepage=homePage||mobile;
   const id = useId();
@@ -452,10 +453,10 @@ export function LoanCalculator({
                 View all <ArrowRight size={14} />
               </Link>
             </header>
-            <small>Indicative rates - reviewed {ratesReviewedOn}</small>
+            <small>Recently checked indicative quotes. Borrower conditions apply.</small>
             <div>
               {homeLoanOffers
-                .filter((bank) => !offerExpired(bank.validThrough, new Date()))
+                .filter((bank) => loanQuoteStatus(bank, now) === "checked")
                 .slice(0, 6)
                 .map((bank) => (
                   <article key={bank.name}>
@@ -476,6 +477,8 @@ export function LoanCalculator({
                       )}
                       /mo
                     </small>
+                    <small>{bank.terms}</small>
+                    <LoanQuoteSource quote={bank} now={now} href={bank.rateUrl} label="Rate sheet" showMetadata={false} />
                     <a href={bank.applyUrl}>Apply</a>
                   </article>
                 ))}

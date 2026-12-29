@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
+import {FormContentSkeleton} from "@/components/ui/content-skeleton";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {canApplyForJobs,localePrefix,normalizeContactPhone} from "@the-property-pillar/contracts";
@@ -50,7 +51,7 @@ export function JobApplication({locale,jobId}:{locale:string;jobId?:string}) {
  }
  return <section className={styles.page} aria-labelledby="job-apply-title">
   <h1 id="job-apply-title">Apply for this job</h1>
-  {!jobId?<p>Select a job first. <Link href={localePrefix(locale)+"/jobs"}>Browse jobs</Link></p>:job.error?<p role="alert">This job could not be loaded. Please try again.</p>:!job.data?<p role="status">Loading job…</p>:!listing?<p role="status">This job is no longer available.</p>:listing.data.acceptingApplications===false?<p role="status">Applications have closed for this job.</p>:session&&!allowed?<p role="status">Job applications are unavailable for skilled worker accounts.</p>:<>
+  {!jobId?<p>Select a job first. <Link href={localePrefix(locale)+"/jobs"}>Browse jobs</Link></p>:job.error?<p role="alert">This job could not be loaded. Please try again.</p>:!job.data?<FormContentSkeleton compact/>:!listing?<p role="status">This job is no longer available.</p>:listing.data.acceptingApplications===false?<p role="status">Applications have closed for this job.</p>:session&&!allowed?<p role="status">Job applications are unavailable for skilled worker accounts.</p>:<>
    <p className={styles.jobTitle}>{listing.title}</p>
    {!session&&auth?.state!=="loading"&&<p><Link href={loginHref(locale,pathname+(typeof window==="undefined"?"":window.location.search))}>Sign in to upload your résumé and apply</Link></p>}
    <form onSubmit={submit} noValidate className={styles.form} aria-label="Job application">

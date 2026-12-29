@@ -112,6 +112,24 @@ const additionalCategories: Record<AppLocale, {townhouse: string; builderFloor: 
   bn: {townhouse: "টাউনহাউস", builderFloor: "বিল্ডার ফ্লোর", commercial: "বাণিজ্যিক জায়গা"},
 };
 
+const budgetPropertyLabels:Record<AppLocale,readonly [string,string,string]>={
+ en:["Affordable properties","Mid-segment properties","Luxury properties"],
+ es:["Propiedades asequibles","Propiedades de gama media","Propiedades de lujo"],
+ fr:["Biens abordables","Biens de gamme moyenne","Biens de prestige"],
+ de:["Preiswerte Immobilien","Immobilien der Mittelklasse","Luxusimmobilien"],
+ pt:["Imóveis acessíveis","Imóveis de gama média","Imóveis de luxo"],
+ zh:["经济型房产","中档房产","高端房产"],ja:["手頃な物件","中価格帯の物件","高級物件"],
+ hi:["किफ़ायती संपत्तियाँ","मध्यम बजट की संपत्तियाँ","लक्ज़री संपत्तियाँ"],
+ pa:["ਕਿਫ਼ਾਇਤੀ ਜਾਇਦਾਦਾਂ","ਦਰਮਿਆਨੇ ਬਜਟ ਦੀਆਂ ਜਾਇਦਾਦਾਂ","ਲਗਜ਼ਰੀ ਜਾਇਦਾਦਾਂ"],
+ bn:["সাশ্রয়ী সম্পত্তি","মাঝারি বাজেটের সম্পত্তি","বিলাসবহুল সম্পত্তি"],
+ gu:["પરવડે તેવી મિલકતો","મધ્યમ બજેટની મિલકતો","વૈભવી મિલકતો"],
+ mr:["परवडणाऱ्या मालमत्ता","मध्यम बजेटमधील मालमत्ता","आलिशान मालमत्ता"],
+ ta:["மலிவு விலை சொத்துகள்","நடுத்தர விலை சொத்துகள்","ஆடம்பர சொத்துகள்"],
+ te:["అందుబాటు ధర ఆస్తులు","మధ్యస్థ ధర ఆస్తులు","విలాసవంతమైన ఆస్తులు"],
+ kn:["ಕೈಗೆಟುಕುವ ಆಸ್ತಿಗಳು","ಮಧ್ಯಮ ಬೆಲೆಯ ಆಸ್ತಿಗಳು","ಐಷಾರಾಮಿ ಆಸ್ತಿಗಳು"],
+ ar:["عقارات اقتصادية","عقارات متوسطة السعر","عقارات فاخرة"],
+};
 export function homeDiscoveryLabels(locale: AppLocale) {
-  return {...Object.fromEntries(keys.map((key, index) => [key, labels[locale][index]])), ...additionalCategories[locale]};
+  const [affordable,mid,luxury]=budgetPropertyLabels[locale];
+  return {...Object.fromEntries(keys.map((key, index) => [key, labels[locale][index]])), ...additionalCategories[locale],affordable,mid,luxury};
 }

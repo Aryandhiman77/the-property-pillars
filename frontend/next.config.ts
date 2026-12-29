@@ -33,7 +33,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   reactStrictMode: true,
   // A 40-file gallery is reviewed in pairs before the API commits a public submission.
-  experimental: {proxyTimeout: 10 * 60 * 1000},
+  experimental: {
+    proxyTimeout: 10 * 60 * 1000,
+    ...(process.env.NODE_ENV === "development" ? {extensionAlias: {".js": [".ts", ".tsx", ".js"]}} : {}),
+  },
   async rewrites() {
     const target = (
       process.env.API_PROXY_TARGET ?? "http://127.0.0.1:4000"

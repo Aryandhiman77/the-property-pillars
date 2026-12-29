@@ -12,6 +12,7 @@ import {asyncHandler} from "../utils/async-handler.js";
 import {collectionConfigs, type CollectionKey} from "../workspace/config.js";
 import {workspacePrisma} from "../workspace/db.js";
 import {projectFileReference} from "../projects/media-reference.js";
+import {publicProjectWhere} from "../projects/public-visibility.js";
 import {imageOwner, imageReferenceWhere, isImagePurpose, uploadDirectory, uploadName, workspaceImageFields} from "./images.js";
 import {mediaLimits, processImage, processVideo, reserveVideo, writeUpload} from "./media-processing.js";
 
@@ -32,7 +33,7 @@ uploadsRouter.get("/:filename", asyncHandler(async (request, response, next) => 
   const ownsFile = Boolean(session && owner?.userId === session.userId);
   if (!ownsFile) {
     const candidateCollections = Object.keys(workspaceImageFields) as CollectionKey[];
-    const projectReference = owner?.purpose.startsWith("builderProjects:") && await workspacePrisma.builderProject.findFirst({where:{tenantId,...projectFileReference(url),...(session?.role==="ADMIN"?{}:{publication:"PUBLISHED",workspace:{status:"PUBLISHED",publicAt:{not:null},tenant:{isDemo:false}}})},select:{id:true}});
+    const projectReference = owner?.purpose.startsWith("builderProjects:") && await workspacePrisma.builderProject.findFirst({where:{AND:[{tenantId},projectFileReference(url),...(session?.role==="ADMIN"?[]:[publicProjectWhere(tenantId)])]},select:{id:true}});
     const visibleReference = projectReference || await workspacePrisma.workspaceItem.findFirst({
       where: {tenantId, OR: candidateCollections.map((collection) => {
         const config = collectionConfigs[collection];
@@ -41,7 +42,7 @@ uploadsRouter.get("/:filename", asyncHandler(async (request, response, next) => 
           AND: [
             {OR: imageReferenceWhere(collection, url)},
             {OR: [
-              {status: {in: [...(config.publicStatuses ?? [])]}, publicAt: {not: null}, ...(session ? {} : {tenant: {isDemo: false}})},
+              {status: {in: [...(config.publicStatuses ?? [])]}, publicAt: {not: null}, ...(session ? {} : {tenant: {isDemo: false}}),...(collection==="builderProjects"?{builderProject:{is:publicProjectWhere(tenantId)}}:{})},
               ...(session ? [session.role === "ADMIN" ? {} : {ownerId: session.userId}] : []),
             ]},
           ],

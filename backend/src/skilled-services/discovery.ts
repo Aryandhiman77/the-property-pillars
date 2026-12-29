@@ -1,6 +1,8 @@
+import {catalogueRows,catalogueSearchValues} from "../profiles/catalogue.js";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import {normalizeLocationSearchInput} from "@the-property-pillar/contracts";
+import {normalizeLocationSearchInput,workerTradeGroups,workerTradeGroup,workerRateBases,workerRates} from "@the-property-pillar/contracts";
+import {ApiError} from "../utils/api-error.js";
 import { prisma as db } from "../database/prisma.js";
 import {
   findDeliveryCities,
@@ -8,8 +10,8 @@ import {
 } from "../locations/delivery-cities.js";
 import { publicBusinessProfiles } from "../profiles/public.js";
 import {placeQuery} from "../workspace/search-filters.js";
-import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch,defaultDiscoveryPlaces} from "../workspace/discovery-order.js";
+import {discoveryCityNames,discoveryPlaceNames} from "../locations/discovery-names.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces,discoveryPreferenceShape} from "../workspace/discovery-order.js";
 
 export function publicWorkerArea(
   city: unknown,
@@ -25,9 +27,12 @@ export function publicWorkerArea(
   return match ? getDeliveryCityCentre(match.id) : undefined;
 }
 export const workerDiscoveryQuery = z.preprocess(input=>normalizeLocationSearchInput(input,"workers"),z.object({
+  ...discoveryPreferenceShape,
   place: placeQuery,
   q: z.string().trim().max(160).default(""),
-  trade: z.string().trim().max(150).optional(),
+  trade: z.preprocess(value=>(value===undefined?[]:Array.isArray(value)?value:[value]).filter(entry=>entry!==""),z.array(z.string().trim().min(1).max(150)).max(60)),
+  tradeGroup:z.enum(workerTradeGroups.map(group=>group.code) as [string,...string[]]).optional(),
+  rateBasis:z.enum(workerRateBases).optional(),
   city: z.string().trim().max(120).optional(),
   location: z.string().trim().max(120).optional(),
   nearCity: z.string().trim().max(120).optional(),
@@ -66,7 +71,12 @@ export const workerDiscoveryQuery = z.preprocess(input=>normalizeLocationSearchI
 export async function discoverWorkers(
   tenantId: string,
   q: z.infer<typeof workerDiscoveryQuery>,
+  transaction?:Prisma.TransactionClient,
 ) {
+  const database=transaction??db;
+  const compare=q.rateBasis||q.minPrice!=null||q.maxPrice!=null||q.sort.startsWith("price-");
+  if(compare&&(!q.currency||!q.rateBasis))throw new ApiError(422,"WORKER_RATE_BASIS_REQUIRED","Choose a currency and rate basis before comparing service rates.",{rateBasis:["Select Hourly, Daily, Weekly, Per Job, Contract or Service."]});
+  if(q.minPrice!=null&&q.maxPrice!=null&&q.minPrice>q.maxPrice)throw new ApiError(422,"INVALID_WORKER_RATE","Maximum service rate must be at least the minimum.");
   if(!q.place.length)q={...q,place:defaultDiscoveryPlaces(q)};
   const explicitCity=q.location||q.city;
   const usePreference=!hasDiscoverySearch(q);
@@ -88,16 +98,16 @@ export async function discoverWorkers(
       filters.push(Prisma.sql`w."ownerId" NOT IN (${Prisma.join(excluded)})`);
   }
   if (q.item) filters.push(Prisma.sql`w.id=${q.item}`);
-  if (q.q)
-    filters.push(
-      Prisma.sql`concat_ws(' ',u."fullName",w.description,w.data->>'trade',w.data->>'skillLevel',w.data->>'city',w.data->>'state',w.data->>'locality') ILIKE ${"%" + q.q + "%"}`,
-    );
-  if (q.trade) filters.push(Prisma.sql`w.data->>'trade' ILIKE ${q.trade}`);
+  else filters.push(Prisma.sql`w.id=(SELECT canonical.id FROM "WorkspaceItem" canonical WHERE canonical."tenantId"=w."tenantId" AND canonical."ownerId"=w."ownerId" AND canonical.collection='WORKER_PROFILES' AND canonical.status IN ('AVAILABLE','BUSY') AND canonical."publicAt" IS NOT NULL ORDER BY canonical."createdAt" ASC,canonical.id ASC LIMIT 1)`);
+  if (q.q){const terms=await catalogueSearchValues(tenantId,"TRADE",[q.q],database);filters.push(Prisma.sql`(concat_ws(' ',u."fullName",w.description,w.data->>'trade',w.data->>'skillLevel',w.data->>'city',w.data->>'state',w.data->>'locality') ILIKE ${"%" + q.q + "%"} OR EXISTS(SELECT 1 FROM "ProfileChoice" pc JOIN "MasterItem" m ON m.id=pc."masterId" AND m."tenantId"=w."tenantId" AND m.kind='TRADE' WHERE pc."profileId"=d.id AND pc.field IN ('trade','additionalTrades') AND (m.name ILIKE ${"%"+q.q+"%"} OR m.code IN (${Prisma.join(terms)}) OR m.name IN (${Prisma.join(terms)}))))`);}
+  let selectedTrades=q.trade;
+  if(q.tradeGroup){const rows=await catalogueRows(tenantId,["TRADE"],{includeInactive:true},database);const groupRows=rows.filter(row=>workerTradeGroup(row.code)?.code===q.tradeGroup);const chosen=q.trade.length?await catalogueSearchValues(tenantId,"TRADE",q.trade,database):null;selectedTrades=groupRows.filter(row=>!chosen||[row.id,row.code,row.name,...row.aliases].some(value=>chosen.some(term=>term.toLowerCase()===value.toLowerCase()))).map(row=>row.id);if(!selectedTrades.length)filters.push(Prisma.sql`false`);}
+  if (selectedTrades.length){const values=await catalogueSearchValues(tenantId,"TRADE",selectedTrades,database);const terms=Prisma.join(values.map(value=>value.toLowerCase()));filters.push(Prisma.sql`(lower(w.data->>'trade') IN (${terms}) OR EXISTS(SELECT 1 FROM "ProfileChoice" pc JOIN "MasterItem" m ON m.id=pc."masterId" AND m."tenantId"=w."tenantId" AND m.kind='TRADE' WHERE pc."profileId"=d.id AND pc.field IN ('trade','additionalTrades') AND (lower(m.id) IN (${terms}) OR lower(m.code) IN (${terms}) OR lower(m.name) IN (${terms}))))`);}
   if (q.country) filters.push(Prisma.sql`w.data->>'countryCode'=${q.country}`);
   if (!q.item && q.place.length) filters.push(Prisma.sql`(${Prisma.join(q.place.map(p=>Prisma.sql`(
     ${p.country?Prisma.sql`coalesce(w.data->>'countryCode','IN')=${p.country} AND`:Prisma.empty}
     ${p.kind==="city"&&p.context?Prisma.sql`(nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${p.context})) AND`:Prisma.empty}
-    ${p.kind==="state"?Prisma.sql`lower(w.data->>'state')=lower(${p.value})`:p.kind==="locality"?Prisma.sql`lower(w.data->>'locality')=lower(${p.value})`:Prisma.sql`(lower(w.data->>'city') IN (${Prisma.join(discoveryCityNames(p.value,p.country,p.context).map(name=>name.toLowerCase()))}) OR lower(w.data->>'county')=lower(${p.value}) OR
+    ${p.kind==="state"?Prisma.sql`lower(w.data->>'state')=lower(${p.value})`:p.kind==="locality"?Prisma.sql`lower(w.data->>'locality')=lower(${p.value})`:Prisma.sql`(lower(w.data->>'city') IN (${Prisma.join(discoveryPlaceNames(p).map(name=>name.toLowerCase()))}) OR lower(w.data->>'county')=lower(${p.value}) OR
       EXISTS(SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(w.data->'serviceAreas')='array' THEN w.data->'serviceAreas' ELSE '[]'::jsonb END) area WHERE lower(area)=lower(${p.value})))`})`)," OR ")})`);
   if (explicitCity)
     filters.push(
@@ -108,10 +118,12 @@ export async function discoverWorkers(
     filters.push(Prisma.sql`p."yearsExperience">=${q.experience}`);
   if (q.rating != null)
     filters.push(Prisma.sql`coalesce(r.rating,0)>=${q.rating}`);
-  if (q.minPrice != null) filters.push(Prisma.sql`p.rate>=${q.minPrice}`);
-  if (q.maxPrice != null) filters.push(Prisma.sql`p.rate<=${q.maxPrice}`);
-  if (q.currency) filters.push(Prisma.sql`p.currency=${q.currency}`);
-  const busy = Prisma.sql`EXISTS(SELECT 1 FROM "SkilledWorkerService" s WHERE s."tenantId"=w."tenantId" AND s."workerId"=u.id AND s.status IN ('ACCEPTED','EN_ROUTE','ARRIVED'))`;
+  const quotedRate=q.rateBasis?Prisma.sql`coalesce(CASE WHEN p."rateType"=${q.rateBasis} AND p.rate>0 ${q.currency?Prisma.sql`AND p.currency=${q.currency}`:Prisma.empty} THEN p.rate END,(SELECT CASE WHEN jsonb_typeof(charge->'amount')='number' THEN (charge->>'amount')::float8 END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.rates)='array' THEN p.rates ELSE '[]'::jsonb END) charge WHERE charge->>'basis'=${q.rateBasis} AND CASE WHEN jsonb_typeof(charge->'amount')='number' THEN (charge->>'amount')::float8 END>0 ${q.currency?Prisma.sql`AND charge->>'currency'=${q.currency}`:Prisma.empty} LIMIT 1))`:Prisma.sql`p.rate`;
+  if(q.rateBasis)filters.push(Prisma.sql`${quotedRate} IS NOT NULL`);
+  if (q.minPrice != null) filters.push(Prisma.sql`${quotedRate}>=${q.minPrice}`);
+  if (q.maxPrice != null) filters.push(Prisma.sql`${quotedRate}<=${q.maxPrice}`);
+  if (q.currency&&!q.rateBasis) filters.push(Prisma.sql`p.currency=${q.currency}`);
+  const busy = Prisma.sql`(coalesce(p."availabilityPreference",'Available Now')='Busy' OR EXISTS(SELECT 1 FROM "SkilledWorkerService" s WHERE s."tenantId"=w."tenantId" AND s."workerId"=u.id AND s.status IN ('ACCEPTED','EN_ROUTE','ARRIVED')))`;
   if (q.availability)
     filters.push(q.availability === "BUSY" ? busy : Prisma.sql`NOT (${busy})`);
   const relevance = q.q
@@ -119,7 +131,7 @@ export async function discoverWorkers(
     : Prisma.sql`0`;
   const preferred=usePreference?[...new Set([q.nearCity,q.nearCounty].filter((name):name is string=>Boolean(name)).flatMap(name=>discoveryCityNames(name,q.nearCountry,q.nearState)))]:[];
   const region=preferred.length?Prisma.sql`CASE WHEN lower(w.data->>'city') IN (${Prisma.join(preferred.map(name=>name.toLowerCase()))}) ${q.nearCountry?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${q.nearCountry}`:Prisma.empty} ${q.nearState?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${q.nearState}))`:Prisma.empty} THEN 0 ELSE 1 END`:Prisma.sql`0`;
-  const base = Prisma.sql`SELECT ${relevance} AS relevance,p.travel,w.id,w.title,w.description,w.data,u.id AS "workerId",u."profileLogoUrl" AS photo,u.phone,${distance} AS distance,${busy} AS busy,p.rate,coalesce(r.rating,0) AS rating,p."yearsExperience",w."createdAt",${region} AS region FROM "WorkspaceItem" w JOIN "User" u ON u.id=w."ownerId" JOIN "DomainProfile" d ON d."userId"=u.id AND d.role='BLUE_COLLAR_WORKER' JOIN "WorkerProfile" p ON p."profileId"=d.id LEFT JOIN LATERAL (SELECT avg(stars)::float8 AS rating FROM "AdvertiserReview" WHERE "tenantId"=w."tenantId" AND "advertiserId"=u.id AND "hiddenAt" IS NULL) r ON true WHERE ${Prisma.join(filters, " AND ")}`;
+  const base = Prisma.sql`SELECT ${relevance} AS relevance,p.travel,w.id,w.title,w.description,w.data,u.id AS "workerId",u."profileLogoUrl" AS photo,u.phone,${distance} AS distance,${busy} AS busy,${quotedRate} AS rate,p.currency,p."rateType",p.rates,p."workerType",p."teamSize",p."availabilityPreference" AS availability,p.radius,(SELECT pc."masterId" FROM "ProfileChoice" pc WHERE pc."profileId"=d.id AND pc.field='trade' LIMIT 1) AS "tradeId",coalesce(r.rating,0) AS rating,p."yearsExperience",w."createdAt",${region} AS region FROM "WorkspaceItem" w JOIN "User" u ON u.id=w."ownerId" JOIN "DomainProfile" d ON d."userId"=u.id AND d.role='BLUE_COLLAR_WORKER' JOIN "WorkerProfile" p ON p."profileId"=d.id LEFT JOIN LATERAL (SELECT avg(stars)::float8 AS rating FROM "AdvertiserReview" WHERE "tenantId"=w."tenantId" AND "advertiserId"=u.id AND "hiddenAt" IS NULL) r ON true WHERE ${Prisma.join(filters, " AND ")}`;
   const radius =
     q.radius != null ? Prisma.sql`distance<=${q.radius}` : Prisma.sql`true`;
   const sort = ["price-asc", "price-low"].includes(q.sort)
@@ -141,15 +153,17 @@ export async function discoverWorkers(
     phone: string | null;
     distance: number | null;
     busy: boolean;
+    rate:number|null;currency:string|null;rateType:string|null;rates:Prisma.JsonValue;workerType:string|null;teamSize:number|null;availability:string|null;radius:number|null;tradeId:string|null;
   };
-  const [rows, total] = await db.$transaction([
-    db.$queryRaw<Row[]>(
+  const queries=[
+    database.$queryRaw<Row[]>(
       Prisma.sql`SELECT * FROM (${base}) candidates WHERE ${radius} ORDER BY ${sort},id LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
     ),
-    db.$queryRaw<{ count: bigint }[]>(
+    database.$queryRaw<{ count: bigint }[]>(
       Prisma.sql`SELECT count(*) FROM (${base}) candidates WHERE ${radius}`,
     ),
-  ]);
+  ] as const;
+  const [rows,total]=transaction?await Promise.all(queries):await db.$transaction([...queries]);
   const businesses = await publicBusinessProfiles(
     tenantId,
     "workerProfiles",
@@ -181,6 +195,8 @@ export async function discoverWorkers(
             .map((key) => [key, row.data[key]]),
         ),
         advertiserId: row.workerId,
+        tradeId:row.tradeId,workerType:row.workerType,teamSize:row.workerType==='Team'?row.teamSize:null,rates:workerRates(row.rates),availability:row.busy?'Busy':row.availability||'Available Now',radius:row.radius,
+        dailyRate:row.rate,currency:q.rateBasis&&q.currency?q.currency:row.currency,rateType:q.rateBasis??row.rateType,
         availableNow: !row.busy,
         profileLogoUrl: row.photo,
         hasPhone: Boolean(row.phone) && row.data.publicContactConsent !== false,

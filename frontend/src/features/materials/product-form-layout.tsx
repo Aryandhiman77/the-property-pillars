@@ -29,7 +29,7 @@ export function ProductFormLayout({title, description, catalogue, publication, f
     </div>
     <section className={styles.delivery} aria-labelledby="material-delivery-heading">
       <header className={styles.sectionHeading}><Truck size={26} aria-hidden="true"/><div><h2 id="material-delivery-heading">Availability &amp; delivery details</h2><p>Share stock and delivery information to help buyers plan better.</p></div></header>
-      <div className={styles.deliveryGrid}>{field("availabilityStatus")}{field("deliveryAvailable")}{field("deliveryRadiusKm")}
+      <div className={styles.deliveryGrid}>{field("availabilityStatus")}<div className={styles.deliveryToggle}>{field("deliveryAvailable")}</div>{field("deliveryRadiusKm")}
         <div className={styles.contact}>{field("photoEnquiryPhone")}</div>
       </div>
     </section>

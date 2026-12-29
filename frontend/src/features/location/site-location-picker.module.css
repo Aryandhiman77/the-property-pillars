@@ -2,3 +2,4 @@
 .locate{font-family:inherit;font-size:14px;font-weight:600;line-height:1.4}@media(max-width:900px){.panel{position:fixed!important;inset:64px 12px auto!important;width:calc(100vw - 24px)!important;max-width:none}}
 .panel.panel{z-index:60;inset-inline:0 auto;min-width:0;max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain}
 @media(max-width:900px){.panel.panel{max-height:calc(100dvh - 76px)}}
+.panel header button,.field>button{min-width:44px;min-height:44px;box-sizing:border-box}.locate{min-height:44px}.options button{min-height:44px;overflow-wrap:anywhere}.options button[data-active],.options button:focus-visible{background:#edf7f5;outline:2px solid #158477;outline-offset:-2px}.panel button:focus-visible{outline:2px solid #158477;outline-offset:-2px}@media(max-width:900px){.field input{font-size:16px}}

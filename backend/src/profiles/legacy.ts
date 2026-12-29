@@ -6,6 +6,7 @@ import {
 } from "../locations/delivery-cities.js";
 import { prisma } from "../database/prisma.js";
 import { ensureCatalog, masterCode, masterSeed } from "./masters.js";
+import {catalogueSelection} from "./catalogue.js";
 
 const sources = {
   DEALER: "DEALER_PROFILES",
@@ -89,14 +90,7 @@ async function mapSource(
         ? "trade"
         : "";
   if (typeField && typeof d[typeField] === "string") {
-    const item = await tx.masterItem.findFirst({
-      where: {
-        tenantId,
-        kind: typeField === "trade" ? "TRADE" : "PROFESSIONAL_CATEGORY",
-        name: { equals: d[typeField], mode: "insensitive" },
-        active: true,
-      },
-    });
+    const item = await catalogueSelection(tenantId,typeField === "trade" ? "TRADE" : "PROFESSIONAL_CATEGORY",String(d[typeField]),{},tx);
     if (item) {
       await link(typeField === "trade" ? "trade" : "category", item.id);
       mapped.add(typeField);

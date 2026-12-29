@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import {test} from "node:test";
+import {test,type TestContext} from "node:test";
 import {prisma} from "../src/database/prisma.js";
 import {publicBuilderCardDetails, publicDealerCardDetails} from "../src/profiles/dealer-cards.js";
 
+function stubRatings(t:TestContext){
+  const original=prisma.advertiserReview.groupBy;
+  Object.assign(prisma.advertiserReview,{groupBy:async()=>[]});
+  t.after(()=>{Object.assign(prisma.advertiserReview,{groupBy:original});});
+}
+
 test("dealer cards use public profile covers and published listing counts, without exposing contacts",async t=>{
+  stubRatings(t);
   const queries:any[]=[];
   function stub(target:any,key:string,replacement:any){const original=target[key];target[key]=replacement;t.after(()=>{target[key]=original;});}
   stub(prisma.domainProfile,"findMany",async(query:any)=>{
@@ -29,6 +36,7 @@ test("dealer cards use public profile covers and published listing counts, witho
 });
 
 test("builder cards use account cover, brand, operating cities and published transaction counts",async t=>{
+  stubRatings(t);
   const find=prisma.domainProfile.findMany,query=prisma.$queryRaw;
   t.after(()=>{prisma.domainProfile.findMany=find;prisma.$queryRaw=query;});
   prisma.domainProfile.findMany=(async(input:any)=>{
@@ -43,6 +51,7 @@ test("builder cards use account cover, brand, operating cities and published tra
 });
 
 test("cards use actual published imagery and locations when profile cover and served areas are missing",async t=>{
+  stubRatings(t);
   const find=prisma.domainProfile.findMany,query=prisma.$queryRaw;
   t.after(()=>{prisma.domainProfile.findMany=find;prisma.$queryRaw=query;});
   prisma.domainProfile.findMany=(async()=>[{userId:"dealer-a",files:[],dealerProfile:{agencyName:"City Realty",whatsapp:"+91 98765 40123"}}]) as any;
@@ -54,6 +63,7 @@ test("cards use actual published imagery and locations when profile cover and se
 });
 
 test("featured contact capabilities match actual channels without exposing private numbers",async t=>{
+  stubRatings(t);
   const find=prisma.domainProfile.findMany,query=prisma.$queryRaw,profile=prisma.domainProfile.findFirst,business=prisma.workspaceItem.findFirst;
   t.after(()=>{prisma.domainProfile.findMany=find;prisma.$queryRaw=query;prisma.domainProfile.findFirst=profile;prisma.workspaceItem.findFirst=business;});
   prisma.domainProfile.findMany=(async()=>[]) as any;

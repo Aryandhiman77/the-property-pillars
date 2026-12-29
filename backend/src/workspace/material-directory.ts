@@ -1,11 +1,13 @@
+import {catalogueRows} from "../profiles/catalogue.js";
+import {catalogueMatches,materialBrowseGroupCodes} from "@the-property-pillar/contracts";
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
-import {materialAvailability,materialPricingTypes,materialCategories,materialOptionValue,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
+import {materialAvailability,materialPricingTypes,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import {workspacePrisma as db} from "./db.js";
 import {collectionConfigs} from "./config.js";
 import {placeQuery} from "./search-filters.js";
-import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch,defaultDiscoveryPlaces} from "./discovery-order.js";
+import {discoveryCityNames,discoveryPlaceNames} from "../locations/discovery-names.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces,discoveryPreferenceShape} from "./discovery-order.js";
 
 const name=z.string().trim().min(1).max(160);
 const multiple=<T extends z.ZodTypeAny>(item:T)=>z.preprocess(value=>value===undefined?[]:Array.isArray(value)?value:[value],z.array(item).max(60));
@@ -15,10 +17,11 @@ const specification=z.string().max(500).transform((value,ctx)=>{
 });
 const amount=z.coerce.number().finite().min(0).max(1e15).optional();
 export const materialSearchQuery=z.preprocess(input=>normalizeLocationSearchInput(input,"materials"),z.object({
-  q:z.string().trim().max(120).optional(),category:name.transform(value=>materialOptionValue(materialCategories,value)||value).optional(),brand:name.optional(),availability:name.optional(),
+  ...discoveryPreferenceShape,
+  q:z.string().trim().max(120).optional(),category:name.optional(),materialGroup:z.enum(materialBrowseGroupCodes).optional(),brand:name.optional(),availability:name.optional(),
   country:z.string().regex(/^[A-Z]{2}$/).optional(),location:name.optional(),city:name.optional(),advertiser:name.optional(),
   nearCity:name.optional(),nearCounty:name.optional(),nearState:name.optional(),nearCountry:z.string().regex(/^[A-Z]{2}$/).optional(),
-  place:placeQuery,
+  place:placeQuery,subcategoryId:name.optional(),
   mCategory:multiple(name),mBrand:multiple(name),mUnit:multiple(name),mAvailability:multiple(z.enum(materialAvailability)),
   mPricing:multiple(z.enum(materialPricingTypes)),mCity:multiple(name),mSupplier:multiple(name),
   mDelivery:multiple(z.enum(["1","0"])),mTax:multiple(z.enum(["1","0"])),mSpec:multiple(specification),
@@ -33,9 +36,12 @@ export const materialSearchQuery=z.preprocess(input=>normalizeLocationSearchInpu
     if(input[low]!==undefined&&input[high]!==undefined&&input[low]!>input[high]!)ctx.addIssue({code:"custom",path:[high],message:"Maximum must be at least the minimum."});
   if((input.minPrice!==undefined||input.maxPrice!==undefined||input.sort.startsWith("price-"))&&!input.currency)
     ctx.addIssue({code:"custom",path:["currency"],message:"A currency is required for price filtering or sorting."});
+  if((input.minPrice!==undefined||input.maxPrice!==undefined||input.sort.startsWith("price-"))&&new Set(input.mUnit).size!==1)
+    ctx.addIssue({code:"custom",path:["mUnit"],message:"Choose one selling unit before comparing material prices."});
 });
-export type MaterialSearch=z.infer<typeof materialSearchQuery>;
+export type MaterialSearch=z.infer<typeof materialSearchQuery>&{groupCategoryCodes?:string[]};
 export async function scopedMaterialCategoryCounts(tenantId:string,input:MaterialSearch) {
+  input=await normaliseMaterialCategories(tenantId,input);
   return db.$queryRaw<{code:string;count:number;photo:string|null}[]>(Prisma.sql`${base(tenantId)}
     SELECT b.category AS code,count(*)::int AS count,
       (array_agg(b.data->'mediaUrls'->>0 ORDER BY b."publicAt" DESC,b.id) FILTER (WHERE length(b.data->'mediaUrls'->>0)>0))[1] AS photo
@@ -49,6 +55,7 @@ const stockLabels:Record<string,string>={IN_STOCK:"In stock",LIMITED_STOCK:"Limi
 const pricingLabels:Record<string,string>={FIXED:"Fixed price",RANGE:"Price range",STARTING_FROM:"Starting price",ON_REQUEST:"Price on request"};
 const base=(tenantId:string)=>Prisma.sql`WITH b AS (
   SELECT w.id,w.title,w.description,w.status,w.data,w."ownerId",w."publicAt",w."createdAt",
+    p."subcategoryId" AS "subcategoryId",
     COALESCE(c.code,NULLIF(trim(w.data->>'category'),'')) AS category,
     COALESCE(c.name,NULLIF(trim(w.data->>'category'),'')) AS "categoryLabel",
     COALESCE(un.code,NULLIF(trim(w.data->>'unit'),'')) AS unit,
@@ -89,7 +96,8 @@ const base=(tenantId:string)=>Prisma.sql`WITH b AS (
   LEFT JOIN "MasterItem" un ON un.id=p."unitId" AND un."tenantId"=w."tenantId"
   LEFT JOIN "DomainProfile" d ON d."userId"=u.id AND d.role='VENDOR'
   LEFT JOIN "VendorProfile" v ON v."profileId"=d.id
-  WHERE w."tenantId"=${tenantId} AND w.collection='MATERIAL_PRODUCTS' AND w.status IN ('PUBLISHED','OUT_OF_STOCK') AND w."publicAt" IS NOT NULL
+  WHERE w."tenantId"=${tenantId} AND u.role='VENDOR' AND NOT EXISTS(SELECT 1 FROM "DomainProfile" blocked WHERE blocked."userId"=u.id AND blocked.role='VENDOR' AND blocked.verification='SUSPENDED')
+    AND w.collection='MATERIAL_PRODUCTS' AND w.status IN ('PUBLISHED','OUT_OF_STOCK') AND w."publicAt" IS NOT NULL
 )`;
 
 function specificationValues(id:string){
@@ -98,9 +106,19 @@ function specificationValues(id:string){
     WHEN 'object' THEN jsonb_build_array(concat(${value}->>'min',' – ',${value}->>'max'))
     ELSE jsonb_build_array(${value}) END) v(value) WHERE length(value) BETWEEN 1 AND 160`;
 }
+async function normaliseMaterialCategories(tenantId:string,input:MaterialSearch){
+  if(!input.category&&!input.mCategory.length&&!input.materialGroup&&!input.mUnit.length)return input;
+  const rows=await catalogueRows(tenantId,["MATERIAL_CATEGORY"],{includeInactive:true});
+  const code=(value:string)=>{const direct=rows.find(row=>row.id===value||row.code.toLowerCase()===value.toLowerCase()||row.name.toLowerCase()===value.toLowerCase());if(direct)return direct.code;const matches=rows.filter(row=>row.active&&catalogueMatches(row,value));return matches.length===1?matches[0]!.code:value;};
+  const units=input.mUnit.length?await catalogueRows(tenantId,["MATERIAL_UNIT"],{includeInactive:true}):[];
+  const unit=(value:string)=>{const direct=units.find(row=>row.id===value||row.code.toLowerCase()===value.toLowerCase()||row.name.toLowerCase()===value.toLowerCase());return direct?.code??value;};
+  return {...input,category:input.category?code(input.category):undefined,mCategory:input.mCategory.map(code),mUnit:input.mUnit.map(unit),
+    groupCategoryCodes:input.materialGroup?rows.filter(row=>row.materialGroup===input.materialGroup).map(row=>row.code):undefined};
+}
 function scope(input:MaterialSearch,omit=""):Prisma.Sql {
   if(!input.place.length)input={...input,place:defaultDiscoveryPlaces(input)};
   const clauses:Prisma.Sql[]=[Prisma.sql`true`];
+  if(input.materialGroup)clauses.push(input.groupCategoryCodes?.length?Prisma.sql`b.category IN (${Prisma.join(input.groupCategoryCodes)})`:Prisma.sql`false`);
   const selected={...input,mCategory:[...input.mCategory,...input.category?[input.category]:[]],mBrand:[...input.mBrand,...input.brand?[input.brand]:[]],mAvailability:[...input.mAvailability,...input.availability?[input.availability]:[]]};
   for(const [field,column] of Object.entries(scalarFields)){
     const values=selected[field as keyof typeof scalarFields];
@@ -112,8 +130,9 @@ function scope(input:MaterialSearch,omit=""):Prisma.Sql {
   if(input.country)clauses.push(Prisma.sql`b.country=${input.country}`);
   if(input.place.length)clauses.push(Prisma.sql`(${Prisma.join(input.place.map(place=>Prisma.sql`(${place.country?Prisma.sql`b.country=${place.country} AND`:Prisma.empty} ${place.kind==="state"
     ?Prisma.sql`EXISTS(SELECT 1 FROM unnest(b.states) region WHERE lower(region)=lower(${place.value}))`
-    :place.kind==="city"?Prisma.sql`(EXISTS(SELECT 1 FROM unnest(b.cities) city WHERE lower(city) IN (${Prisma.join(discoveryCityNames(place.value,place.country,place.context).map(name=>name.toLowerCase()))})) ${place.context?Prisma.sql`AND (cardinality(b.states)=0 OR EXISTS(SELECT 1 FROM unnest(b.states) region WHERE lower(region)=lower(${place.context})))`:Prisma.empty})`
+    :place.kind==="city"?Prisma.sql`(EXISTS(SELECT 1 FROM unnest(b.cities) city WHERE lower(city) IN (${Prisma.join(discoveryPlaceNames(place).map(name=>name.toLowerCase()))})) ${place.context?Prisma.sql`AND (cardinality(b.states)=0 OR EXISTS(SELECT 1 FROM unnest(b.states) region WHERE lower(region)=lower(${place.context})))`:Prisma.empty})`
     :Prisma.sql`(lower(b.locality)=lower(${place.value}) OR EXISTS(SELECT 1 FROM unnest(b.cities) city WHERE lower(city)=lower(${place.context||place.value})))`})`)," OR ")})`);
+  if(input.subcategoryId)clauses.push(Prisma.sql`b."subcategoryId"=${input.subcategoryId}`);
   if(input.advertiser)clauses.push(Prisma.sql`b."ownerId"=${input.advertiser}`);
   if(input.q)clauses.push(Prisma.sql`strpos(lower(concat_ws(' ',b.title,b.description,b.brand,b.supplier,b."categoryLabel",b.data->>'model',b.data->>'variant',b.data->>'summary',b.data->>'specification',b.specifications::text,array_to_string(b.cities,' '))),lower(${input.q}))>0`);
   for(const flag of ["featured","verifiedSeller","hasPhotos"] as const)if(input[flag]&&omit!==flag)clauses.push(Prisma.sql`b.${Prisma.raw('"'+(flag==="verifiedSeller"?"verified":flag)+'"')}=true`);
@@ -134,6 +153,7 @@ function scope(input:MaterialSearch,omit=""):Prisma.Sql {
 const labelFor=(field:string,value:string,label:string)=>field==="mAvailability"?stockLabels[value]||value:field==="mPricing"?pricingLabels[value]||value:field==="mDelivery"?(value==="1"?"Delivery available":"Delivery unavailable"):field==="mTax"?(value==="1"?"Tax included":"Tax added separately"):field.startsWith("spec:")&&["true","false"].includes(value)?value==="true"?"Yes":"No":label;
 
 export async function materialFacetOptions(tenantId:string,input:MaterialSearch,request:z.infer<typeof materialFacetRequest>){
+  input=await normaliseMaterialCategories(tenantId,input);
   const {field,search,cursor,limit}=request;
   // Keep other categories selectable while category-specific filters are active.
   const facetInput=field==="mCategory"?{...input,mBrand:[],brand:undefined,mUnit:[],mPricing:[],mSupplier:[],mSpec:[],minPrice:undefined,maxPrice:undefined,currency:undefined}:input;
@@ -165,6 +185,7 @@ export async function materialFacetOptions(tenantId:string,input:MaterialSearch,
 }
 
 export async function materialFilterFacets(tenantId:string,input:MaterialSearch){
+  input=await normaliseMaterialCategories(tenantId,input);
   const groups=await Promise.all(Object.keys(labels).map(async key=>({key,label:labels[key]!,...await materialFacetOptions(tenantId,input,{field:key,search:"",cursor:0,limit:20})})));
   const categories=[...input.mCategory,...input.category?[input.category]:[]];
   const definitions=categories.length?await db.$queryRaw<{id:string;name:string;unit:string|null}[]>(Prisma.sql`${base(tenantId)} SELECT d.id,d.name,d.unit FROM "ProductSpecificationDefinition" d
@@ -189,9 +210,10 @@ export async function materialFilterFacets(tenantId:string,input:MaterialSearch)
 }
 
 export async function searchMaterialDirectory(tenantId:string,input:MaterialSearch){
+  input=await normaliseMaterialCategories(tenantId,input);
   const preferred=!hasDiscoverySearch(input)?[...new Set([input.nearCity,input.nearCounty].filter((name):name is string=>Boolean(name)).flatMap(name=>discoveryCityNames(name,input.nearCountry,input.nearState)))]:[];
   const localOrder=preferred.length?Prisma.sql`CASE WHEN EXISTS(SELECT 1 FROM unnest(b.cities) city WHERE lower(city) IN (${Prisma.join(preferred.map(name=>name.toLowerCase()))})) ${input.nearCountry?Prisma.sql`AND b.country=${input.nearCountry}`:Prisma.empty} ${input.nearState?Prisma.sql`AND (cardinality(b.states)=0 OR EXISTS(SELECT 1 FROM unnest(b.states) region WHERE lower(region)=lower(${input.nearState})))`:Prisma.empty} THEN 0 ELSE 1 END`:Prisma.sql`(0+0)`;
-  const order=input.sort==="price-low"?Prisma.sql`b."minPrice" ASC NULLS LAST`:input.sort==="price-high"?Prisma.sql`b."minPrice" DESC NULLS LAST`:input.sort==="newest"?Prisma.sql`b."publicAt" DESC`:
+  const order=input.sort==="price-low"?Prisma.sql`CASE WHEN b.pricing<>'ON_REQUEST' THEN b."minPrice" END ASC NULLS LAST`:input.sort==="price-high"?Prisma.sql`CASE WHEN b.pricing<>'ON_REQUEST' THEN b."minPrice" END DESC NULLS LAST`:input.sort==="newest"?Prisma.sql`b."publicAt" DESC`:
     Prisma.sql`${localOrder},b.featured DESC`;
   const [rows,total]=await db.$transaction([
     db.$queryRaw<{id:string;title:string;description:string|null;status:string;data:Prisma.JsonObject;ownerId:string;featured:boolean;verified:boolean;category:string|null;categoryLabel:string|null;unit:string|null;unitLabel:string|null}[]>(Prisma.sql`${base(tenantId)} SELECT b.* FROM b WHERE ${scope(input)} ORDER BY ${order},b."publicAt" DESC,b.id DESC LIMIT 20 OFFSET ${(input.page-1)*20}`),

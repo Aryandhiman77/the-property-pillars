@@ -27,9 +27,9 @@ main:has(.layout)>nav[aria-label="Breadcrumb"] {margin-bottom:10px}
 .toolbar strong { font-size:17px; }
 .toolbar label { display:flex; align-items:center; gap:6px; font-size:12px; color:#61747b; }
 .toolbar button[aria-pressed=true],.beds button[aria-pressed=true],.heading button[aria-pressed=true] { background:var(--tint); border-color:#426876; }
-.applied { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; }
+.applied { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px;min-width:0;max-width:100%; }
 .applied button,.beds button { font-size:12px; }
-.applied button { background:var(--tint); }
+.applied button { background:var(--tint);max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere; }
 .applied a { margin-inline-start:auto; color:var(--ink); font-size:12px; }
 .panel { display:flex; flex-direction:column; overflow:visible; border:1px solid var(--line); border-radius:13px; background:white; }
 .panelHead { padding:13px 16px; border-bottom:1px solid var(--line); }
@@ -54,6 +54,8 @@ main:has(.layout)>nav[aria-label="Breadcrumb"] {margin-bottom:10px}
 .panel .areaRange input {width:100%;min-width:0;border:0;padding:10px}
 .panel .areaRange select {flex:none;width:85px;border:0;border-left:1px solid var(--line);border-radius:0;padding:10px 4px;background:#edf5f6}
 .beds,.specs,.tags { display:flex; flex-wrap:wrap; gap:7px; }
+.panel .propertyTypeChips button {border-radius:999px;white-space:normal;text-align:start;gap:5px;max-width:100%}
+.propertyTypeChips button:focus-visible {outline:2px solid #158477;outline-offset:2px}
 .group summary { display:flex; align-items:center; justify-content:space-between; font-weight:700; list-style:none; }
 .group summary::after { content:"⌄"; }.group[open] summary::after { content:"⌃"; }.group summary::-webkit-details-marker { display:none; }
 .group>div { padding-bottom:10px; }
@@ -210,3 +212,4 @@ main:has(.layout)>nav[aria-label="Breadcrumb"] {margin-bottom:10px}
   .propertyCard[data-view="list"] .cover .heart {top:6px;right:6px;width:30px;height:30px}
 }
 .budget .amounts{grid-template-columns:1fr;gap:8px}
+.heading>div,.heading h1{min-width:0;max-width:100%}.heading h1{overflow-wrap:anywhere}

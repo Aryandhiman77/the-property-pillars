@@ -10,16 +10,16 @@ import {sessionService} from '../src/services/session.service.js';
 import {serviceAdvertiserProfile} from '../src/workspace/service-advertiser-profile.js';
 import {syncWorkerListing} from '../src/profiles/worker-listing.js';
 import {completion} from '../src/profiles/profile.js';
-import {contentModerationProvider} from '../src/workspace/moderation-provider.js';
 
-test('worker profile puts work and rate in Account without manual availability fields',()=>{
+test('worker profile retains compact required Account and optional skills without changing completion',()=>{
  const sections=roleSections.BLUE_COLLAR_WORKER,account=sections.find(section=>section.title==='Account')!;
- assert.deepEqual(sections.map(section=>section.title),['Account']);
+ assert.deepEqual(sections.map(section=>section.title),['Account','Skills and services']);
+ assert(sections[1]!.fields.every(field=>!field.required));
  assert(account.fields.some(field=>field.key==='whatsapp'));assert(account.fields.some(field=>field.key==='googleMapsUrl'));
  assert(!account.fields.find(field=>field.key==='googleMapsUrl')?.required);
  assert(!account.fields.find(field=>field.key==='workerAddress')?.required);
- assert.equal(account.fields.find(field=>field.key==='trade')?.label,'Work purpose');
- assert(!sections.flatMap(section=>section.fields).some(field=>['cover','portfolio','languages','channels','useMobileForWhatsapp','country','state','city','localities','localityText','travel','radius','skillLevel','yearsExperience','preferredLanguage','availability','availableFrom'].includes(field.key)));
+ assert.equal(account.fields.find(field=>field.key==='trade')?.label,'Primary skill');
+ assert(!sections.flatMap(section=>section.fields).some(field=>['cover','languages','channels','useMobileForWhatsapp','country','state','city','localities','localityText','preferredLanguage','availability','availableFrom'].includes(field.key)));
  const values={sharedAddressPostalCode:'133001',workerAddress:'12, Example Street, Ambala',googleMapsUrl:'https://www.google.com/maps?q=30.336533203672225,76.86662660897655',latitude:30.336533203672225,longitude:76.86662660897655,trade:'fixture-trade',rate:1200,currency:'INR'};
  const user={fullName:'Fixture Worker',phone:'+19995550123',email:null};
  const full=completion('BLUE_COLLAR_WORKER',values,user);
@@ -31,11 +31,15 @@ test('worker profile puts work and rate in Account without manual availability f
 });
 
 test('one saved worker pin and work details complete and publish without removed sections',{skip:process.env.RUN_WORKER_PROFILE_CHECK!=='1'},async t=>{
- t.mock.method(contentModerationProvider,'check',async()=>[]);
+ t.mock.method(globalThis,'fetch',async(input:unknown)=>{
+  assert(String(input).startsWith('https://generativelanguage.googleapis.com/'),'only the profile-review provider is mocked');
+  return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({adult:false,issues:[],documents:[],rera:{status:'NOT_PROVIDED',message:'No registration supplied'}})}]}}]});
+ });
  assert(['127.0.0.1','localhost'].includes(new URL(env.DATABASE_URL).hostname));
- const tenant=await prisma.tenant.create({data:{name:'Worker profile isolated verification'}}),previousTenant=env.PUBLIC_TENANT_ID,previousOtp=env.SERVICE_OTP_SECRET;
+ const tenant=await prisma.tenant.create({data:{name:'Worker profile isolated verification'}}),previousTenant=env.PUBLIC_TENANT_ID,previousOtp=env.SERVICE_OTP_SECRET,previousGemini=env.GEMINI_API_KEY;
  try{
   env.PUBLIC_TENANT_ID=tenant.id;
+  env.GEMINI_API_KEY='isolated-profile-review-test-key';
   env.SERVICE_OTP_SECRET=randomBytes(32).toString('hex');
   const user=await prisma.user.create({data:{tenantId:tenant.id,role:'BLUE_COLLAR_WORKER',fullName:'Fixture Electrician',email:randomUUID()+'@example.invalid',phone:'+19995550123',phoneVerifiedAt:new Date(),passwordHash:'fixture',aboutMe:'Fixture skilled worker services.'}}),admin=await prisma.user.create({data:{tenantId:tenant.id,role:'ADMIN',fullName:'Fixture worker reviewer',email:randomUUID()+'@example.invalid',passwordHash:'fixture'}});
   const cookie=async(u:typeof admin)=>env.SESSION_COOKIE_NAME+'='+(await sessionService.issue({userId:u.id,tenantId:tenant.id,role:u.role,passwordHash:'fixture'})).token;
@@ -63,7 +67,11 @@ test('one saved worker pin and work details complete and publish without removed
   profile=(await request(app).post('/api/v1/profiles/me/list').set('Cookie',workerCookie).set('Origin',env.allowedOrigins[0]).send({revision:profile.revision}).expect(200)).body.data;
   assert.equal(profile.listing.listed,true);assert.equal(profile.verification,'NOT_SUBMITTED');
   let listings=(await request(app).get('/api/v1/public/workers/search').expect(200)).body.data;assert.equal(listings.total,1);assert.equal(listings.items[0].data.rateType,'Hourly');assert(listings.items[0].data.city);assert.equal(listings.items[0].data.advertiserId,user.id);assert.doesNotMatch(JSON.stringify(listings),/19995550|passwordHash/);
-  const publicProfile=await serviceAdvertiserProfile(tenant.id,user.id);assert(publicProfile);assert.equal(publicProfile.cover,undefined);assert(publicProfile.office?.coordinates);assert.notDeepEqual(publicProfile.office.coordinates,[30.336533203672225,76.86662660897655]);assert.doesNotMatch(JSON.stringify(publicProfile),/30\.336533203672225|76\.86662660897655/);assert.equal(publicProfile.worker?.rate,1250);assert.equal(publicProfile.worker?.travel,true);
+  const publicProfile=await serviceAdvertiserProfile(tenant.id,user.id);assert(publicProfile);assert.equal(publicProfile.cover,undefined);
+  // A public city centre is optional when the catalogue has no matching centre.
+  // Missing approximate geography must never expose the worker's saved pin.
+  if(publicProfile.office?.coordinates)assert.notDeepEqual(publicProfile.office.coordinates,[30.336533203672225,76.86662660897655]);
+  assert.doesNotMatch(JSON.stringify(publicProfile),/30\.336533203672225|76\.86662660897655/);assert.equal(publicProfile.worker?.rate,1250);assert.equal(publicProfile.worker?.travel,true);
   // No delivery address is attached to this fixture, so no external message can be sent.
   await prisma.user.update({where:{id:user.id},data:{email:null}});
   const buyer=await prisma.user.create({data:{tenantId:tenant.id,role:'BUYER',fullName:'Fixture work requester',phone:'+19995550999',phoneVerifiedAt:new Date(),passwordHash:'fixture'}});
@@ -87,6 +95,11 @@ test('one saved worker pin and work details complete and publish without removed
   assert.equal(profile.values.availability,'Busy');
   await request(app).patch('/api/v1/workspace/serviceInquiries/'+stored.id).set('Cookie',workerCookie).set('Origin',env.allowedOrigins[0]).send({status:'COMPLETED'}).expect(409);
   const otp=(await request(app).get('/api/v1/skilled-worker-services/'+stored.id+'/completion-otp').set('Cookie',buyerCookie).expect(200)).body.data.code;
+  const action=(name:string,id=stored.id)=>request(app).post('/api/v1/skilled-worker-services/'+id+'/'+name).set('Cookie',workerCookie).set('Origin',env.allowedOrigins[0]);
+  await action('complete').send({code:otp}).expect(409);
+  assert.equal((await action('en-route').send({}).expect(200)).body.data.status,'EN_ROUTE');
+  await action('complete').send({code:otp}).expect(409);
+  assert.equal((await action('arrived').send({}).expect(200)).body.data.status,'ARRIVED');
   const wrong=otp==='000000'?'111111':'000000';
   await request(app).post('/api/v1/skilled-worker-services/'+stored.id+'/complete').set('Cookie',workerCookie).set('Origin',env.allowedOrigins[0]).send({code:wrong}).expect(422);
   await patchInquiry(secondEnquiry.body.data.id).expect(409);
@@ -95,10 +108,12 @@ test('one saved worker pin and work details complete and publish without removed
   listings=(await request(app).get('/api/v1/public/workers/search').expect(200)).body.data;assert.equal(listings.items[0].status,'AVAILABLE');assert.equal(listings.items[0].data.availableNow,true);
   await patchInquiry(secondEnquiry.body.data.id).expect(200);
   const secondOtp=(await request(app).get('/api/v1/skilled-worker-services/'+secondEnquiry.body.data.id+'/completion-otp').set('Cookie',buyerCookie).expect(200)).body.data.code;
+  await action('en-route',secondEnquiry.body.data.id).send({}).expect(200);
+  await action('arrived',secondEnquiry.body.data.id).send({}).expect(200);
   await request(app).post('/api/v1/skilled-worker-services/'+secondEnquiry.body.data.id+'/complete').set('Cookie',workerCookie).set('Origin',env.allowedOrigins[0]).send({code:secondOtp}).expect(200);
   await prisma.workspaceItem.updateMany({where:{tenantId:tenant.id,collection:'WORKER_PROFILES'},data:{status:'ARCHIVED',publicAt:null}});await prisma.$transaction(tx=>syncWorkerListing(tx,profile.id));assert.equal((await request(app).get('/api/v1/public/workers/search').expect(200)).body.data.total,0);
  }finally{
-  env.PUBLIC_TENANT_ID=previousTenant;env.SERVICE_OTP_SECRET=previousOtp;await prisma.skilledServiceDelivery.deleteMany({where:{service:{tenantId:tenant.id}}});await prisma.skilledServiceTracking.deleteMany({where:{service:{tenantId:tenant.id}}});await prisma.skilledWorkerService.deleteMany({where:{tenantId:tenant.id}});await prisma.workspaceItem.deleteMany({where:{tenantId:tenant.id}});await prisma.domainProfile.deleteMany({where:{user:{tenantId:tenant.id}}});await prisma.productSpecificationDefinition.deleteMany({where:{tenantId:tenant.id}});await prisma.tenant.delete({where:{id:tenant.id}});
+  env.PUBLIC_TENANT_ID=previousTenant;env.SERVICE_OTP_SECRET=previousOtp;env.GEMINI_API_KEY=previousGemini;await prisma.skilledServiceDelivery.deleteMany({where:{service:{tenantId:tenant.id}}});await prisma.skilledServiceTracking.deleteMany({where:{service:{tenantId:tenant.id}}});await prisma.skilledWorkerService.deleteMany({where:{tenantId:tenant.id}});await prisma.workspaceItem.deleteMany({where:{tenantId:tenant.id}});await prisma.domainProfile.deleteMany({where:{user:{tenantId:tenant.id}}});await prisma.productSpecificationDefinition.deleteMany({where:{tenantId:tenant.id}});await prisma.tenant.delete({where:{id:tenant.id}});
  }
 });
 

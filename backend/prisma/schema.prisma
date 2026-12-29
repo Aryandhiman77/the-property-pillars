@@ -94,6 +94,7 @@ enum EntitlementStatus {
 }
 
 model Tenant {
+  masterChanges MasterItemChange[]
   advertiserReviews AdvertiserReview[]
   contactMessages ContactMessage[]
   masters MasterItem[]
@@ -135,6 +136,7 @@ model ManagedAdmin {
 }
 
 model User {
+  masterChanges MasterItemChange[]
   addresses UserAddress[]
   requestedSkilledServices SkilledWorkerService[] @relation("SkilledServiceRequester")
   assignedSkilledServices SkilledWorkerService[] @relation("SkilledServiceWorker")
@@ -723,6 +725,7 @@ model DomainProfile {
 }
 
 model MasterItem {
+  history MasterItemChange[]
   rfqCategories MaterialRFQItem[] @relation("RFQCategory")
   rfqSubcategories MaterialRFQItem[] @relation("RFQSubcategory")
   rfqUnits MaterialRFQItem[] @relation("RFQUnit")
@@ -765,6 +768,7 @@ model MasterItem {
   parentId String?
   parent MasterItem? @relation("MasterTree",fields:[parentId],references:[id],onDelete:Restrict)
   children MasterItem[] @relation("MasterTree")
+  catalogue Json @default("{}")
   active Boolean @default(true)
   sortOrder Int @default(0)
   latitude Float?
@@ -775,6 +779,22 @@ model MasterItem {
   choices ProfileChoice[]
   @@unique([tenantId,kind,code])
   @@index([tenantId,kind,parentId,active,sortOrder])
+}
+
+/// Administrative dictionary edits only; independent of profile verification/publication.
+model MasterItemChange {
+  id String @id @default(cuid())
+  tenantId String
+  masterId String
+  actorId String
+  action String
+  before Json?
+  after Json
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Restrict)
+  master MasterItem @relation(fields:[masterId],references:[id],onDelete:Restrict)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  @@index([tenantId,masterId,createdAt,id])
 }
 
 model ProfileChoice {
@@ -1276,6 +1296,10 @@ model JobSeekerProfile {
 }
 
 model WorkerProfile {
+  availabilityPreference String?
+  workerType String?
+  teamSize Int?
+  rates Json @default("[]")
   listingContentHash String?
   listingCheckedAt DateTime?
   workerAddress String?

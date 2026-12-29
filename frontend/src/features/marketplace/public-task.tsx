@@ -10,7 +10,7 @@ import MuiButton from "@mui/material/Button";
 import {useTranslations} from "next-intl";
 
 import Link from "next/link";
-import {ChevronDown} from "lucide-react";
+import {ArrowRight, Building2, ChevronDown} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useCallback, useEffect, useRef, useState} from "react";
 import toast from "react-hot-toast";
@@ -42,7 +42,8 @@ const taskInstructions: Record<PublicTaskPath, string> = {
   "materials/add-product": "Choose the material category and selling unit. Add the brand, product photos, pricing, availability and delivery details. Save a draft if you need to finish later.",
   "professionals/request": "Choose a published professional and describe what you need and where the work is located.",
   "professionals/register": "Describe your service and the areas you cover. Add your qualifications or experience and choose which contact details can appear publicly.",
-  "jobs/apply": "Choose an open job and attach your résumé. Include a short note if you want to explain your experience.",
+  "jobs/apply": "Choose an open job and provide your name, email, mobile number and résumé.",
+  "jobs/post": "Recruit for a real estate, property or construction vacancy. Choose a job category and keep employment type separate from work mode. Drafts stay private; publishing requires the existing content review. To book repair work, use Skilled Workers instead.",
   "workers/register": "Add your trade, working city, daily rate and contact number. You can manage availability from your dashboard after review.",
   "dealers/register": "Enter your agency details, service cities and contact preferences. Complete the registration fields before submitting for review.",
   "projects/new": "Enter the project location, registration details and starting price. Add a project photo for review.",
@@ -214,7 +215,7 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
     }
   }
 
-  if(path==="projects/new")return <div className={styles.task} data-project-workflow="true">{session?.role==="BUILDER"||session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin={session.role==="ADMIN"} startCreating/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<p>Use a Builder account to create a project. <Link href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account profile</Link></p>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
+  if(path==="projects/new")return <div className={styles.task} data-project-workflow="true">{session?.role==="BUILDER"||session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin={session.role==="ADMIN"} startCreating/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<section className={styles.builderAccess} aria-labelledby="builder-access-title"><span className={styles.builderAccessIcon}><Building2 size={30} aria-hidden="true"/></span><div><h1 id="builder-access-title">A Builder account is required</h1><p>Create and manage development projects with a Builder account. Open your profile to review your account details.</p><Link className="market-button" href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account profile <ArrowRight size={18} aria-hidden="true"/></Link><Link className={styles.builderBrowse} href={`${localePrefix(locale)}/projects`}>Browse builder projects</Link></div></section>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
   const listingChoice=path==="post-property"&&session?.role==="BUILDER"&&!draftId?<fieldset className={styles.listingChoice}><legend>Listing for</legend><div className={styles.listingOptions}>
     {[{value:"Individual property",title:"Individual property",description:"List one apartment, house, villa, plot, shop or office."},{value:"Project",title:"Builder project",description:"List a complete development with configurations, amenities and project pricing."}].map(option=><button type="button" key={option.value} aria-pressed={builderListingKind===option.value} onClick={()=>{setBuilderListingKind(option.value);if(option.value==="Project")setProjectVisited(true);}}><strong>{option.title}</strong><small>{option.description}</small></button>)}
     </div></fieldset>:null;

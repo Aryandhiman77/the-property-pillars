@@ -31,7 +31,7 @@ import {ManualUatLink} from "@/components/layout/manual-uat-link";
 import {ProfileTools} from "@/components/layout/profile-tools";
 import {useNow, useTranslations} from "next-intl";
 import {BuyerIdentity, BuyerOverview, buyerSummary} from "./buyer-overview";
-import {SkeletonStatus} from "@/components/ui/loading-skeleton";
+import {DashboardContentSkeleton} from "@/components/ui/content-skeleton";
 import {
   ArrowUpRight,
   Archive,
@@ -77,6 +77,7 @@ import {AdminOperations, AdminRecordReview, adminSections, adminStatusLabel, get
 import {loginHref} from "@/features/auth/login-return";
 import type {AuthSession} from "@/features/auth/types";
 import {useSession} from "@/features/auth/use-session";
+import {AccountSummary} from "@/features/auth/account-summary";
 import {MarketplaceSessionScope} from "@/features/auth/marketplace-session";
 import {FreeBadge} from "@/components/ui/free-badge";
 import {BillingView} from "@/features/billing/billing-view";
@@ -103,7 +104,7 @@ import {AccountProfile} from "./account-profile";
 import styles from "./dashboard.module.css";
 import {useWorkerCompletion} from "@/features/profiles/completion-state";
 
-const websiteSubmissions = new Set(["properties", "propertyInquiries", "materialRfqs", "serviceInquiries", "grievances", "loanInquiries"]);
+const websiteSubmissions = new Set(["properties", "propertyInquiries", "materialRfqs", "serviceInquiries", "grievances", "loanInquiries", "jobApplications"]);
 
 type DashboardAppProps = {
   locale: string;
@@ -255,7 +256,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
   const pathname = usePathname();
   const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const requestedView = ["materialRfqs", "materialQuotes"].includes(initialView) ? "serviceInquiries" : initialView;
+  const requestedView = initialView==="project-inventory"&&!isAdmin?(session.role==="BUILDER"?"builderProjects":"overview"):["materialRfqs", "materialQuotes"].includes(initialView) ? "serviceInquiries" : initialView;
   const [activeView, setActiveViewState] = useState(!isAdmin && isAdminSection(requestedView) ? "overview" : requestedView);
   const [profileTarget, setProfileTarget] = useState<{group:string; label:string}>();
   const [accountVersion, setAccountVersion] = useState(0);
@@ -468,10 +469,10 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
             onKeyDown={event => {if (event.key === "Escape") {event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus();}}}>
           <summary className={styles.topIdentity} aria-label={t("profile")}>
             <span aria-hidden="true" className={styles.userChip}>{avatar}</span>
-            <span className={styles.userName}>{session.name}</span>
+            <span className={styles.userName}>{session.name}<small className={styles.profileRole}>{config.shortLabel}</small></span>
           </summary>
           <div className={styles.identityLinks}>
-            <MuiButton type="button" onClick={event => {event.currentTarget.closest("details")!.open = false; setActiveView("profile");}}>{t("manageProfile")}</MuiButton>
+            <AccountSummary session={session} onManage={()=>{document.querySelector<HTMLDetailsElement>("details[open]")?.removeAttribute("open");setActiveView("profile");}}/>
             {!isAdmin && <MuiButton type="button" onClick={()=>setActiveView("billing")}>Plans &amp; billing</MuiButton>}{!isAdmin && canViewLeads && <MuiButton type="button" onClick={()=>setActiveView("property-map-leads")}>Map leads</MuiButton>}
             <ManualUatLink />
             <ProfileTools locale={locale} />
@@ -486,10 +487,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
           <MuiButton aria-label="Close menu" className={styles.mobileClose} onClick={closeMenu} ref={closeMenuButtonRef} type="button"><X size={19} /></MuiButton>
         </div>}
 
-        {session.role==="BLUE_COLLAR_WORKER"?<button type="button" className={`${styles.roleSignature} ${styles.workerProfileCard}`} onClick={()=>setActiveView("profile")} aria-label={workerCompletion?`Worker profile ${workerCompletion.percentage}% complete. Open profile`:"Open worker profile"}><span><config.icon size={19}/></span><div><small>Account</small><strong>{config.shortLabel}</strong>{workerCompletion&&<><small>{workerCompletion.percentage}% profile complete</small><progress value={workerCompletion.percentage} max={100}/></>}</div><ChevronRight size={16}/></button>:!buyerAccount && <div className={styles.roleSignature}>
-          <span><config.icon size={19} /></span>
-          <div><small>Account</small><strong>{config.shortLabel}</strong></div>
-        </div>}
+        {session.role==="BLUE_COLLAR_WORKER"&&workerCompletion&&<button type="button" className={`${styles.roleSignature} ${styles.workerProfileCard}`} onClick={()=>setActiveView("profile")} aria-label={`Worker profile ${workerCompletion.percentage}% complete. Open profile`}><div><strong>Profile completion</strong><small>{workerCompletion.percentage}% complete</small><progress value={workerCompletion.percentage} max={100}/></div><ChevronRight size={16}/></button>}
 
         <nav className={styles.navigation} aria-label="Account navigation">
           {!buyerAccount && <p>{isAdmin ? "Operations" : "Account"}</p>}
@@ -568,7 +566,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
           {posted && (activeView === "overview" || activeView === posted.collection) &&
             <FeaturePlacement key={posted.item.id} collection={posted.collection} item={posted.item} />}
 
-          {activeView === "profile" || activeView==="portfolio" ? (isAdmin?<AccountProfile onSaved={onProfileSaved} onSessionExpired={onSessionExpired}/>:<RoleEditor key={activeView} target={profileTarget} accountVersion={accountVersion} initialSection={activeView==="portfolio"&&session.role!=="BLUE_COLLAR_WORKER"?"Portfolio":profileTarget?.group} account={<AccountProfile embedded onSaved={saved => {onProfileSaved(saved); setAccountVersion(n => n + 1);}} onSessionExpired={onSessionExpired}/>}/>) : loading ? <DashboardSkeleton /> : error ? (
+          {activeView === "profile" || activeView==="portfolio" ? (isAdmin?<AccountProfile onSaved={onProfileSaved} onSessionExpired={onSessionExpired}/>:<RoleEditor key={activeView} target={profileTarget} accountVersion={accountVersion} initialSection={activeView==="portfolio"&&session.role!=="BLUE_COLLAR_WORKER"?"Portfolio":profileTarget?.group} account={<AccountProfile embedded onSaved={saved => {onProfileSaved(saved); setAccountVersion(n => n + 1);}} onSessionExpired={onSessionExpired}/>}/>) : loading ? <DashboardSkeleton view={activeView}/> : error ? (
             <section className={styles.errorState}>
               <CircleAlert size={28} />
               <div><h1>We could not load this account</h1><p>{error}</p></div>
@@ -774,6 +772,7 @@ function CollectionView({locale, canCreate, collection, searchTerm, setSearchTer
       <div className={styles.pageHeading} data-motion="enter">
         <div><h1>{collection.label}</h1><p>{descriptor.description}</p></div>
         {canCreate ? <MuiButton variant="contained" className={styles.primaryButton} onClick={onCreate} type="button"><Plus size={17} /> {createAction}</MuiButton> : null}
+        {collection.key==="jobApplications"&&<MuiButton component={Link} href={localePrefix(locale)+"/jobs"} variant="contained" className={styles.primaryButton}>Find jobs</MuiButton>}
       </div>
 
       <div className={styles.tablePanel}>
@@ -854,14 +853,6 @@ function EmptyState({title, description, action, onAction, compact = false}: {ti
   );
 }
 
-function DashboardSkeleton({label = "Loading account"}: {label?: string}) {
-  return (
-    <SkeletonStatus className={styles.skeleton} label={label}>
-      <div className={styles.skeletonHero} aria-hidden="true" />
-      <div className={styles.skeletonMetrics} aria-hidden="true">{[0, 1, 2, 3].map((value) => <span key={value} />)}</div>
-      <div className={styles.skeletonPanels} aria-hidden="true"><span /><span /></div>
-    </SkeletonStatus>
-  );
-}
+function DashboardSkeleton({label="Loading account",view="overview"}:{label?:string;view?:string}) {return <div role="status" aria-label={label}><DashboardContentSkeleton view={view}/></div>;}
 
 

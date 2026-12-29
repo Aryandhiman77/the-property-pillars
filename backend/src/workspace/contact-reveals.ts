@@ -68,7 +68,7 @@ const directories={properties:{collection:"PROPERTIES",statuses:["PUBLISHED"]},p
 contactReveals.post("/public/contact-reveals/:kind/:id",requireSession,asyncHandler(async(req,res)=>{
   const session=req.session!,kind=String(req.params.kind),config=directories[kind as keyof typeof directories];
   if(!config)throw new ApiError(404,"CONTACT_UNAVAILABLE","Contact not found.");
-  const listing=await db.workspaceItem.findFirst({where:{id:String(req.params.id),tenantId:session.tenantId,collection:config.collection,status:{in:[...config.statuses]},publicAt:{not:null},owner:{status:"ACTIVE"}},select:{id:true,title:true,ownerId:true,data:true}});
+  const listing=await db.workspaceItem.findFirst({where:{id:String(req.params.id),tenantId:session.tenantId,collection:config.collection,status:{in:[...config.statuses]},publicAt:{not:null},owner:{status:"ACTIVE"},...(kind==="projects"?{builderProject:{is:publicProjectWhere(session.tenantId)}}:{})},select:{id:true,title:true,ownerId:true,data:true}});
   if(!listing?.ownerId)throw new ApiError(404,"CONTACT_UNAVAILABLE","Contact not found.");
   if(kind==="workers"){
     const result=await workerContact(session,listing.ownerId,"SHOW_NUMBER",z.string().uuid().parse(req.body?.idempotencyKey??randomUUID()));
@@ -98,9 +98,10 @@ contactReveals.post("/public/accounts/:id/contact",requireSession,asyncHandler(a
     if(id!==session.userId&&(!application||!profile?.searchable||profile.contactVisibility!=="After application"))throw new ApiError(403,"CONTACT_PRIVATE","This candidate has not shared contact access.");
     listingId=application?.id??null;
   }else{
-    const listing=await db.workspaceItem.findFirst({where:{tenantId:session.tenantId,ownerId:id,collection:{in:["PROPERTIES","BUILDER_PROJECTS","DEALER_PROFILES","SERVICE_PROFILES","MATERIAL_PRODUCTS","WORKER_PROFILES"]},status:{in:["PUBLISHED","VERIFIED","AVAILABLE","BUSY","OUT_OF_STOCK"]},publicAt:{not:null},data:{path:["publicContactConsent"],equals:true}},select:{id:true}});
+    const listing=await db.workspaceItem.findFirst({where:{tenantId:session.tenantId,ownerId:id,collection:{in:["PROPERTIES","BUILDER_PROJECTS","DEALER_PROFILES","SERVICE_PROFILES","MATERIAL_PRODUCTS","WORKER_PROFILES"]},status:{in:["PUBLISHED","VERIFIED","AVAILABLE","BUSY","OUT_OF_STOCK"]},publicAt:{not:null},data:{path:["publicContactConsent"],equals:true},OR:[{collection:{not:"BUILDER_PROJECTS"}},{builderProject:{is:publicProjectWhere(session.tenantId)}}]},select:{id:true}});
     if(!listing&&id!==session.userId)throw new ApiError(403,"CONTACT_PRIVATE","Contact access is not available.");listingId=listing?.id??null;
   }
   const phone=normalizeContactPhone(target.phone??"");if(!phone)throw new ApiError(404,"CONTACT_UNAVAILABLE","Contact number not available.");
   await recordMobileReveal(session,id,listingId,target.fullName,String(req.query.locale||"en"));sendSuccess(res,{phone});
 }));
+import {publicProjectWhere} from "../projects/public-visibility.js";

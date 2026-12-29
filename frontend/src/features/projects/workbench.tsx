@@ -25,8 +25,10 @@ import {
 } from "./editor-fields";
 import styles from "./projects.module.css";
 import { ProjectWizard } from "./project-wizard";
-import { ProjectCard } from "./project-card";
-import {Plus} from "lucide-react";
+import {recordDate, ProjectStatus} from "./project-card";
+import table from "@/features/dashboard/records-table.module.css";
+import {Building2, FolderSearch, Plus, Search} from "lucide-react";
+import workspace from "./project-list.module.css";
 
 const base = "/builder-projects";
 type Detail = Row & {
@@ -76,19 +78,18 @@ export function ProjectWorkbench({
   inventory = false,
   initialId,
   startCreating=false,
-  forceAdvanced=false,
 }: {
   locale: string;
   admin?: boolean;
   inventory?: boolean;
   initialId?: string;
   startCreating?:boolean;
-  forceAdvanced?:boolean;
 }) {
   const [id, select] = useState(initialId ?? ""),
     [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState(""),
+    [publication,setPublication] = useState(""),
     [list, setList] = useState<Page>(),
     [error, setError] = useState(""),
     [creating, setCreating] = useState(startCreating),
@@ -98,7 +99,6 @@ export function ProjectWorkbench({
     [builders, setBuilders] = useState<Option[]>([]),
     [version, reload] = useState(0),
     [busy, setBusy] = useState(false);
-  const [advanced, setAdvanced] = useState(forceAdvanced);
   const [archiving, setArchiving] = useState("");
   useEffect(() => {
     const c = new AbortController();
@@ -114,10 +114,11 @@ export function ProjectWorkbench({
               page: String(page),
               ...(search ? { search } : {}),
               ...(status ? { moderation: status } : {}),
+              ...(publication ? {publication} : {}),
             }),
           { signal: c.signal },
         )
-          .then(setList)
+          .then(result=>{if(!c.signal.aborted)setList(result);})
           .catch((e) => {
             if (!c.signal.aborted) setError(e.message);
           }),
@@ -127,7 +128,7 @@ export function ProjectWorkbench({
       clearTimeout(timer);
       c.abort();
     };
-  }, [page, search, status, id, version]);
+  }, [page, search, status, publication, id, version]);
   useEffect(() => {
     if (!admin || !creating) return;
     const c = new AbortController();
@@ -141,10 +142,9 @@ export function ProjectWorkbench({
       });
     return () => c.abort();
   }, [admin, creating, builderQuery]);
-  if (!admin && !inventory && !advanced && (creating || id))
+  if (!admin && !inventory && (creating || id))
     return <ProjectWizard locale={locale} initialId={id || undefined}
-      onExit={() => { select(""); setCreating(false); reload(n => n + 1); }}
-      onAdvanced={projectId => { select(projectId); setCreating(false); setAdvanced(true); }} />;
+      onExit={() => { select(""); setCreating(false); reload(n => n + 1); }} />;
   if (id)
     return (
       <ProjectEditor
@@ -153,29 +153,37 @@ export function ProjectWorkbench({
         locale={locale}
         admin={admin}
         inventory={inventory}
-        simple={!admin && !inventory ? () => setAdvanced(false) : undefined}
         exit={() => {
           select("");
-          setAdvanced(false);
           setCreating(false);
           reload((n) => n + 1);
         }}
       />
     );
+  const filtered = Boolean(search || status || publication);
+  function clearFilters() {
+    setSearch("");
+    setStatus("");
+    setPublication("");
+    setPage(1);
+  }
   return (
-    <section className={`${styles.page} ${styles.workbench}`}>
-      <div className={styles.heading}>
-        <h2>
+    <section className={workspace.list} aria-labelledby="project-list-title">
+      <header className={workspace.header}>
+        <div className={workspace.title}>
+        <h1 id="project-list-title">
           {inventory
             ? "Unit inventory"
             : admin
               ? "Project review and management"
               : "Builder projects"}
-        </h2>
-        <MuiButton type="button" className={styles.createProject} startIcon={<Plus size={17}/>} onClick={() => setCreating((v) => !v)}>
-          Create project
+        </h1>
+        {list && <span className={workspace.count} aria-label={`${list.total} projects`}>{list.total}</span>}
+        </div>
+        <MuiButton type="button" variant="contained" className={workspace.primary} startIcon={creating ? undefined : <Plus size={17}/>} onClick={() => setCreating((v) => !v)}>
+          {creating ? "Cancel" : "Create project"}
         </MuiButton>
-      </div>
+      </header>
       {creating && (
         <form
           className={styles.panel}
@@ -242,11 +250,13 @@ export function ProjectWorkbench({
           <MuiButton variant="contained" type="submit" disabled={busy}>Create draft</MuiButton>
         </form>
       )}
-      <div className={styles.filters}>
+      <div className={workspace.panel}>
+      <div className={workspace.toolbar} role="search" aria-label="Filter projects">
         <label>
           Search projects
           <MaterialInput
             type="search"
+            startAdornment={<Search size={17} aria-hidden="true" />}
             placeholder="Search by project name"
             value={search}
             onChange={(e) => {
@@ -274,19 +284,25 @@ export function ProjectWorkbench({
               "REJECTED",
               "SUSPENDED",
             ].map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{s[0] + s.slice(1).toLowerCase().replaceAll("_", " ")}</option>
             ))}
           </MaterialSelect>
         </label>
+        <label>Publication<MaterialSelect value={publication} onChange={e=>{setPublication(e.target.value);setPage(1);}}><option value="">All publications</option><option value="UNPUBLISHED">Unpublished</option><option value="PUBLISHED">Published</option></MaterialSelect></label>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!list && !error ? (
-        <LoadingRows label="Loading projects" />
+      {error && <div className={workspace.state} role="alert"><strong>Couldn’t load projects</strong><p>{error}</p><MuiButton onClick={() => reload(n => n + 1)}>Try again</MuiButton></div>}
+      {!list && !error && <div className={workspace.loading}><LoadingRows label="Loading projects" /></div>}
+      {list && (list.items.length === 0 ? (
+        <div className={workspace.state}>
+          <span className={workspace.illustration} aria-hidden="true">{filtered ? <FolderSearch /> : <Building2 />}</span>
+          <h2>{filtered ? "No matching projects" : "No projects yet"}</h2>
+          <p>{filtered ? "Try another project name or adjust your filters." : "Create a project to manage its details and track its publication here."}</p>
+          {filtered && <MuiButton variant="outlined" onClick={clearFilters}>Clear filters</MuiButton>}
+        </div>
       ) : (
-        <div className={styles.projectCards}>
+        <div className={table.scroll} tabIndex={0} role="region" aria-label="Builder projects table"><table className={table.table} aria-label="Projects"><thead><tr><th>Project</th><th>Moderation</th><th>Publication</th><th>Construction</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
           {list?.items.map((r) => (
-            <ProjectCard key={r.id} record={r} locale={locale} inventory={inventory} archiving={archiving === r.id} open={() => select(r.id)}
-              archive={async () => {
+            <tr key={r.id}><td><strong>{String(r.name??r.title??"Untitled project")}</strong><small>{String(r.cityName??"")}</small></td><td><ProjectStatus value={String(r.moderation??"DRAFT")}/></td><td><ProjectStatus value={String(r.publication??"UNPUBLISHED")}/></td><td>{String(r.constructionStatus??"—").replaceAll("_"," ")}</td><td><time>{recordDate(r.createdAt,locale)}</time></td><td><time>{recordDate(r.updatedAt,locale)}</time></td><td><div className={table.actions}><MuiButton type="button" onClick={()=>select(r.id)}>Open project</MuiButton><MuiButton type="button" color="error" disabled={Boolean(archiving)} onClick={async () => {
                 if (archiving) return;
                 setArchiving(r.id);
                 try {
@@ -296,18 +312,18 @@ export function ProjectWorkbench({
                   toast.success("Project archived. You can find it in Archived.");
                 } catch (failure) {toast.error(failure instanceof Error ? failure.message : "Could not archive the project.");}
                 finally {setArchiving("");}
-              }}/>
+              }}>{archiving===r.id?"Archiving…":"Archive"}</MuiButton></div></td></tr>
           ))}
-        </div>
-      )}
-      {list?.total === 0 && <p>No projects match these filters.</p>}
-      <div className={styles.actions}>
+        </tbody></table></div>
+      ))}
+      {(page > 1 || page * 20 < (list?.total ?? 0)) && <nav className={workspace.pagination} aria-label="Project pages">
         {page > 1 && (
-          <MuiButton type="submit" onClick={() => setPage((n) => n - 1)}>Previous page</MuiButton>
+          <MuiButton type="button" onClick={() => setPage((n) => n - 1)}>Previous page</MuiButton>
         )}
         {page * 20 < (list?.total ?? 0) && (
-          <MuiButton type="submit" onClick={() => setPage((n) => n + 1)}>Next page</MuiButton>
+          <MuiButton type="button" onClick={() => setPage((n) => n + 1)}>Next page</MuiButton>
         )}
+      </nav>}
       </div>
     </section>
   );
@@ -319,14 +335,12 @@ function ProjectEditor({
   admin,
   inventory,
   exit,
-  simple,
 }: {
   id: string;
   locale: string;
   admin: boolean;
   inventory: boolean;
   exit: () => void;
-  simple?: () => void;
 }) {
   const prefix = base + "/" + id,
     assetRoot = "/projects/" + id + "/assets",
@@ -664,7 +678,6 @@ function ProjectEditor({
   return (
     <section className={styles.page}>
       <div className={styles.heading}>
-        {simple && <MuiButton type="button" disabled={busy} onClick={() => { if (leave()) simple(); }}>Back to project form</MuiButton>}
         <MuiButton
           type="button"
           onClick={() => {

@@ -79,8 +79,8 @@ export function PropertyGallery({sources, title,metadata=[]}: {sources: string[]
           </MuiButton>
         )})}
         {total > 1 && <div className={styles.galleryControls}>
-          <MuiButton type="button" aria-label="Previous gallery preview" onClick={()=>changeLead(-1)}><ChevronLeft size={17}/></MuiButton>
-          <MuiButton type="button" aria-label="Next gallery preview" onClick={()=>changeLead(1)}><ChevronRight size={17}/></MuiButton>
+          <button className={styles.imageArrow} data-gallery-arrow="previous-preview" type="button" aria-label="Previous gallery preview" onClick={()=>changeLead(-1)}><ChevronLeft size={24} aria-hidden="true"/></button>
+          <button className={styles.imageArrow} data-gallery-arrow="next-preview" type="button" aria-label="Next gallery preview" onClick={()=>changeLead(1)}><ChevronRight size={24} aria-hidden="true"/></button>
         </div>}
       </div>
       <dialog aria-labelledby={viewerId} className={styles.viewer} data-motion="dialog" data-shape={shapes[activeSource]} ref={dialogRef} onKeyDown={handleKeys}
@@ -99,8 +99,8 @@ export function PropertyGallery({sources, title,metadata=[]}: {sources: string[]
                 onLoad={({currentTarget}) => rememberShape(activeSource, currentTarget)} />
               : unavailable.has(activeSource) ? <p className={styles.missing}><ImageOff size={24} aria-hidden="true" /> {activeVideo ? "Video" : "Photo"} unavailable</p> : null}
             {total > 1 && <>
-              <MuiButton aria-label={hasVideos ? "Previous item" : "Previous photo"} className={`${styles.viewerButton} ${styles.previous}`} onClick={() => changeMedia(-1)} type="button"><ChevronLeft size={24} aria-hidden="true" /></MuiButton>
-              <MuiButton aria-label={hasVideos ? "Next item" : "Next photo"} className={`${styles.viewerButton} ${styles.next}`} onClick={() => changeMedia(1)} type="button"><ChevronRight size={24} aria-hidden="true" /></MuiButton>
+              <button data-gallery-arrow="previous" aria-label={hasVideos ? "Previous item" : "Previous photo"} className={`${styles.imageArrow} ${styles.previous}`} onClick={() => changeMedia(-1)} type="button"><ChevronLeft size={24} aria-hidden="true" /></button>
+              <button data-gallery-arrow="next" aria-label={hasVideos ? "Next item" : "Next photo"} className={`${styles.imageArrow} ${styles.next}`} onClick={() => changeMedia(1)} type="button"><ChevronRight size={24} aria-hidden="true" /></button>
             </>}
           </div>
           {details && <p>{[details.category === "Floor plan" && floorPlanLabel(details.floor),details.classification,details.caption].filter(Boolean).join(" · ")}</p>}

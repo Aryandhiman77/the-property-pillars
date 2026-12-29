@@ -26,7 +26,7 @@ export const wizardSteps = [
   "Registration & timeline",
   "Configurations & pricing",
   "Photos & amenities",
-  "Review & submit",
+  "Preview & post",
 ];
 export const storedSteps = [1, 3, 7, 11, 20];
 export const str = (v: unknown) => (v == null ? "" : String(v));
@@ -90,6 +90,7 @@ const baseKeys: Record<number, string[]> = {
     "stateId",
     "cityId",
     "localityId",
+    "localityName",
     "address",
     "postalCode",
     "latitude",
@@ -286,8 +287,6 @@ export function validateStep(
     const images = media.filter((r) => !r.removed);
     if (!images.some((r) => r.category === "Cover" && r.url))
       errors.media = "Add an image and select it as the cover.";
-    if (images.some((r) => !r.classification))
-      errors.media = "Choose the classification for every image.";
   }
   return errors;
 }

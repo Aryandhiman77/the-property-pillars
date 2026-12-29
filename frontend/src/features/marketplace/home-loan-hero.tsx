@@ -20,7 +20,7 @@ export function HomeLoanHero() {
     <div className={styles.visual}>
       <Image src="/images/banners/home-loan-courtyard.webp" alt="" fill priority sizes="(max-width: 760px) 100vw, 56vw" />
       {lowest && <a className={styles.rate} href="#bank-offers">
-        <span>{t("loanHeroRates")}</span><strong>{lowest.rate.toFixed(2)}%</strong><small>{t("loanHeroRateUnit")}</small>
+        <span>{t("loanHeroRates")}</span><strong>{lowest.rate.toFixed(2)}%</strong><small>{t("loanHeroRateUnit")} · T&amp;C</small><small>{lowest.bank}</small>
       </a>}
     </div>
     <div className={styles.content}>

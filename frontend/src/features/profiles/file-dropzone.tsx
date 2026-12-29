@@ -1,12 +1,13 @@
 "use client";
 import {useAccountStep} from "./account-step";
 import {useEffect, useId, useState} from "react";
-import {ImagePlus, FileUp} from "lucide-react";
+import {ImagePlus, FileUp, Trash2} from "lucide-react";
+import type {ProfileAsset} from "./controls";
 import Image from "next/image";
 import styles from "./profiles.module.css";
 
-export function ProfileFileDropzone({label, accept, saved, file, onChange, error, cover=false}: {
-  label:string; accept:string; saved?:string; file?:File; onChange:(file:File)=>void; error?:string; cover?:boolean;
+export function ProfileFileDropzone({label, accept, savedFiles, file, onChange, onRemove, disabled, error, cover=false}: {
+  label:string; accept:string; savedFiles:ProfileAsset[]; file?:File; onChange:(file:File)=>void; onRemove:(asset:ProfileAsset)=>void; disabled?:boolean; error?:string; cover?:boolean;
 }) {
   const id=useId();
   const step=useAccountStep();
@@ -15,6 +16,7 @@ export function ProfileFileDropzone({label, accept, saved, file, onChange, error
     if (!file?.type.startsWith("image/")) {setPreview("");return;}
     const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);
   },[file]);
+  const saved = savedFiles[0] && "/api/v1/profiles/files/"+savedFiles[0].id;
   const image=preview||(!accept.includes(".pdf")?saved:undefined)||(cover?(step?.role==="BUYER"?"/images/daylight/banners/properties.webp":"/images/profile-cover-placeholder.svg"):undefined);
   return <div className={styles.fileField} data-cover={cover||undefined}>
     <label htmlFor={id} className={styles.fileDropzone} data-cover={cover||undefined}
@@ -24,7 +26,10 @@ export function ProfileFileDropzone({label, accept, saved, file, onChange, error
       <input id={id} type="file" accept={accept} aria-label={label} aria-describedby={cover?id+"-dimensions":undefined} onChange={e=>{const next=e.target.files?.[0];if(next)onChange(next);e.target.value="";}}/>
     </label>
     {cover&&<small id={id+"-dimensions"} className={styles.coverHelp}>Recommended size: <strong>1200 × 400 px</strong> (3:1 landscape).</small>}
-    {!file && saved && <a href={saved} target="_blank" rel="noreferrer">View saved file</a>}
+    {!file && savedFiles.map(asset=><div key={asset.id} className={styles.savedFileActions}>
+      <a href={"/api/v1/profiles/files/"+asset.id} target="_blank" rel="noreferrer">{savedFiles.length>1 ? asset.originalName : "View saved file"}</a>
+      <button type="button" aria-label={"Remove "+asset.originalName} disabled={disabled} onClick={()=>onRemove(asset)}><Trash2 size={14} aria-hidden="true"/>Remove</button>
+    </div>)}
     {error && <small role="alert">{error}</small>}
   </div>;
 }

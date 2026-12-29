@@ -9,6 +9,14 @@
 }
 
 .task.embedded { max-width: none; padding-block: 0; }
+.builderAccess {display:flex;align-items:flex-start;gap:22px;max-width:760px;margin:20px auto 40px;padding:32px;border:1px solid var(--market-line,#d4e2e5);border-radius:18px;background:linear-gradient(120deg,#f0f7f5,#fff 70%);box-sizing:border-box}
+.builderAccessIcon {display:grid;place-items:center;flex:none;width:62px;height:62px;border-radius:16px;background:#e0efed;color:#164759}
+.task .builderAccess h1 {font-size:clamp(1.4rem,3vw,1.9rem);line-height:1.25;margin:0}
+.builderAccess p {max-width:55ch;margin:12px 0 22px;line-height:1.65;color:var(--market-muted,#536a75)}
+.builderAccess :global(.market-button) {display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:11px 18px;text-decoration:none}
+.builderBrowse {display:block;width:fit-content;margin-top:16px;font-size:.9rem;color:var(--market-accent-ink,#164759);text-underline-offset:4px}
+.builderAccess a:focus-visible {outline:2px solid #164759;outline-offset:4px}
+@media(max-width:600px){.builderAccess{flex-direction:column;gap:16px;padding:24px 20px;margin-block:12px 24px}.builderAccess :global(.market-button){justify-content:center;box-sizing:border-box;max-width:100%}}
 .task.materialPage {max-width:1120px;width:100%;padding-top:12px}
 .materialPage .taskGuide {margin:0 0 12px;border:1px solid #c9e0dc;border-radius:10px;background:linear-gradient(100deg,#eaf4f0,#e5f0ef);color:var(--market-ink,#14313d);padding:0}
 .materialPage .taskGuide summary {display:flex;align-items:center;gap:10px;padding:12px 16px;font-size:13px;font-weight:750;list-style:none;cursor:pointer}

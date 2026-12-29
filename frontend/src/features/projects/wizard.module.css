@@ -376,14 +376,6 @@
 .wizard :global(.MuiButton-root.Mui-disabled) {
   opacity: 0.55;
 }
-.advanced {
-  padding-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  color: #657b83;
-}
 .progress {
   display: flex;
   gap: 12px;
@@ -436,10 +428,11 @@
   margin-bottom: 6px;
 }
 .assetPicker {
-  padding: 12px;
-  border: 1px dashed #b5cace;
-  border-radius: 8px;
-  margin: 10px 0;
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  margin: 4px 0;
   min-width: 0;
 }
 .assetPicker > label {
@@ -769,3 +762,5 @@
     animation: none;
   }
 }
+.areaControl{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,38%);border:1px solid #cddcde;border-radius:9px;background:white;min-width:0}.areaControl :global(.MuiOutlinedInput-notchedOutline){border:0}.areaControl>div:last-child{min-width:0;border-inline-start:1px solid #dbe6e6}.areaControl button[role=combobox]{border:0;background:#f4f8f8;border-radius:0 9px 9px 0;min-height:44px}.areaControl:focus-within{outline:1px solid #16818a}
+.photoGroups{display:grid;gap:18px}.photoGroup{min-width:0;padding-block:10px;border-top:1px solid #e0e9eb}.photoGroup h3{margin:0 0 12px}.documentGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:600px){.documentGrid{grid-template-columns:1fr}}

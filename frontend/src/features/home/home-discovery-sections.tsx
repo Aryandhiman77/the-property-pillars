@@ -1,4 +1,6 @@
 "use client";
+import {useCatalogue} from "@/features/marketplace/use-catalogue";
+import {ContentCardSkeletons} from "@/components/ui/content-skeleton";
 
 import {localePrefix} from "@the-property-pillar/contracts";
 import MuiButton from "@mui/material/Button";
@@ -7,12 +9,14 @@ import {useId, useState} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {ArrowRight, ArrowUpRight, ChartNoAxesColumnIncreasing, House} from "lucide-react";
-import {articleTopics, propertyBudgetBoundaries, propertyBudgetTiers, propertyCategoryCards, type ArticleTopic} from "@the-property-pillar/contracts";
+import {propertyBudgetBoundaries, propertyBudgetTiers, propertyCategoryCards, type ArticleNavigation, type ArticleTopic} from "@the-property-pillar/contracts";
+import {populatedArticleTopics} from "@/features/articles/article-navigation";
+import {populatedPropertyCategories,type PropertyCategoryCounts} from "./home-browse-state";
 import {useTranslations} from "next-intl";
-import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
+import {Skeleton} from "@/components/ui/loading-skeleton";
 import type {ArticleCardData} from "@/features/articles/types";
 import {ArticleCard} from "@/features/articles/article-cards";
-import {useSiteLocation} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {discoveryLocationScopeParams,scopedLocationHref} from "@/features/location/discovery-location";
 import type {Listing} from "@/features/marketplace/directory";
 import {useListingQuery} from "@/features/marketplace/use-listing-query";
@@ -23,28 +27,33 @@ import type {FeaturedContact,FeaturedDealerIdentity} from "./featured-profile-ty
 import {HomeRail} from "./home-rail";
 import styles from "./home-sections.module.css";
 
-const categoryIds = Object.keys(propertyCategoryCards) as Array<keyof typeof propertyCategoryCards>;
-
 function useHomeFeed<T>(path: string,waitForLocation=false) {
   const result=useListingQuery<T>(path,{waitForLocation});
   return result.data??(result.error?null:undefined);
 }
 
+export function useHomePropertyCategories() {
+  const {place} = useSiteLocation();
+  const catalogue=useCatalogue("PROPERTY_TYPE",{country:place?.countryCode});
+  const query = discoveryLocationScopeParams(place);
+  const counts = useHomeFeed<PropertyCategoryCounts>("/public/properties/categories?" + query,true);
+  const ids=populatedPropertyCategories(counts,catalogue.items?.map(row=>row.code));
+  return {place,catalogue,counts,ids};
+}
 export function PropertyCategories({locale,title}: {locale: string;title?:string}) {
   const heading = useId();
   const t = useTranslations("HomeDiscovery");
-  const {place} = useSiteLocation();
-  const query = discoveryLocationScopeParams(place);
-  const counts = useHomeFeed<Record<keyof typeof propertyCategoryCards, number>>("/public/properties/categories?" + query,true);
+  const {place,catalogue,counts,ids}=useHomePropertyCategories();
+  if(!ids.length)return null;
   return <section className={`market-width market-architecture-backdrop ${styles.section} ${styles.compactSection}`} aria-labelledby={heading}>
     <header className={styles.heading}><div><h2 id={heading}>{title??t("categories")}</h2>{place?.city && <p>{place.city}</p>}</div></header>
-    <HomeRail className={styles.categoryRail} label="property categories">
-      {categoryIds.map((id) => {
+    <HomeRail className={styles.categoryRail} label="property categories" alwaysShowControls>
+      {ids.map((id) => {
         const filters = new URLSearchParams();
-        filters.set("types", propertyCategoryCards[id].join(","));
+        filters.set("types", (catalogue.items?catalogue.items.filter(row=>(propertyCategoryCards[id] as readonly string[]).includes(row.code)).map(row=>row.code):propertyCategoryCards[id]).join(","));
         return <Link key={id} className={`${styles.category} ${styles[id]}`} href={scopedLocationHref(`${localePrefix(locale)}/properties?${filters}`,place)}>
           <div className={styles.categoryCopy}><h3>{t(id)}</h3>
-            {counts ? <p>{t("propertyCount", {count: counts[id]})}</p> : counts === undefined ? <Skeleton className={styles.countPlaceholder} /> : null}
+            {counts ? <p>{t("propertyCount", {count: Number(counts[id])})}</p> : counts === undefined ? <Skeleton className={styles.countPlaceholder} /> : null}
           </div>
           <div className={styles.categoryImage} aria-hidden="true">
             <Image src={`/images/property-categories/${id}.png`} alt="" fill sizes="(max-width: 340px) 82vw, (max-width: 963px) 260px, (max-width: 1185px) 27vw, 360px" />
@@ -77,7 +86,7 @@ export function TopBuilders({locale,featuredOnly=false}: {locale: string;feature
             location:builder.location??undefined,locations:builder.locations,saleCount:builder.saleCount,rentCount:builder.rentCount,
             yearsExperience:builder.yearsExperience,propertyCount:builder.count,href,contactHref:href+"#property-actions"}}/>;
       })}
-    </HomeRail> : <SkeletonStatus label="Loading top builders"><Skeleton /></SkeletonStatus>}
+    </HomeRail> : <ContentCardSkeletons kind="dealer" layout="rail" count={3} label="Loading top builders"/>}
   </section>;
 }
 
@@ -123,20 +132,24 @@ export function FeaturedDealers({locale, extra=[]}: {
 export function BrowseByBudget({locale}: {locale: string}) {
   const heading = useId();
   const t = useTranslations("HomeDiscovery");
+  const {place}=useSiteLocation();
+  const counts=useHomeFeed<Partial<Record<typeof propertyBudgetTiers[number],number>>>("/public/properties/navigation/budgets?"+discoveryLocationScopeParams(place),true);
+  const tiers=counts?propertyBudgetTiers.filter(tier=>Number(counts[tier])>0):propertyBudgetTiers;
   const {midStarts, luxuryAbove} = propertyBudgetBoundaries;
   const price = new Intl.NumberFormat(locale === "en" ? "en-IN" : locale, {style: "currency", currency: "INR", maximumFractionDigits: 0});
   const ranges = [`< ${price.format(midStarts)}`, `${price.format(midStarts)} – ${price.format(luxuryAbove)}`, `> ${price.format(luxuryAbove)}`];
+  if(counts===null||!tiers.length)return null;
   return <section className={`market-width market-architecture-backdrop ${styles.section}`} aria-labelledby={heading}>
     <div className={styles.budgetPanel}>
       <div className={styles.budgetLead}><span className={styles.budgetArtwork} aria-hidden="true"><ChartNoAxesColumnIncreasing size={64} /><House size={55} /></span>
         <p>{t("budgetPrompt")}</p></div>
       <div className={styles.budgetCard}>
         <header><h2 id={heading}>{t("budget")}</h2><p>{t("budgetDescription")}</p></header>
-        {propertyBudgetTiers.map((budget, i) => <Link key={budget} className={styles.budgetRow}
-          href={`${localePrefix(locale)}/properties?${new URLSearchParams({budget, intent: "SALE", currency: "INR"})}`}>
+        {counts===undefined?<div role="status" aria-label={t("budget")}>{propertyBudgetTiers.map(tier=><div key={tier} className={styles.budgetRow}><Skeleton className={styles.countPlaceholder}/></div>)}</div>:tiers.map(budget => {const i=propertyBudgetTiers.indexOf(budget);return <Link key={budget} className={styles.budgetRow}
+          href={scopedLocationHref(`${localePrefix(locale)}/properties`,place,{budget,intent:"SALE",currency:"INR"})}>
           <span className={styles.rupeeMedallion} aria-hidden="true">{"₹".repeat(i + 1)}</span>
           <span><strong>{t(budget)}</strong><small><bdi>{ranges[i]}</bdi> / {t("sqft")}</small></span><ArrowRight size={18} aria-hidden="true" />
-        </Link>)}
+        </Link>;})}
       </div>
     </div>
   </section>;
@@ -147,10 +160,8 @@ type ArticleFeed = {items: ArticleCardData[]; total: number};
 function HomeArticleFeed({locale, topic}: {locale: string; topic: ArticleTopic}) {
   const t = useTranslations("Articles");
   const feed = useHomeFeed<ArticleFeed>(`/public/articles?${new URLSearchParams({locale, topic, limit: "12"})}`);
-  if (feed === undefined) return <SkeletonStatus label={t("title")} className={styles.articleLoading}>
-    {Array.from({length: 4}, (_, index) => <Skeleton key={index} />)}
-  </SkeletonStatus>;
-  if (!feed?.items.length) return <p className={styles.articleEmpty} role="status">{t(feed ? "empty" : "actionFailed")}</p>;
+  if (feed === undefined) return <ContentCardSkeletons kind="article" layout="rail" count={4} label={t("title")}/>;
+  if (!feed?.items.length) return feed === null ? <p className={styles.articleEmpty} role="status">{t("actionFailed")}</p> : null;
   return <HomeRail className={styles.articleRail} label="articles">
     {feed.items.map((article) => <ArticleCard key={article.id} article={article} locale={locale} compact />)}
   </HomeRail>;
@@ -161,15 +172,18 @@ export function TopHomeArticles({locale}: {locale: string}) {
   const t = useTranslations("HomeDiscovery");
   const [selected, setSelected] = useState<ArticleTopic>();
   const recent = useHomeFeed<ArticleFeed>(`/public/articles?${new URLSearchParams({locale, limit: "12"})}`);
+  const navigation = useHomeFeed<ArticleNavigation>("/public/articles/navigation/facets");
   if (!recent?.items.length) return null;
-  const topic = selected ?? (recent.items.some((article) => article.topic === "NEWS") ? "NEWS" : recent.items[0].topic);
+  const topics = populatedArticleTopics(navigation, recent.items);
+  const topic = selected && topics.includes(selected) ? selected : topics.includes("NEWS") ? "NEWS" : topics[0];
+  if (!topic) return null;
   return <section className={`market-width market-architecture-backdrop ${styles.section} ${styles.editorial}`} aria-labelledby={heading}>
     <header className={styles.heading}>
       <h2 id={heading}>{t("articles")}</h2>
       <Link className={styles.sectionLink} href={`${localePrefix(locale)}/articles`}>{t("articleLink")} <ArrowUpRight size={17} aria-hidden="true" /></Link>
     </header>
     <div className={styles.articleTabs} role="group" aria-label={t("articleCategories")}>
-      {articleTopics.map((key) => <MuiButton key={key} type="button" aria-pressed={key === topic} onClick={() => setSelected(key)}>{t(key)}</MuiButton>)}
+      {topics.map((key) => <MuiButton key={key} type="button" aria-pressed={key === topic} onClick={() => setSelected(key)}>{t(key)}</MuiButton>)}
     </div>
     <div key={topic} className={styles.issueFeed}><HomeArticleFeed locale={locale} topic={topic} /></div>
   </section>;

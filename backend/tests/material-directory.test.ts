@@ -7,7 +7,7 @@ import {prisma as db} from "../src/database/prisma.js";
 import {materialSearchQuery,materialFacetRequest} from "../src/workspace/material-directory.js";
 
 test("material filters accept bounded multi-selects and reject malformed specifications and invalid ranges",()=>{
-  const parsed=materialSearchQuery.parse({mBrand:["UltraTech","ACC"],mCategory:"CEMENT",mSpec:JSON.stringify({id:"grade",value:"53"}),minPrice:"300",maxPrice:"400",currency:"INR"});
+  const parsed=materialSearchQuery.parse({mBrand:["UltraTech","ACC"],mCategory:"CEMENT",mSpec:JSON.stringify({id:"grade",value:"53"}),minPrice:"300",maxPrice:"400",currency:"INR",mUnit:"BAG"});
   assert.deepEqual(parsed.mBrand,["UltraTech","ACC"]);assert.deepEqual(parsed.mCategory,["CEMENT"]);assert.deepEqual(parsed.mSpec,[{id:"grade",value:"53"}]);
   for(const input of [{mSpec:'{"id":"grade"}'},{mSpec:"not-json"},{minPrice:100,maxPrice:50,currency:"INR"},{minPrice:100},{sort:"price-low"},{mBrand:Array(61).fill("brand")},{minOrder:10,maxOrder:2},{mAvailability:"FAKE"}])assert(!materialSearchQuery.safeParse(input).success);
   assert(!materialFacetRequest.safeParse({field:'b.id); DROP TABLE "User";--'}).success);
@@ -54,9 +54,9 @@ test("material search and facets share real listing filters, counts, pagination 
     assert.equal((await get("/search",{mSpec:[JSON.stringify({id:finish.id,value:"Matt"}),JSON.stringify({id:finish.id,value:"Outdoor"})]})).total,1);
     assert.equal((await get("/search",{mCity:"Chandigarh"})).items[0].title,"Cement B");
     assert.equal((await get("/search",{place:JSON.stringify({kind:"city",value:"Chandigarh",country:"IN"})})).items[0].title,"Cement B");
-    assert.equal((await get("/search",{minPrice:350,maxPrice:350,currency:"INR",mCategory:"CEMENT"})).total,2);
-    assert.equal((await get("/search",{minPrice:600,currency:"INR",mCategory:"PAINTS"})).total,1);
-    assert.equal((await get("/search",{mPricing:"ON_REQUEST",minPrice:1,currency:"INR"})).total,0);
+    assert.equal((await get("/search",{minPrice:350,maxPrice:350,currency:"INR",mCategory:"CEMENT",mUnit:"BAG"})).total,2);
+    assert.equal((await get("/search",{minPrice:600,currency:"INR",mCategory:"PAINTS",mUnit:"L"})).total,1);
+    assert.equal((await get("/search",{mPricing:"ON_REQUEST",minPrice:1,currency:"INR",mUnit:"BAG"})).total,0);
     assert.equal((await get("/search",{minOrder:50})).items[0].title,"Tiles");
     assert.equal((await get("/search",{mQuantity:"10"})).total,3);assert.equal((await get("/search",{mQuantity:["5","10"]})).total,4);
     assert.equal((await get("/search",{mDelivery:"0"})).total,1);assert.equal((await get("/search",{mTax:"1"})).total,1);
@@ -82,7 +82,7 @@ test("material search and facets share real listing filters, counts, pagination 
     assert.equal((await get("/facet-options",{field:"mBrand",mCategory:"BULK",cursor:20})).items.length,4);
     const last=await get("/facet-options",{field:"mBrand",mCategory:"BULK",search:"Bulk 23"});assert.equal(last.items[0].label,"Bulk 23");assert.equal(last.items[0].count,1);
     const page2=await get("/search",{page:2});assert.equal(page2.items.length,10);assert(!page2.items.some((item:{id:string})=>search.items.some((first:{id:string})=>first.id===item.id)));
-    const ordered=await get("/search",{sort:"price-low",currency:"INR",mCategory:"CEMENT"});assert.equal(ordered.items[0].title,"Cement B");
+    const ordered=await get("/search",{sort:"price-low",currency:"INR",mCategory:"CEMENT",mUnit:"BAG"});assert.equal(ordered.items[0].title,"Cement B");
     const now=new Date(),order=await db.billingOrder.create({data:{tenantId:tenant.id,userId:a.id,status:"CAPTURED",priceId:"local-test",planName:"Test feature",entitlementType:"LISTING_FEATURE",entitlementDays:1,targetId:ids["Cement A"],idempotencyKey:"material-filter-test",requestHash:"test",receipt:"material-filter-"+tenant.id,basePaise:100,taxRateBps:0,taxPaise:0,totalPaise:100,billingSnapshot:{},supplierSnapshot:{},termsAcceptedAt:now}});
     const entitlement=await db.billingEntitlement.create({data:{tenantId:tenant.id,userId:a.id,type:"LISTING_FEATURE",targetId:ids["Cement A"],sourceOrderId:order.id,startsAt:new Date(now.getTime()-1000),endsAt:new Date(now.getTime()+60000)}});
     const featured=await get("/search",{featured:"1"});assert.equal(featured.items[0]?.title,"Cement A",JSON.stringify(featured));

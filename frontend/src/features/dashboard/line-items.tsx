@@ -31,7 +31,6 @@ export function readLines(value: unknown): LineItem[] {
     for (const field of Object.keys(fields) as LineField[]) {
       if (typeof value[field] === "string" || typeof value[field] === "number") row[field] = String(value[field]);
     }
-    row.category = materialOptionValue(materialCategories, row.category) ?? row.category;
     row.unit = materialOptionValue(materialUnits, row.unit) ?? row.unit;
     return row;
   });

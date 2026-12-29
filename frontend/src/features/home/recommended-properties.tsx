@@ -13,8 +13,8 @@ import {useMarketplaceAuth} from "@/features/auth/marketplace-session";
 import {apiRequest} from "@/lib/api/client";
 import {CompactPropertyCard, ListingGridSkeleton, type Listing} from "@/features/marketplace/directory";
 import {HomeRail} from "./home-rail";
-import {useSiteLocation} from "@/features/location/site-location";
-import {discoveryLocationParams} from "@/features/location/discovery-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
+import {discoveryLocationParams,discoveryKeys} from "@/features/location/discovery-location";
 import {useListingQuery} from "@/features/marketplace/use-listing-query";
 import {browserPropertyInterests, clearBrowserPropertyInterests} from "./property-interests";
 import styles from "@/features/marketplace/directory.module.css";
@@ -32,7 +32,7 @@ export function RecommendedProperties({locale, page = 1, homepage = false,locati
   const {place}=useSiteLocation();
   const location=locationQuery?new URLSearchParams(locationQuery):discoveryLocationParams(place);
   const route = `${localePrefix(locale)}/properties/recommended`+(location.size?"?"+location:"");
-  const body={page,interests:browserPropertyInterests(),places:location.getAll("place").map(value=>JSON.parse(value)),country:location.get("country")||undefined,...Object.fromEntries([...location].filter(([key])=>["nearCity","nearCounty","nearState","nearCountry"].includes(key)))};
+  const body={page,interests:browserPropertyInterests(),places:location.getAll("place").map(value=>JSON.parse(value)),country:location.get("country")||undefined,...Object.fromEntries([...location].filter(([key])=>key!=="nearArea"&&(discoveryKeys as readonly string[]).includes(key)))};
   const interests=browserPropertyInterests();
   const response=useListingQuery<Recommendations>('/public/properties/recommendations?'+JSON.stringify({...body,interests}),{retry,waitForLocation:!locationQuery,load:()=>apiRequest<Recommendations>('/public/properties/recommendations',{method:'POST',body})});
   const result=response.data,failed=clearFailed||Boolean(!result&&response.error);
@@ -59,7 +59,7 @@ export function RecommendedProperties({locale, page = 1, homepage = false,locati
         : result?.personalized && <MuiButton className={styles.secondaryButton} type="button" disabled={clearing} onClick={() => void clear()}>Clear recommendation history</MuiButton>}
     </div>
     {failed ? <p className={styles.state} role="alert">Recommendations are unavailable. <MuiButton type="button" onClick={() => setRetry((value) => value + 1)}>Retry</MuiButton></p>
-      : !result ? <ListingGridSkeleton kind="properties" count={3} />
+      : !result ? <ListingGridSkeleton kind="properties" count={3} layout={homepage?"rail":undefined}/>
         : result.items.length ? (homepage
           ? <HomeRail className={styles.homeListingRail} label="recommended properties">{result.items.map((item) => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}</HomeRail>
           : <div className={styles.grid}>{result.items.map((item) => <CompactPropertyCard key={item.id} item={item} locale={locale} />)}</div>)

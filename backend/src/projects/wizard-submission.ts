@@ -1,8 +1,7 @@
 import { invalid, dates, type Owned, type Tx } from "./service.js";
 import { basic, configuration, image, amenity } from "./validation.js";
 
-/** Additional final validation for the simplified form; legacy clients keep
- * their existing contracts and Admin moderation still has the final authority. */
+/** Validate the complete, persisted wizard draft before posting. */
 export async function validateWizardSubmission(tx: Tx, project: Owned) {
   dates(project);
   if (
@@ -112,7 +111,7 @@ export async function validateWizardSubmission(tx: Tx, project: Owned) {
     if (!image.safeParse(fields).success)
       throw invalid(
         "media",
-        "Complete the category and classification for every project image.",
+        "Check the uploaded file and photo details for each project image.",
       );
   }
   for (const row of amenities)

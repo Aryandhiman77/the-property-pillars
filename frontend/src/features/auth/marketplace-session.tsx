@@ -7,8 +7,9 @@ import {createContext, useContext, useEffect, useRef, useState, type ReactNode} 
 import Link from "next/link";
 import Image from "next/image";
 import {useTranslations} from "next-intl";
-import {LayoutDashboard, LogIn, LogOut, UserRound, ChevronDown} from "lucide-react";
+import {LayoutDashboard, LogIn, LogOut, ChevronDown} from "lucide-react";
 import {ProfileTools} from "@/components/layout/profile-tools";
+import {AccountSummary} from "./account-summary";
 import {Toaster} from "react-hot-toast";
 import {useSession} from "./use-session";
 import {LoanEnquirySidebar} from "@/features/marketplace/loan-enquiry-sidebar";
@@ -72,8 +73,8 @@ export function MarketplaceAccountLink({locale, label, header, children}: {local
       <ChevronDown className="market-account-chevron" size={13} aria-hidden="true"/>
     </MuiButton>
     {open && <div className="market-account-links" data-motion="popover">
+      {session&&<AccountSummary session={session} href={href+"?view=profile"} onManage={()=>setOpen(false)}/>}
       <Link href={href} onClick={event => {setOpen(false); signIn?.(event);}}><Icon size={16} aria-hidden="true" />{text}</Link>
-      {session && <Link href={href + "?view=profile"} onClick={() => setOpen(false)}><UserRound size={16} aria-hidden="true" />{t("manageProfile")}</Link>}
       {children}
       <ProfileTools locale={locale} onNavigate={() => setOpen(false)} />
       {session && <MuiButton type="button" className="market-account-logout" disabled={auth.accountBusy} onClick={() => void auth.logout()}>

@@ -5,7 +5,9 @@ import MuiButton from "@mui/material/Button";
 import {BadgeCheck, ChevronDown, ShieldCheck, Star} from "lucide-react";
 
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
-import {AREA_UNITS, propertyTypeKey} from "@the-property-pillar/contracts";
+import {useCatalogue} from "./use-catalogue";
+import {readSearchLocation} from "@/features/location/discovery-location";
+import {AREA_UNITS, propertyTypeKey,propertyBrowsingGroups,propertyBrowseShortcuts,residentialSearch,propertyFieldApplies,propertyPaymentFrequencies,propertySearchData,propertyNumericFilters,propertyFamily} from "@the-property-pillar/contracts";
 import {useLocationCurrency} from "@/components/ui/location-currency";
 import {propertyAmenityFields} from "@/config/property-amenities";
 import {PropertyOptionPicker} from "./property-extras";
@@ -16,6 +18,7 @@ import {PropertyFilterPanel, BudgetRange, SearchFacet} from "./property-filter-p
 import css from "./listing-results.module.css";
 import styles from "./directory.module.css";
 import {WorkerFilters} from "@/features/skilled-services/worker-filters";
+import {CityDiscoveryControl} from "@/features/location/city-discovery-control";
 
 export type ResultFilters = {kind: DirectoryKey; value: string; facetQuery?:string; onChange: (value: string) => void; locationFilter?: (facets:Record<string,string[]>) => ReactNode; clearAll?:()=>void; defaultCurrency?:string;intent?:string;onIntentChange?:(value:string)=>void};
 type Scope = Parameters<typeof directoryFilterOptions>[0];
@@ -44,12 +47,19 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
   const typeCounts=typeData?.scope===facetQuery?typeData.counts:{};
   const [error, setError] = useState("");
   const [allTypes, setAllTypes] = useState(false);
-  const knownTypes = [...new Set([...(facets.propertyType ?? []).map(propertyTypeKey), ...(fields.get("types") ?? "").split(",").filter(Boolean)])];
+  const selectedPlace=readSearchLocation(new URLSearchParams(facetQuery));
+  const catalogue=useCatalogue(kind,{country:selectedPlace?.countryCode,purpose:intent||undefined});
+  const selectedCategory=catalogue.items?.find(row=>row.kind==="PROPERTY_CATEGORY"&&row.code===fields.get("segment"));
+  const browsingGroups=propertyBrowsingGroups(catalogue.items??[]);
+  const filterContext={...Object.fromEntries(new URLSearchParams(facetQuery)),...Object.fromEntries(fields)};
+  const activeFamilyData=propertySearchData(filterContext);
+  const allowedTypes=fields.has("browseGroup")?[...(browsingGroups.find(group=>group.code===fields.get("browseGroup"))?.types.map(row=>row.code)??[]),...(propertyBrowseShortcuts[fields.get("browseGroup")!]??[])]:selectedCategory?catalogue.items?.filter(row=>row.kind==="PROPERTY_TYPE"&&row.parentId===selectedCategory.id).map(row=>row.code):undefined;
+  const knownTypes = [...new Set([...(catalogue.items?.filter(row=>row.kind==="PROPERTY_TYPE").map(row=>row.code)??facets.propertyType??[]).map(propertyTypeKey), ...(fields.get("types") ?? "").split(",").filter(Boolean)])].filter(type=>!allowedTypes||allowedTypes.includes(type));
+  const availableTypes=knownTypes.filter(type=>(typeCounts[type]??0)>0);
   const beds = [...new Set([...(facets.bedrooms ?? []).map(n => Number(n) >= 5 ? "5+" : n), ...fields.getAll("bedrooms")])].sort();
   const property = kind === "properties";
-  const budget = property || kind === "workers";
   const scope = kind === "professionals" && fields.get("scope") === "legal-vastu" ? "legal" : kind as Scope;
-  const options = property ? [] : directoryFilterOptions(scope, facets).filter(({key}) => key !== "category");
+  const options = property ? [] : directoryFilterOptions(scope, facets,catalogue.items,{professionalGroup:fields.get("professionalGroup")??undefined}).filter(({key}) => key !== "category"||kind==="jobs");
   useEffect(() => {setFields(new URLSearchParams(value)); setError("");}, [value]);
   useEffect(() => {
     const controller = new AbortController();
@@ -80,6 +90,10 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
       if (value) next.set(key, value); else next.delete(key);
       if ((key === "minArea" || key === "maxArea") && value && !next.has("unit"))next.set("unit","SQFT");
       if (key === "currency" && value !== "INR") next.delete("budget");
+      if(key==="segment"||key==="browseGroup")next.delete("types");
+      if((key==="segment"||key==="browseGroup")&&value!=="RESIDENTIAL")next.delete("bedrooms");
+      if(key==="browseGroup")next.delete("segment");
+      if(key==="professionalGroup")next.delete("serviceType");
       return next;
     });
     setError("");
@@ -92,6 +106,7 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
     });
   }
   function budgetPrice(key:string,value:string) {
+    if(!intent&&value)onIntentChange?.("SALE");
     const next=new URLSearchParams(fields);
     if(value) next.set(key,value); else next.delete(key);
     next.set("currency",defaultCurrency);
@@ -103,6 +118,7 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
   useEffect(()=>{
     const next=new URLSearchParams(serialized);
     if(next.has("minPrice")||next.has("maxPrice"))next.set("currency",defaultCurrency);
+    if((next.has("minPrice")||next.has("maxPrice"))&&["RENT","LEASE"].includes(intent)){if(!next.has("priceFrequency"))next.set("priceFrequency","Monthly");if(!next.has("priceBasis"))next.set("priceBasis","PROPERTY");}
     for(const part of ["Price","Area"]){
       if(next.has("min"+part)&&next.has("max"+part)&&Number(next.get("min"+part))>Number(next.get("max"+part))){
         setError("Maximum "+part.toLowerCase()+" must be at least the minimum.");return;
@@ -112,15 +128,13 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
     if(next.toString()===currentValue.current)return;
     const timer=setTimeout(()=>notify.current(next.toString()),250);
     return()=>clearTimeout(timer);
-  },[serialized,defaultCurrency]);
+  },[serialized,defaultCurrency,intent]);
   function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();}
   const select = (key: string, label: string, choices: readonly {value: string; label: string}[]) =>
-    <label key={key}>{label}<MaterialSelect value={fields.get(key) ?? ""} onChange={(event) => set(key, event.target.value)}>
+    <label key={key}>{label}<MaterialSelect value={fields.get(key) ?? (key==="browseGroup"?fields.get("segment"):null) ?? ""} onChange={(event) => set(key, event.target.value)}>
       <option value="">Any</option>{choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </MaterialSelect></label>;
-  const choices = (items: readonly string[]) => items.map((value) => ({value, label: displayOption(value)}));
-  const number = (key: string, label: string, max = 1e15) => <label>{label}<MaterialInput type="number" min={0} max={max} step="any" value={fields.get(key) ?? ""}
-    onChange={(event) => set(key, event.target.value)} /></label>;
+  const choices = (items: readonly string[]) => items.map((value) => ({value, label: catalogue.items?.find(row=>row.code===value)?.label??displayOption(value)}));
   const groups = <>
       {property && <div className={css.intentTabs} aria-label="Listing type">{[["","All"],["SALE","Buy"],["RENT","Rent"],["LEASE","Lease"]].map(([value,label])=><button key={label} type="button" aria-pressed={intent===value} onClick={()=>onIntentChange?.(value)}>{label}</button>)}</div>}
       {property&&<div className={css.quickFlags} role="group" aria-label="Property highlights">
@@ -131,25 +145,26 @@ function ResultFilterForm({kind, value, facetQuery = "", onChange, locationFilte
               <Icon size={12} aria-hidden="true"/>{label}
             </button>)}
       </div>}
-      {!property && locationFilter && <FilterGroup title="Location" initialOpen>{locationFilter?.(facets)}</FilterGroup>}
-      {budget && <FilterGroup title="Budget" initialOpen>
-        {property ? <BudgetRange currency={defaultCurrency} min={fields.get("minPrice") ?? ""} max={fields.get("maxPrice") ?? ""} change={budgetPrice}/> : <div className={styles.rangeFields}>{number("minPrice", "Minimum price")}{number("maxPrice", "Maximum price")}</div>}
-      </FilterGroup>}
+      <CityDiscoveryControl/>
+      {!property && locationFilter && <FilterGroup title="Location refinements">{locationFilter?.(facets)}</FilterGroup>}
       {property && <>
-        {beds.length>0 && <FilterGroup title="Bedrooms" initialOpen><div className={css.beds}>{beds.map(n=><button key={n} type="button" aria-pressed={fields.getAll("bedrooms").includes(n)} onClick={()=>toggleValue("bedrooms",n)}>{n==="0"?"Studio":n+" BHK"}</button>)}</div></FilterGroup>}
-        {Object.entries({localityName:"Locality",projectName:"Project name",builderName:"Builder / Developer"}).filter(([key])=>facets[key]?.length||fields.getAll(key).length).map(([key,label])=><SearchFacet key={key+":"+facetQuery} field={key} scope={facetQuery} label={label} options={facets[key] ?? []} value={fields.getAll(key)} change={v=>toggleValue(key,v)}/>)}
-        <FilterGroup title="Property type">{knownTypes.filter((type,index)=>allTypes || index<5 || (fields.get("types") ?? "").split(",").includes(type)).map((type) => <label className={styles.checkFilter} key={type}>
-          <MaterialInput type="checkbox" value={type} checked={(fields.get("types") ?? "").split(",").includes(type)} onChange={(event) => {
+        {Object.entries({localityName:"Locality"}).filter(([key])=>facets[key]?.length||fields.getAll(key).length).map(([key,label])=><SearchFacet key={key+":"+facetQuery} field={key} scope={facetQuery} label={label} options={facets[key] ?? []} value={fields.getAll(key)} change={v=>toggleValue(key,v)}/>)}
+        {browsingGroups.length>0&&<FilterGroup title="Property category" initialOpen>{select("browseGroup","Category",browsingGroups.map(group=>({value:group.code,label:group.label})))}</FilterGroup>}
+        {availableTypes.length>0&&<FilterGroup title="Property type" initialOpen><div className={`${css.beds} ${css.propertyTypeChips}`} role="group" aria-label="Property types">{availableTypes.filter((type,index)=>allTypes || index<5 || (fields.get("types") ?? "").split(",").includes(type)).map((type) => <button type="button" key={type} aria-pressed={(fields.get("types") ?? "").split(",").includes(type)} onClick={() => {
             const current = (fields.get("types") ?? "").split(",").filter(Boolean);
-            set("types", (event.target.checked ? [...current, type] : current.filter((item) => item !== type)).join(","));
-          }} /> <span className={css.optionLabel}>{displayOption(type)}</span>
+            set("types", (current.includes(type) ? current.filter((item) => item !== type) : [...current, type]).join(","));
+          }}><span>{catalogue.items?.find(row=>row.kind==="PROPERTY_TYPE"&&row.code===type)?.label??displayOption(type)}</span>
           {typeCounts[type]!==undefined&&<small className={css.optionCount} aria-label={`${typeCounts[type]} listings`}>{typeCounts[type]}</small>}
-        </label>)}
-        {knownTypes.length > 5 && <MuiButton className={styles.expandTypes} type="button" aria-expanded={allTypes} onClick={()=>setAllTypes(!allTypes)}>{allTypes ? "Show fewer types" : "Show all property types"}</MuiButton>}</FilterGroup>
-        <FilterGroup title="Possession">
+        </button>)}</div>
+        {availableTypes.length > 5 && <MuiButton className={styles.expandTypes} type="button" aria-expanded={allTypes} onClick={()=>setAllTypes(!allTypes)}>{allTypes ? "Show fewer types" : "Show all property types"}</MuiButton>}</FilterGroup>}
+        <FilterGroup title="Budget" initialOpen><small>{intent==="RENT"?"Compare rent":intent==="LEASE"?"Compare lease amounts":"Compare sale prices"} in {defaultCurrency}</small>{["RENT","LEASE"].includes(intent)&&<><label>Payment frequency<MaterialSelect aria-label="Budget payment frequency" value={fields.get("priceFrequency")||"Monthly"} onChange={event=>set("priceFrequency",event.target.value)}>{propertyPaymentFrequencies.map(value=><option key={value}>{value}</option>)}</MaterialSelect></label><label>Price basis<MaterialSelect aria-label="Budget price basis" value={fields.get("priceBasis")||"PROPERTY"} onChange={event=>set("priceBasis",event.target.value)}><option value="PROPERTY">Entire property</option><option value="BED">Per bed</option><option value="ROOM">Per room</option></MaterialSelect></label></>}<BudgetRange currency={defaultCurrency} min={fields.get("minPrice") ?? ""} max={fields.get("maxPrice") ?? ""} change={budgetPrice}/></FilterGroup>
+        {residentialSearch(filterContext)&&beds.length>0 && <FilterGroup title="Bedrooms" initialOpen><div className={css.beds}>{beds.map(n=><button key={n} type="button" aria-pressed={fields.getAll("bedrooms").includes(n)} onClick={()=>toggleValue("bedrooms",n)}>{n==="0"?"0 bedrooms":n+" BHK"}</button>)}</div></FilterGroup>}
+        {Object.entries({projectName:"Project name",builderName:"Builder / Developer"}).filter(([key])=>facets[key]?.length||fields.getAll(key).length).map(([key,label])=><SearchFacet key={key+":"+facetQuery} field={key} scope={facetQuery} label={label} options={facets[key] ?? []} value={fields.getAll(key)} change={v=>toggleValue(key,v)}/>)}
+        {propertyFieldApplies("constructionStatus",activeFamilyData)&&<FilterGroup title="Possession">
         {select("construction", "Construction status", choices(facets.construction ?? []))}
-        <label>Possession by<MaterialInput type="date" value={fields.get("possessionBy")??""} onChange={e=>set("possessionBy",e.target.value)}/></label></FilterGroup>
-        <FilterGroup title="Amenities">{propertyAmenityFields.map(({key, label, options}) => select(key, label, options.filter(o=>facets[key]?.includes(o.value))))}
+        <label>Possession by<MaterialInput type="date" value={fields.get("possessionBy")??""} onChange={e=>set("possessionBy",e.target.value)}/></label></FilterGroup>}
+        {propertyFamily(activeFamilyData)!=="unknown"&&<FilterGroup title="Property specifications">{propertyNumericFilters.filter(filter=>propertyFieldApplies(filter.field,activeFamilyData)).map(filter=><label key={filter.key}>{filter.label}<MaterialInput type="number" min={0} max={filter.max} step="any" aria-label={filter.label} value={fields.get(filter.key)||""} onChange={event=>set(filter.key,event.target.value)}/></label>)}{propertyFamily(activeFamilyData)==="land"&&<>{select("cornerPlot","Corner plot",[{value:"Yes",label:"Yes"},{value:"No",label:"No"}])}{select("landUse","Land use",["Residential","Agricultural","Commercial","Industrial","Mixed use"].map(value=>({value,label:value})))}</>}{select("facing","Facing",["NORTH","SOUTH","EAST","WEST","NORTH_EAST","NORTH_WEST","SOUTH_EAST","SOUTH_WEST"].map(value=>({value,label:value.replaceAll("_"," ")})))}</FilterGroup>}
+        <FilterGroup title="Amenities">{propertyAmenityFields.filter(({key})=>propertyFieldApplies(key,activeFamilyData)).map(({key, label, options}) => select(key, label, options.filter(o=>facets[key]?.includes(o.value))))}
         {amenities.length>0&&<div className={css.includedAmenities}><span>Included amenities</span><PropertyOptionPicker type="amenities" compact aria-label="Included amenities" available={amenities.map(item=>[item.code,item.name])} counts={Object.fromEntries(amenities.map(item=>[item.code,item.count]))} values={(fields.get("amenity")??"").split(",").filter(Boolean)} onChange={values=>set("amenity",values.join(","))}/></div>}</FilterGroup>
         <FilterGroup title="More filters">
         {select("postedBy", "Listed by", [{value: "OWNER", label: "Property Owner"}, {value: "DEALER", label: "Property Dealer"}, {value: "BUILDER", label: "Builder"}].filter(o=>facets.postedBy?.includes(o.value)))}

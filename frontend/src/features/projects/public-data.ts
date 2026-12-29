@@ -143,7 +143,7 @@ export const builderName = (p: ProjectCard) =>
   p.builderProfile?.profile.user.fullName;
 export const human = (value?: string) =>
   value?.replaceAll("_", " ").toLowerCase();
-export const projectFetch = cache(async (path: string) => {
+export const projectFetch = cache(async (path: string, optional = false) => {
   const authority = (await headers()).get("host") ?? "",
     host = authority.split(":")[0],
     jar = await cookies();
@@ -159,7 +159,7 @@ export const projectFetch = cache(async (path: string) => {
     headers: uat ? { "X-Forwarded-Host": authority } : undefined,
     signal: AbortSignal.timeout(10000),
   });
-  if (res.status === 404) notFound();
+  if (res.status === 404) {if(optional)return null;notFound();}
   if (res.status === 422) return { error: (await res.json()).error.message };
   if (!res.ok) throw Error("Project information could not be loaded.");
   return (await res.json()).data;

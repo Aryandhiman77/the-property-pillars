@@ -1,4 +1,5 @@
 "use client";
+import {ContentCardSkeletons} from "@/components/ui/content-skeleton";
 import Link from "next/link";
 import {localePrefix} from "@the-property-pillar/contracts";
 import {HomeRail} from "@/features/home/home-rail";
@@ -9,6 +10,7 @@ import {publicTaskHref} from "@/config/public-tasks";
 import {JobBookmark,JobCard,jobFacts,jobText} from "./job-card";
 import styles from "./jobs.module.css";
 import {useMarketplaceSession} from "@/features/auth/marketplace-session";
+import {CatalogueLabel} from "@/features/marketplace/catalogue-label";
 export function JobDetails({item,locale}:{item:Listing;locale:string}) {
   const session=useMarketplaceSession();
   const facts=jobFacts(item,locale),prefix=localePrefix(locale);
@@ -21,6 +23,7 @@ export function JobDetails({item,locale}:{item:Listing;locale:string}) {
     <header className={styles.detailHeading}><div><h1>{item.title}</h1><p>{facts.employer&&<strong>{facts.employer}</strong>}{facts.location&&<span>{facts.location}</span>}<Link href={employerProfile?`${prefix}/advertisers/${encodeURIComponent(employerProfile)}`:openJobs}>{employerProfile?"View employer profile":"View employer jobs"}</Link></p></div><JobBookmark id={item.id} locale={locale}/></header>
     <dl className={styles.summary}>{[["Salary range",facts.salary],["Employment type",facts.employment],["Work mode",facts.mode],["Experience",facts.experience]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||"Not specified"}</dd></div>)}</dl>
     <div className={styles.detailLayout}><div className={styles.content}>
+      {jobText(item.data.category)&&<p>Job category: <CatalogueLabel kind="JOB_CATEGORY" value={jobText(item.data.category)} fallback="Saved job category"/></p>}
       {item.description&&<section><h2>Job description</h2><p>{item.description}</p></section>}
       {[["responsibilities","Key responsibilities"],["qualifications","Required qualifications"]].map(([key,title])=>entries(key).length>0&&<section key={key}><h2>{title}</h2><ul>{entries(key).map((value,index)=><li key={index}>{value}</li>)}</ul></section>)}
       {skills.length>0&&<section><h2>Technical skills</h2><ul className={styles.skills}>{skills.map(skill=><li key={skill}>{skill}</li>)}</ul></section>}
@@ -30,6 +33,6 @@ export function JobDetails({item,locale}:{item:Listing;locale:string}) {
       <section><h2>About the employer</h2>{facts.employer&&<p>{facts.employer}</p>}<p>Employer profile and current opportunities.</p>{employerProfile&&<Link href={`${prefix}/advertisers/${encodeURIComponent(employerProfile)}`}>View employer profile</Link>}<Link href={openJobs}>View open jobs</Link></section>
       <ReportProblem target="jobs" id={item.id} title={item.title}/>
     </aside></div>
-    <section className={styles.similar} aria-labelledby="similar-jobs"><h2 id="similar-jobs">Similar jobs</h2>{related.error?<p role="status">Similar jobs could not be loaded.</p>:!related.data?<p role="status">Loading similar jobs…</p>:jobs.length?<HomeRail label="Similar jobs" stateKey={"similar-jobs-"+item.id} className={styles.jobRail}>{jobs.map(job=><JobCard key={job.id} item={job} locale={locale}/>)}</HomeRail>:<p>No other published jobs are available yet.</p>}</section>
+    <section className={styles.similar} aria-labelledby="similar-jobs"><h2 id="similar-jobs">Similar jobs</h2>{related.error?<p role="status">Similar jobs could not be loaded.</p>:!related.data?<ContentCardSkeletons kind="job" layout="rail" count={3} label="Loading similar jobs"/>:jobs.length?<HomeRail label="Similar jobs" stateKey={"similar-jobs-"+item.id} className={styles.jobRail}>{jobs.map(job=><JobCard key={job.id} item={job} locale={locale}/>)}</HomeRail>:<p>No other published jobs are available yet.</p>}</section>
   </article>;
 }

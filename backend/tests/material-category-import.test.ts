@@ -2,11 +2,13 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {planCategoryImport} from "../src/materials/category-import.js";
 
-test("category aliases use the canonical category instead of creating parallel entries",()=>{
+test("category imports preserve explicit identity instead of merging broad search aliases",()=>{
   const existing=[{code:"PAINTS",name:"Paints",active:true,sortOrder:0}];
   const plan=planCategoryImport("name,code\nPaint,PAINT",existing);
-  assert.deepEqual(plan.errors,[]);assert.equal(plan.created,0);assert.equal(plan.updated,1);assert.equal(plan.rows[0]?.code,"PAINTS");
-  assert.equal(planCategoryImport("name\nPaint\nPaints",existing).errors.length,1);
+  assert.deepEqual(plan.errors,[]);assert.equal(plan.created,1);assert.equal(plan.updated,0);assert.equal(plan.rows[0]?.code,"PAINT");
+  assert.equal(planCategoryImport("name\nPaint\nPaints",existing).errors.length,0);
+  const separate=planCategoryImport("name,code\nBricks,BRICKS\nBlocks,BLOCKS\nDoors,DOORS\nWindows,WINDOWS",[]);
+  assert.deepEqual(separate.rows.map(row=>row.code),["BRICKS","BLOCKS","DOORS","WINDOWS"]);
 });
 
 test("category CSV supports BOM, quoting, embedded commas and existing status preservation",()=>{

@@ -72,6 +72,7 @@ export const specificationSchema = Object.fromEntries(
   ]),
 );
 const extraSpecKeys = new Set([
+  ...Object.keys(propertySpecificationFields).filter(key=>!Object.hasOwn(Prisma.PropertyScalarFieldEnum,key)),
   "listingKind", "projectLaunchDate", "hasBasement", "basementLevel", "googleMapsUrl", "openParkingArea", "coveredParkingArea",
   "regulatoryLink",
   "reraAuthority",

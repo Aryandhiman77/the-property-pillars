@@ -3,9 +3,9 @@ import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
 import {discoveryPreferenceShape,defaultDiscoveryPlaces} from "../workspace/discovery-order.js";
-import {discoveryCityNames} from "../locations/discovery-names.js";
-import { siteLocales, propertyTypeKey, normalizeLocationSearchInput } from "@the-property-pillar/contracts";
-import {placeQuery} from "../workspace/search-filters.js";
+import {discoveryPlaceNames} from "../locations/discovery-names.js";
+import { siteLocales, propertyTypeKey, normalizeLocationSearchInput,projectDevelopmentValue } from "@the-property-pillar/contracts";
+import {placeQuery,placeSchema} from "../workspace/search-filters.js";
 import { prisma } from "../database/prisma.js";
 import { env } from "../config/env.js";
 import { asyncHandler } from "../utils/async-handler.js";
@@ -17,16 +17,18 @@ import { invalid, missing } from "./service.js";
 import { publicBusinessProfiles } from "../profiles/public.js";
 import { contactPhone } from "../workspace/config.js";
 import { categories, currency, name, stages } from "./validation.js";
+import {publicProjectWhere as visible,publicProjectListingWhere} from "./public-visibility.js";
 
-const visible = (tenantId: string): Prisma.BuilderProjectWhereInput => ({
-  tenantId,
-  publication: "PUBLISHED",
-  workspace: {
-    status: "PUBLISHED",
-    publicAt: { not: null },
-    tenant: { isDemo: false },
-  },
-});
+function projectLocationWhere(locations:z.infer<typeof placeSchema>[]):Prisma.BuilderProjectWhereInput[] {
+  return locations.length?[{OR:locations.map(place=>({
+    AND:[
+      place.kind==="state"?{state:{name:{equals:place.value,mode:"insensitive" as const}}}:place.kind==="locality"?{localityName:{equals:place.value,mode:"insensitive" as const}}:
+        {cityName:{in:discoveryPlaceNames(place),mode:"insensitive" as const}},
+      ...(place.kind==="city"&&place.context?[{OR:[{state:{name:{equals:place.context,mode:"insensitive" as const}}},{stateId:null}]}]:[]),
+      ...(place.country?[{OR:[{country:{code:place.country}},...(place.country==="IN"?[{countryId:null}]:[])]}]:[]),
+    ],
+  }))}]:[];
+}
 const card = {
   id: true,
   slug: true,
@@ -152,6 +154,7 @@ const whatsappProfile = {
 } as const;
 export const projectPublic: ExpressRouter = Router();
 const r = projectPublic;
+r.use((_req,res,next)=>{res.set("Cache-Control","no-store");next();});
 r.get(
   "/project-builders/:id",
   asyncHandler(async (req, res) => {
@@ -186,7 +189,9 @@ r.get(
 );
 r.get("/new-projects/facets", asyncHandler(async (req,res) => {
   const tenantId = req.session?.tenantId ?? env.PUBLIC_TENANT_ID;
-  const rows = await prisma.builderProject.findMany({where:visible(tenantId), select:{
+  const query=parseInput(z.object({...discoveryPreferenceShape,place:placeQuery,city:name.optional(),country:z.string().regex(/^[A-Z]{2}$/).optional()}),req.query);
+  const locations=query.place.length?query.place:query.city?[{kind:"city" as const,value:query.city,country:query.country,exact:true}]:defaultDiscoveryPlaces(query);
+  const rows = await prisma.builderProject.findMany({where:{...visible(tenantId),AND:[...projectLocationWhere(locations),...query.country?[{country:{code:query.country}}]:[]]}, select:{
     cityName:true, localityName:true, category:true, constructionStatus:true, currency:true,
     builderProfile:{select:{brandName:true,legalName:true,profile:{select:{user:{select:{fullName:true}}}}}},
     configurations:{where:{active:true},select:{name:true,type:{select:{name:true}}}},
@@ -214,7 +219,7 @@ r.get(
         place:placeQuery,
         city: name.optional(),
         locality: name.optional(),
-        category: z.enum(categories).optional(),
+        category: z.preprocess(projectDevelopmentValue,z.enum(categories).optional()),
         type: name.optional(),
         configuration: name.optional(),
         status: z.enum(stages).optional(),
@@ -250,13 +255,7 @@ r.get(
       mode: "insensitive" as const,
     });
     const locations=q.place.length?q.place:defaultDiscoveryPlaces(q);
-    const locationFilters:Prisma.BuilderProjectWhereInput[]=locations.length?[{OR:locations.map(place=>({
-      AND:[
-        place.kind==="state"?{state:{name:contains(place.value)}}:place.kind==="locality"?{localityName:contains(place.value)}:
-          {cityName:{in:discoveryCityNames(place.value,place.country,place.context),mode:"insensitive"}},
-        ...(place.country?[{OR:[{country:{code:place.country}},{countryId:null}]}]:[]),
-      ],
-    }))}]:[];
+    const locationFilters:Prisma.BuilderProjectWhereInput[]=projectLocationWhere(locations);
     if(q.country)locationFilters.push({country:{code:q.country}});
     else if(!q.place.length&&q.nearCountry&&locations.length)locationFilters.push({OR:[{country:{code:q.nearCountry}},{countryId:null}]});
     const where: Prisma.BuilderProjectWhereInput = {
@@ -464,11 +463,7 @@ r.get(
         },
         updates: { orderBy: { date: "desc" } },
         listings: {
-          where: {
-            publicationState: "PUBLISHED",
-            availability: "AVAILABLE",
-            workspace: { publicAt: { not: null }, status: "PUBLISHED" },
-          },
+          where: publicProjectListingWhere(req.session?.tenantId ?? env.PUBLIC_TENANT_ID),
           select: { id: true, title: true, price: true, currency: true },
           take: 20,
         },
@@ -630,11 +625,7 @@ r.post(
             configurationId: v.configurationId,
             active: true,
             availability: "AVAILABLE",
-            listing: {
-              publicationState: "PUBLISHED",
-              availability: "AVAILABLE",
-              workspace: { publicAt: { not: null }, status: "PUBLISHED" },
-            },
+            listing: publicProjectListingWhere(s.tenantId),
           },
         }))
       )

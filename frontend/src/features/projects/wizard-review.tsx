@@ -70,7 +70,7 @@ export function ProjectReview({
   return (
     <div className={styles.stack}>
       <p className={styles.hint}>
-        Review the information visitors will see after admin approval. Private
+        Review the information visitors will see when you post. Private
         registration documents and internal notes are excluded.
       </p>
       <article className={styles.preview}>
@@ -212,7 +212,7 @@ export function ProjectReview({
                 />
               </div>
               <figcaption>
-                {str(row.category)} · {str(row.classification)}
+                {str(row.category)}
                 {row.caption ? " · " + str(row.caption) : ""}
               </figcaption>
             </figure>

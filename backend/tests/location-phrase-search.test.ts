@@ -49,8 +49,9 @@ test("all public directories apply phrase keywords AND cities, ignoring the defa
     await db.workspaceItem.create({data:{tenantId:tenant.id,ownerId:user.id,collection,status,publicAt:new Date(),title:"Cement "+user.fullName,
      data:{city,countryCode:"IN",category:"PHRASE_CEMENT",unit:"BAG",indicativePrice:350,currency:"INR",citiesServed:[city],deliveryCities:[city],trade:"Carpenter",serviceType:"Architect",mediaUrls:[]}}});
     if(role==="BUILDER"){
+     const builder=await db.domainProfile.create({data:{userId:user.id,role:"BUILDER",verification:"VERIFIED",builderProfile:{create:{brandName:user.fullName}}}});
      const row=await db.workspaceItem.create({data:{tenantId:tenant.id,ownerId:user.id,collection:"BUILDER_PROJECTS",status:"PUBLISHED",publicAt:new Date(),title:"Phrase project "+city,data:{city,countryCode:"IN"}}});
-     await db.builderProject.create({data:{id:row.id,tenantId:tenant.id,reference:row.id,slug:row.id,name:"Phrase project "+city,cityName:city,moderation:"APPROVED",publication:"PUBLISHED"}});
+     await db.builderProject.create({data:{id:row.id,tenantId:tenant.id,builderProfileId:builder.id,reference:row.id,slug:row.id,name:"Phrase project "+city,cityName:city,moderation:"APPROVED",publication:"PUBLISHED"}});
     }
    }
   }

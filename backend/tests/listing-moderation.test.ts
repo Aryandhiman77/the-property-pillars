@@ -11,6 +11,7 @@ import {searchDeliveryCities} from "../src/locations/delivery-cities.js";
 import {errorMiddleware} from "../src/middleware/error.middleware.js";
 import {workspaceRouter} from "../src/workspace/router.js";
 import {workspacePrisma} from "../src/workspace/db.js";
+import {prisma} from "../src/database/prisma.js";
 import {blockedListingWords} from "@the-property-pillar/contracts";
 import {env} from "../src/config/env.js";
 import {uploadDirectory} from "../src/uploads/images.js";
@@ -95,6 +96,12 @@ test("review covers public listing content and fails closed without deleting fil
   for (mode of ["outage", "malformed"]) await assert.rejects(check("Tiles " + mode), {code: "CONTENT_CHECK_UNAVAILABLE"});
 
   const session = {tenantId: "moderation-test", userId: "test-vendor", sessionId: "test", role: "VENDOR" as const, name: "Test vendor"};
+  const originalMasters=prisma.masterItem.findMany;
+  Object.assign(prisma.masterItem,{findMany:async()=>[{
+    id:"moderation-category",tenantId:session.tenantId,kind:"MATERIAL_CATEGORY",code:materialCategories[0]!.value,
+    name:"Moderation material category",parentId:null,active:true,sortOrder:0,imageUrl:null,catalogue:{},createdAt:new Date(0),updatedAt:new Date(0),latitude:null,longitude:null,
+  }]});
+  t.after(()=>{Object.assign(prisma.masterItem,{findMany:originalMasters});});
   await writeFile(path + ".json", JSON.stringify({...session, purpose: "materialProducts:mediaUrls"}), {flag: "wx"});
   t.after(() => rm(path + ".json", {force: true}));
   const app = express();

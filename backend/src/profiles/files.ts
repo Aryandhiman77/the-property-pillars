@@ -16,6 +16,9 @@ import { asyncHandler } from "../utils/async-handler.js";
 import { parseInput } from "../helpers/parse-input.js";
 import { sendSuccess } from "../helpers/api-response.js";
 import { requireSession } from "../middleware/session.middleware.js";
+import {syncWorkerListing, workerPublicPortfolio} from "./worker-listing.js";
+import {saveDetail} from "./details.js";
+import {logger} from "../utils/logger.js";
 import {
   bump,
   conflict,
@@ -23,6 +26,7 @@ import {
   ensureProfile,
   fileInfo,
   roleOf,
+  snapshot,
 } from "./profile.js";
 
 const root = resolve(
@@ -147,7 +151,7 @@ profileFiles.post(
           editState(p.verification),
           "Profile file saved",
         );
-        return tx.profileFile.create({
+        const saved=await tx.profileFile.create({
           data: {
             profileId: p.id,
             field,
@@ -160,6 +164,8 @@ profileFiles.post(
           },
           select: fileInfo,
         });
+        if(role==='BLUE_COLLAR_WORKER'&&field==='portfolio')await tx.workspaceItem.updateMany({where:{tenantId:session.tenantId,ownerId:session.userId,collection:'WORKER_PROFILES',status:{in:['AVAILABLE','BUSY']}},data:{status:'DRAFT',publicAt:null}});
+        return saved;
       });
       sendSuccess(res, entry, 201);
     } catch (error) {
@@ -168,6 +174,46 @@ profileFiles.post(
     }
   }),
 );
+profileFiles.delete("/:id", requireSession, asyncHandler(async (req, res) => {
+  const session = req.session!;
+  const role = roleOf(session.role);
+  const {revision, scope} = parseInput(z.object({
+    revision: z.coerce.number().int().nonnegative(),
+    scope: z.enum(["file", "field"]).default("file"),
+  }).strict(), req.query);
+  const {profile, keys} = await prisma.$transaction(async tx => {
+    const file = await tx.profileFile.findFirst({
+      where: {id: String(req.params.id), profile: {role, userId: session.userId, user: {tenantId: session.tenantId, role}}},
+      include: {profile: true},
+    });
+    if (!file) throw new ApiError(404, "FILE_NOT_FOUND", "File not found.");
+    if (file.profile.revision !== revision) throw conflict();
+    const [parent, child] = file.field.split(".");
+    if (scope === "field" && (child || file.category === "PORTFOLIO"))
+      throw new ApiError(422, "INVALID_SCOPE", "Remove one attachment at a time.");
+    await bump(tx, file.profile, session.userId, editState(file.profile.verification), "Profile file removed");
+    if (child) {
+      const current = await snapshot(tx, file.profileId, session.tenantId);
+      const rows = current.values[parent];
+      if (Array.isArray(rows) && rows.some(row => row?.[child] === file.id)) {
+        await saveDetail(tx, role, file.profileId, {
+          [parent]: rows.map(row => row?.[child] === file.id ? {...row, [child]: null} : row),
+        });
+      }
+    }
+    const where = scope === "field" ? {profileId: file.profileId, field: file.field} : {id: file.id};
+    const removed = await tx.profileFile.findMany({where, select: {storageKey: true}});
+    await tx.profileFile.deleteMany({where});
+    if (role === "BLUE_COLLAR_WORKER" && file.field === "portfolio") await syncWorkerListing(tx, file.profileId);
+    return {profile: await snapshot(tx, file.profileId, session.tenantId), keys: removed};
+  });
+  for (const {storageKey} of keys) {
+    await unlink(resolve(root, storageKey)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") logger.warn("Removed profile file needs storage cleanup", {storageKey});
+    });
+  }
+  sendSuccess(res, profile);
+}));
 profileFiles.get(
   "/:id",
   asyncHandler(async (req, res, next) => {
@@ -201,9 +247,10 @@ profileFiles.get(
           publicAt: { not: null },
         },
       })) > 0;
+    const approvedWorkerPortfolio=p.role==='BLUE_COLLAR_WORKER'&&file.field==='portfolio'&&file.category==='PORTFOLIO'&&(await workerPublicPortfolio(prisma,p.user.tenantId,p.userId)).some(row=>row.id===file.id);
     const publicImage =
       file.visibility === "PUBLIC" &&
-      (p.verification === "VERIFIED" || publisherCover) &&
+      (p.verification === "VERIFIED"&&p.role!=='BLUE_COLLAR_WORKER' || publisherCover || approvedWorkerPortfolio) &&
       p.role === p.user.role &&
       p.user.status === "ACTIVE" &&
       p.user.tenantId === (session?.tenantId ?? env.PUBLIC_TENANT_ID);

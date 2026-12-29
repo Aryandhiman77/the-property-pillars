@@ -1,4 +1,5 @@
 "use client";
+import {ContentCardSkeletons,ServiceContentSkeleton} from "@/components/ui/content-skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
@@ -193,9 +194,7 @@ export function ServiceRequestsDashboard({
         >
           All service requests
         </button>
-        <p role={error ? "alert" : "status"}>
-          {error || "Loading service request…"}
-        </p>
+        {error?<p role="alert">{error}</p>:<ServiceContentSkeleton/>}
         {error && (
           <button className={css.secondary} onClick={() => void load()}>
             Retry
@@ -368,7 +367,7 @@ export function ServiceRequestsDashboard({
             </p>
           )}
           {loading && !data ? (
-            <p role="status">Loading saved service requests…</p>
+            <ContentCardSkeletons kind="service" count={3} label="Loading service requests"/>
           ) : !data?.items.length ? (
             <div className={css.empty}>
               <h2>No service requests here yet</h2>

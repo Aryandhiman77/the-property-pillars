@@ -1,6 +1,8 @@
 "use client";
 
-import {useEffect, useId, useRef, useState, type ReactNode} from "react";
+import {useCallback,useEffect, useId, useRef, useState, type ReactNode} from "react";
+import {useLocale} from "next-intl";
+import {discoveryUxLabels} from "@/i18n/discovery-ux-labels";
 import Link from "next/link";
 import {SlidersHorizontal, X} from "lucide-react";
 import styles from "./filter-container.module.css";
@@ -11,7 +13,10 @@ export function FilterContainer({count = 0, reset, resetHref, children, classNam
   const dialog = useRef<HTMLDialogElement>(null), panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const trigger=useRef<HTMLButtonElement>(null);
-  const [mobile, setMobile] = useState(false), [opened, setOpened] = useState(false);
+  const [mobile, setMobile] = useState(false), [opened, setOpened] = useState(false),[isOpen,setIsOpen]=useState(false);
+  const labels=discoveryUxLabels(useLocale());
+  const show=useCallback(()=>{setOpened(true);setIsOpen(true);},[]);
+  useEffect(()=>{if(mobile&&isOpen&&!dialog.current?.open)dialog.current?.showModal();},[mobile,isOpen]);
   useEffect(() => {
     const query = matchMedia("(max-width:900px)");
     const sync = () => {if (!query.matches) dialog.current?.close(); setMobile(query.matches);};
@@ -34,7 +39,7 @@ export function FilterContainer({count = 0, reset, resetHref, children, classNam
   }, [mobile]);
   useEffect(()=>{
     if(!mobile)return;
-    const open=()=>{setOpened(true);dialog.current?.showModal();};
+    const open=()=>show();
     const controls=document.querySelector("[data-listing-controls]")??trigger.current;
     let frame=0,shifted=false;
     const publish=()=>window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:true,shifted,count}}));
@@ -49,14 +54,15 @@ export function FilterContainer({count = 0, reset, resetHref, children, classNam
     window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule);
     window.addEventListener("tpp:open-listing-filters",open);
     return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);window.removeEventListener("tpp:open-listing-filters",open);window.dispatchEvent(new CustomEvent("tpp:listing-filters-position",{detail:{available:false,shifted:false,count:0}}));};
-  },[mobile,count]);
+  },[mobile,count,show]);
   const content = <div ref={panel} className={`${className} ${styles.panel}`} data-filter-container>
-    <header className={styles.heading}><strong><SlidersHorizontal size={15} aria-hidden="true"/>{title}{count > 0 && <small>({count})</small>}</strong>
+    <header className={styles.heading}><strong role="heading" aria-level={2}><SlidersHorizontal size={15} aria-hidden="true"/>{title}{count > 0 && <small>({count})</small>}</strong>
       {resetHref ? <Link href={resetHref}>Clear all</Link> : <button type="button" onClick={reset}>Clear all</button>}
       {mobile && <button type="button" aria-label="Close filters" onClick={() => dialog.current?.close()}><X size={18}/></button>}
     </header>
     <div className={styles.content} data-filter-content tabIndex={0} aria-label={`${title} options`}>{children}</div>
+    {mobile&&<footer className={styles.footer}><small>{labels.automatic}</small><button type="button" onClick={()=>dialog.current?.close()}>{labels.viewResults}</button></footer>}
   </div>;
-  return mobile ? <><button data-default-filter-trigger ref={trigger} type="button" className={styles.trigger} aria-controls={id} onClick={() => {setOpened(true); dialog.current?.showModal();}}><SlidersHorizontal size={16}/>{title}{count > 0 ? ` (${count})` : ""}</button>
-    <dialog ref={dialog} id={id} className={styles.drawer} aria-label="Listing filters" onClick={event => {if (event.target === dialog.current) dialog.current.close();}}>{opened && content}</dialog></> : content;
+  return mobile ? <><button data-default-filter-trigger ref={trigger} type="button" className={styles.trigger} aria-controls={id} aria-expanded={isOpen} onClick={show}><SlidersHorizontal size={16}/>{title}{count > 0 ? ` (${count})` : ""}</button>
+    <dialog ref={dialog} id={id} className={styles.drawer} aria-label="Listing filters" onClose={()=>setIsOpen(false)} onClick={event => {if (event.target === dialog.current) dialog.current.close();}}>{opened && content}</dialog></> : content;
 }

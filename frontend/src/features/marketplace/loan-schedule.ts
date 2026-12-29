@@ -12,6 +12,16 @@ export function loanRangeLabels(locale: string, requestedCurrency?: string) {
 
 export const defaultLoanTerms = {annualInterestRate: 8.5, tenureYears: 20} as const;
 
+// Illustrative affordability model. These inputs are assumptions, not bank rules.
+export function estimateLoanEligibility(age: number, endAge: number, income: number, commitments: number, share: number, years: number, rate: number) {
+  const months = Math.max(0, Math.min(years, endAge - age)) * 12;
+  const payment = months ? Math.max(0, income * share / 100 - commitments) : 0;
+  const monthlyRate = rate / 1200;
+  const principal = monthlyRate ? payment * -Math.expm1(-months * Math.log1p(monthlyRate)) / monthlyRate : payment * months;
+  const total = payment * months;
+  return {months, payment, principal, total, interest: total - principal, rate, share, endAge};
+}
+
 type Installment = {
   period: number;
   principal: number;

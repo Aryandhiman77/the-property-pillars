@@ -1,13 +1,15 @@
 "use client";
+import {businessSpecialisationLabels} from "@the-property-pillar/contracts";
 import {useEffect, useState} from "react";
 import {BadgeCheck, ChevronDown, Search, Star} from "lucide-react";
 import {apiRequest} from "@/lib/api/client";
 import {PropertyFilterPanel} from "./property-filter-panel";
 import {displayOption} from "@/features/home/search-scopes";
 import styles from "./dealer-filters.module.css";
+import {CityDiscoveryControl} from "@/features/location/city-discovery-control";
 
 type Facets = Record<string, unknown> & {_counts?: Record<string, Record<string, number>>};
-const labels: Record<string, string> = {locality: "Locality / area", state: "State / region", city: "City", propertyType: "Property type", specialization: "Specializations", rera: "Agent RERA", hasListings: "Property listings", experience: "Minimum experience"};
+const labels: Record<string, string> = {city:"City",locality:"Service area / locality",specialization:"Specializations",propertyType:"Property type",experience:"Minimum experience",state:"State / region",rera:"Agent RERA",hasListings:"Property listings"};
 function optionLabel(field: string, value: string) {
   if (field === "country" && /^[A-Z]{2}$/.test(value)) return new Intl.DisplayNames(["en"], {type: "region"}).of(value) || value;
   if (field === "intent") return ({SALE: "Buy", RENT: "Rent", LEASE: "Lease"} as Record<string, string>)[value] || displayOption(value);
@@ -31,18 +33,21 @@ function DealerFacet({field, options, counts, value, change}: {field: string; op
     </div>
   </details>;
 }
-export function DealerFilters({value, onChange, reset}: {value: string; onChange: (value: string) => void; reset: () => void}) {
+export function DealerFilters({value,context="", onChange, reset}: {value: string;context?:string; onChange: (value: string) => void; reset: () => void}) {
   const [facets, setFacets] = useState<Facets>({}), [error, setError] = useState(false), [attempt, setAttempt] = useState(0), [epoch, setEpoch] = useState(0);
   const fields = new URLSearchParams(value);
+  const specializations=businessSpecialisationLabels("DEALER",fields.getAll("specialization"));
+  fields.delete("specialization");specializations.forEach(value=>fields.append("specialization",value));
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setError(false);
-      void apiRequest<Facets>("/public/dealers/facets?" + value, {signal: controller.signal})
+      const params=new URLSearchParams(context);for(const [key,entry]of new URLSearchParams(value))params.append(key,entry);
+      void apiRequest<Facets>("/public/dealers/facets?" + params, {signal: controller.signal})
         .then(result => {if (!controller.signal.aborted) setFacets(result);}, () => {if (!controller.signal.aborted) setError(true);});
     }, 250);
     return () => {clearTimeout(timer); controller.abort();};
-  }, [value, attempt]);
+  }, [value,context, attempt]);
   function toggle(field: string, value: string) {
     const next = new URLSearchParams(fields);
     if (next.getAll(field).includes(value)) next.delete(field, value); else next.append(field, value);
@@ -52,6 +57,7 @@ export function DealerFilters({value, onChange, reset}: {value: string; onChange
   }
   return <PropertyFilterPanel count={[...fields].filter(([key]) => !["q", "country"].includes(key)).length} reset={() => {setEpoch(n => n + 1); reset();}}>
     <div className={styles.filters}>
+      <CityDiscoveryControl/>
       <div className={styles.chips} role="group" aria-label="Listing purpose">
         <button type="button" aria-pressed={!fields.has("intent")} onClick={() => {const next = new URLSearchParams(fields); next.delete("intent"); onChange(next.toString());}}>All</button>
         {["SALE", "RENT", "LEASE"].filter(value => (facets.intent as string[] | undefined)?.includes(value) || fields.getAll("intent").includes(value)).map(value =>

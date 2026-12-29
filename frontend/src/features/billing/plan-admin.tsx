@@ -1,4 +1,6 @@
 "use client";
+import table from "@/features/dashboard/records-table.module.css";
+
 import {localePrefix} from "@the-property-pillar/contracts";
 import Link from "next/link";
 
@@ -284,6 +286,7 @@ function EditPlan({
 }
 export function PlanAdmin() {
   const locale = useLocale();
+  const [query,setQuery]=useState(""),[status,setStatus]=useState("");
   const [plans, setPlans] = useState<Plan[]>([]),
     [editing, edit] = useState<Plan | null>(null),
     [version, reload] = useState(0),
@@ -315,6 +318,7 @@ export function PlanAdmin() {
           {error} <MuiButton type="submit" onClick={() => reload((v) => v + 1)}>Retry</MuiButton>
         </p>
       )}
+      <div className={table.filters}><label>Search plans<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Availability<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">All plans</option><option value="active">Active</option><option value="draft">Draft</option></select></label></div>
       {editing ? (
         <EditPlan
           key={editing.id ?? "new"}
@@ -323,8 +327,8 @@ export function PlanAdmin() {
           saved={saved}
         />
       ) : (
-        plans.map((p) => (
-          <article key={p.id} className={s.row}>
+        <div className={table.surface}><div className={table.scroll}><table className={table.table} aria-label="Listing plans"><thead><tr><th>Plan</th><th>Actions</th></tr></thead><tbody>{plans.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())&&(!status||p.active===(status==="active"))).map((p) => (
+          <tr key={p.id}><td>
             <div>
               <strong>{p.name}</strong>
               <p>
@@ -333,7 +337,7 @@ export function PlanAdmin() {
                 {p.postingCredits ? " · " + p.postingCredits + " credits" : ""}
               </p>
             </div>
-            <Link href={`${localePrefix(locale)}/plans/${p.id}`}>Preview</Link>
+            </td><td><div className={table.actions}><Link href={`${localePrefix(locale)}/plans/${p.id}`}>Preview</Link>
             <MuiButton type="submit" onClick={() => edit(p)}>Edit</MuiButton>
             <MuiButton type="submit"
               onClick={async () => {
@@ -360,8 +364,8 @@ export function PlanAdmin() {
             >
               Delete
             </MuiButton>
-          </article>
-        ))
+          </div></td></tr>
+        ))}</tbody></table></div></div>
       )}
     </section>
   );

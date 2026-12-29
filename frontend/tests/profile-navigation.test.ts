@@ -19,10 +19,11 @@ test("completion targets resolve every role field, including merged Account step
 });
 
 test("worker Account completion resolves work, address, map and merged rate fields",()=>{
-  for(const [label,key] of Object.entries({"Work purpose":"trade","Worker address":"workerAddress","Google Maps link":"googleMapsUrl","Rate amount":"rate",Currency:"currency"})){
+  for(const [label,key] of Object.entries({"Work purpose":"trade","Primary skill":"trade","Worker address":"workerAddress","Google Maps link":"googleMapsUrl","Rate amount":"rate",Currency:"currency"})){
     assert.deepEqual(completionTarget("BLUE_COLLAR_WORKER","Account",label),{step:0,id:"profile-field-"+key});
   }
   assert.equal(completionTarget("BUILDER","Missing step","Missing field"),undefined);
+  assert.equal(completionTarget("PROFESSIONAL","Account","Work purpose"),undefined);
   assert.equal(completionTarget("BLUE_COLLAR_WORKER","Account","Missing field"),undefined);
 });
 

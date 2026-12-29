@@ -20,6 +20,7 @@ import sidebarStyles from "./sidebar-navigation.module.css";
 import {MarketSidebar} from "./market-sidebar";
 import {SidebarAccount, SidebarAccountActions} from "./sidebar-account";
 import {mobileAccountMenuEvent} from "@/features/auth/marketplace-session";
+import {marketplaceMainLinks} from "@/config/marketplace-navigation";
 
 function Destination({link, close}: {link: {href: string; label: string}; close: () => void}) {
   return link.href === "#loan-enquiry" ? <a href={link.href} aria-haspopup="dialog" onClick={close}>{link.label}</a> :
@@ -240,6 +241,10 @@ export function MarketplaceNavigation({ locale, compact = false }: { locale: App
               <Link className={sidebarStyles.tile} href={posting.href} onClick={() => setSidebar(false)}>
                 <span className={sidebarStyles.icon}><SquarePlus aria-hidden="true"/></span><span>{posting.label}{posting.free && <FreeBadge />}</span><ChevronRight aria-hidden="true"/>
               </Link>
+            </div>
+            <div className={sidebarStyles.destinations} aria-label="Marketplace destinations">
+              {marketplaceMainLinks(locale,t,articles("title")).filter(link=>!["/materials","/professionals"].some(path=>link.href===localePrefix(locale)+path)).map(link=>
+                <Link key={link.href} className={sidebarStyles.row} href={link.href} onClick={()=>setSidebar(false)}><span>{link.label}</span><ChevronRight aria-hidden="true"/></Link>)}
             </div>
             <a className={sidebarStyles.loanBanner} href="#loan-enquiry" aria-haspopup="dialog" onClick={() => setSidebar(false)}>
               <ClipboardList aria-hidden="true"/><span>{t("loanEnquiry")}</span><ArrowRight aria-hidden="true"/>

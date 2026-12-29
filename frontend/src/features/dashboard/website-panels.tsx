@@ -20,6 +20,8 @@ import {useMediaDrafts} from "./media-drafts";
 import {UploadProgress} from "./upload-progress";
 import styles from "./website-panels.module.css";
 import dashboard from "./dashboard.module.css";
+import table from "@/features/dashboard/records-table.module.css";
+
 
 export type Slide = {
   id: string; title: string; description: string | null; imageUrl: string; videoUrl: string | null;
@@ -40,6 +42,7 @@ function BannerThumbnail({slide}: {slide: Slide}) {
 }
 
 export function HomepageSlidesPanel() {
+  const [query,setQuery]=useState(""),[filterStatus,setFilterStatus]=useState("");
   const [rows, setRows] = useState<Slide[] | null>(null);
   const [error, setError] = useState("");
   const [edit, setEdit] = useState<Slide | null>(null);
@@ -123,12 +126,13 @@ export function HomepageSlidesPanel() {
       </div></fieldset></div>
       <footer><UploadProgress progress={media.progress} /><MuiButton type="button" disabled={pending} onClick={close}>Cancel</MuiButton><MuiButton variant="contained" disabled={pending} type="submit">{pending ? "Saving…" : "Save slide"}</MuiButton></footer>
     </form></dialog>}
+    <div className={table.filters}><label>Search banners<MaterialInput type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title or button label"/></label><label>Publication status<MaterialSelect value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}><option value="">All statuses</option>{Object.keys(slideStatuses).map(status=><option key={status}>{status}</option>)}</MaterialSelect></label></div>
     {!rows && !error ? <p role="status">Loading slides…</p> : rows?.length ? (
       <div className={styles.slideTableWrap} role="region" aria-label="Slide list" tabIndex={0}>
         <Table className={styles.slideTable} aria-label="Homepage carousel slides">
           <TableHead><TableRow><TableCell component="th" scope="col">Banner</TableCell><TableCell component="th" scope="col">Slide title</TableCell><TableCell component="th" scope="col">Status</TableCell>
             <TableCell component="th" scope="col">Position</TableCell><TableCell component="th" scope="col">Actions</TableCell></TableRow></TableHead>
-          <TableBody>{rows.map((row) => <TableRow key={row.id}>
+          <TableBody>{rows.filter(row=>(!filterStatus||row.status===filterStatus)&&(row.title+" "+(row.ctaLabel??"")).toLowerCase().includes(query.toLowerCase())).map((row) => <TableRow key={row.id}>
             <TableCell><BannerThumbnail slide={row} /></TableCell>
             <TableCell component="th" scope="row">{row.title}</TableCell>
             <TableCell><span className={`${dashboard.status} ${row.status === "PUBLISHED" ? dashboard.statusGood : row.status === "PAUSED" ? dashboard.statusWarm : dashboard.statusNeutral}`}>{display(row.status)}</span></TableCell>

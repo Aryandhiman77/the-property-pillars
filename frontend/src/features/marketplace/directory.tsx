@@ -5,6 +5,7 @@ import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import Card from "@mui/material/Card";
 import MuiButton from "@mui/material/Button";
 import Pagination from "@mui/material/Pagination";
+import useMediaQuery from "@mui/material/useMediaQuery";
 
 import {SlidersHorizontal, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Car, ChevronLeft, ChevronRight, CookingPot, Eye, Images, BriefcaseBusiness, House, Map, MapPin, Maximize, Play, Search, Sofa, Sparkles, Zap} from "lucide-react";
 import Image from "next/image";
@@ -19,14 +20,17 @@ import {isUploadedVideoUrl, materialCategories, materialOptionValue, materialUni
 import {Button} from "@/components/ui/button";
 import {ListingGridSkeleton} from "./listing-grid-skeleton";
 export {ListingGridSkeleton} from "./listing-grid-skeleton";
-import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
+import {DetailContentSkeleton,ProfileContentSkeleton} from "@/components/ui/content-skeleton";
 import {apiRequest} from "@/lib/api/client";
 import {imageSource, safeHttpUrl} from "@/lib/image-source";
-import {useSiteLocation,searchLocationChangedEvent,type Place} from "@/features/location/site-location";
-import {discoveryLocationParams,scopedLocationHref,readDiscoveryPreference} from "@/features/location/discovery-location";
+import {searchLocationChangedEvent,type Place} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
+import {discoveryLocationParams,scopedLocationHref,readDiscoveryPreference,discoveryKeys} from "@/features/location/discovery-location";
+import {CityDiscoveryControl} from "@/features/location/city-discovery-control";
 import {LocationTitle} from "@/features/location/location-title";
 import {MarketSearch} from "@/features/home/market-search";
 import {formatCompactPrice} from "@the-property-pillar/contracts";
+import {CatalogueLabel} from "./catalogue-label";
 import {multiPropertyFilters, propertySearchKeys} from "@/features/home/property-search-params";
 import {browserPropertyInterests, rememberPropertySearch} from "@/features/home/property-interests";
 import {HomeRail} from "@/features/home/home-rail";
@@ -60,7 +64,7 @@ import {compactPropertyPrice, cost} from "./listing-price";
 import {PropertyComments} from "./property-comments";
 import {PropertyExtras, PropertyHighlights} from "./property-extras";
 import {PropertyAssets} from "./property-assets";
-import {isGoogleMapsLink, propertySpecificationFields} from "@the-property-pillar/contracts";
+import {isGoogleMapsLink, propertySpecificationFields,propertyFieldApplies,appliesToProperty,propertyComparisonContext} from "@the-property-pillar/contracts";
 import {PropertyNearby} from "./property-nearby";
 import {PropertyReport, ReportProblem} from "./property-report";
 import {SavePropertyHeart} from "./property-shortlist";
@@ -147,7 +151,7 @@ function listingFacts(item: Listing, kind: DirectoryKey, locale: string, country
       ["Listing type", data.listingIntent === "SALE" ? "For sale" : data.listingIntent === "RENT" ? "For rent" : data.listingIntent==="LEASE"?"For lease":""],
       ["Category", label("propertyCategory")], ["Property type", label("propertyType")], ["Property size", count("areaValue") ? size : ""],
       ["Construction status", humanize(text("constructionStatus"))], ["RERA registration", text("reraNumber")],
-    ];
+    ].filter(([heading])=>propertyFieldApplies(({Bedrooms:"bedrooms",Washrooms:"bathrooms",Halls:"halls",Balconies:"balconies",Kitchen:"kitchenType","Property floor":"floorNumber","Total floors":"totalFloors","Construction status":"constructionStatus"} as Record<string,string>)[heading]??propertyAmenityFields.find(field=>field.label===heading)?.key??"generic",data));
     case "materials": return [
       ["Category",text("categoryLabel") || materialLabel(materialCategories, data.category)],["Subcategory",text("subcategoryLabel")],["Pricing",label("pricingType")],["Product reference",text("reference")],["Pickup",data.pickupAvailable===true?"Available":""],["Delivery notes",text("deliveryNotes")], ["Brand", text("brand")], ["Grade or variant", text("variant")],
       ["Selling unit", materialUnitLabel], ["Minimum order", count("minimumOrderQuantity") ? minimum : ""],
@@ -270,9 +274,11 @@ export const CompactPropertyCard=memo(function CompactPropertyCard({item, locale
   const price = compactPropertyPrice(item, locale);
   const rent = item.data.listingIntent === "RENT";
   const facts = [
-    {Icon: BedDouble, value: display(item.data.bedrooms), label: t("bedrooms")},
-    {Icon: Bath, value: display(item.data.bathrooms), label: t("bathrooms")},
+    {Icon: BedDouble, value: propertyFieldApplies("bedrooms",item.data)?display(item.data.bedrooms):"", label: t("bedrooms")},
+    {Icon: Bath, value: propertyFieldApplies("bathrooms",item.data)?display(item.data.bathrooms):"", label: t("bathrooms")},
     {Icon: Maximize, value: displayArea(item.data.areaValue,locale), label: display(item.data.areaUnit).toLocaleLowerCase(locale)},
+    ...(propertyFieldApplies("ceilingHeight",item.data)&&Number(item.data.ceilingHeight)>0?[{Icon:Building2,value:display(item.data.ceilingHeight),label:"m clear height"}]:[]),
+    ...(propertyFieldApplies("powerLoad",item.data)&&Number(item.data.powerLoad)>0?[{Icon:Building2,value:display(item.data.powerLoad),label:"kW power"}]:[]),
     ...(item.data.propertyCategory==="COMMERCIAL"?[{Icon:Building2,value:display(item.data.workstations),label:"workstations"}]:[]),
     ...(item.data.propertyCategory==="PLOT_LAND"?[{Icon:Map,value:display(item.data.openSides),label:"open sides"}]:[]),
   ].filter(fact => fact.value);
@@ -358,13 +364,13 @@ function PropertyDetail({item, locale}: {item: Listing; locale: string}) {
   const media = listingGallery(item);
   const showGallery = activeTab === "overview" && media.length > 0;
   const formattedPrice = cost(item, locale);
-  const specifications = Object.entries(propertySpecificationFields).filter(([key]) =>
-    key !== "listingReference" && key !== "externalVideo" && key !== "addressVisibility" && item.data[key] != null && item.data[key] !== "");
+  const specifications = Object.entries(propertySpecificationFields).filter(([key,definition]) =>
+    propertyFieldApplies(key,item.data)&&appliesToProperty(definition[3],item.data)&&key !== "listingReference" && key !== "externalVideo" && key !== "addressVisibility" && item.data[key] != null && item.data[key] !== "");
   const facts = listingFacts(item, "properties", locale, country).filter(([, value]) => value);
   const value = typeof item.data.price === "number" ? item.data.price : 0;
   const area = Number(item.data.areaValue ?? item.data.area ?? 0);
   const unit = display(item.data.areaUnit);
-  const squarePrice = value > 0 && area > 0 && unit && /^[A-Z]{3}$/.test(currency) ?
+  const squarePrice = item.data.listingIntent==="SALE"&&item.data.priceMode!=="ON_REQUEST"&&value > 0 && area > 0 && unit && /^[A-Z]{3}$/.test(currency) ?
     new Intl.NumberFormat(locale === "en" && currency === "INR" ? "en-IN" : locale, {style: "currency", currency, maximumFractionDigits: 0}).format(value / area) : "";
   const listedAt = typeof item.data.postedAt === "string" ? new Date(item.data.postedAt) : null;
   const canEstimate = item.data.listingIntent === "SALE" && value >= 1_000 && value <= 1_000_000_000 && listingCurrencies.some(({value}) => value === currency);
@@ -497,7 +503,7 @@ function PropertyDetail({item, locale}: {item: Listing; locale: string}) {
       </aside>
     </div>
     {recommendations.length ? <CompactRecommendations title={similarTitle} items={recommendations} locale={locale}/> :
-      <section className={styles.surface}><h2>{similarTitle}</h2><p role="status">{!related?"Loading similar properties…":related.failed?"Similar properties could not be loaded.":"No other matching listings in this area yet."}</p></section>}
+      <section className={styles.surface}><h2>{similarTitle}</h2>{!related?<ListingGridSkeleton kind="properties" layout="rail" count={3}/>:<p role="status">{!related?"Loading similar properties…":related.failed?"Similar properties could not be loaded.":"No other matching listings in this area yet."}</p>}</section>}
     <PropertyResources locale={locale} id={item.id} city={display(item.data.city)} currency={currency}/>
     <LoanCalculator locale={locale} initialRange={loanRangeLabels(locale,currency)} amount={canEstimate?String(value):undefined} showBankOffers={false}/>
     <BuildingMaterials locale={locale}/>
@@ -623,9 +629,12 @@ export const ListingCard=memo(function ListingCard({item, kind, locale, row = fa
   const price = cost(item, locale);
   const Icon = directories[kind].icon;
   const facts = property ? [
-    {icon: BedDouble, value: display(item.data.bedrooms), label: "bedrooms"},
-    {icon: Bath, value: display(item.data.bathrooms), label: "bathrooms"},
+    {icon: BedDouble, value: propertyFieldApplies("bedrooms",item.data)?display(item.data.bedrooms):"", label: "bedrooms"},
+    {icon: Bath, value: propertyFieldApplies("bathrooms",item.data)?display(item.data.bathrooms):"", label: "bathrooms"},
     {icon: Maximize, value: displayArea(item.data.areaValue,locale), label: areaLabels[display(item.data.areaUnit)] || display(item.data.areaUnit).replaceAll("_", " ").toLowerCase() || "area"},
+    ...(propertyFieldApplies("ceilingHeight",item.data)&&Number(item.data.ceilingHeight)>0?[{icon:Building2,value:display(item.data.ceilingHeight),label:"m clear height"}]:[]),
+    ...(propertyFieldApplies("powerLoad",item.data)&&Number(item.data.powerLoad)>0?[{icon:Building2,value:display(item.data.powerLoad),label:"kW power"}]:[]),
+    ...(propertyFieldApplies("seatingCapacity",item.data)&&Number(item.data.seatingCapacity)>0?[{icon:Building2,value:display(item.data.seatingCapacity),label:"seats"}]:[]),
   ].filter(({value}) => value) : [];
   const slug = item.id;
   const href = draftMedia ? "#" : kind==="workers"&&typeof item.data.advertiserId==="string"?`${localePrefix(locale)}/advertisers/${encodeURIComponent(item.data.advertiserId)}`:`${localePrefix(locale)}/${kind}/${encodeURIComponent(slug)}`;
@@ -638,7 +647,7 @@ export const ListingCard=memo(function ListingCard({item, kind, locale, row = fa
     return <article className={design.professional} data-listing-id={item.id} data-directory={kind}>
       {portfolio[0] ? <Link href={href} className={design.portfolio} aria-label={item.title}><ListingPhoto source={portfolio[0]} kind={kind} alt=""/></Link> :
         <PropertyContact id={item.id} locale={locale} photos photoKind="professionals" contactRole="professional" />}
-      <div className={design.profBody}><div className={design.overline}>{humanize(display(item.data.serviceType))}</div>
+      <div className={design.profBody}><div className={design.overline}><CatalogueLabel kind="PROFESSIONAL_CATEGORY" value={display(item.data.serviceType)}/></div>
         <h2><Link href={href}>{item.title}</Link></h2>{location && <p><MapPin size={15}/>{location}</p>}
         {item.description && <p className={design.bio}>{item.description}</p>}
         {typeof experience==="number" && <span><BriefcaseBusiness size={15}/>{experience} {experience===1?"year":"years"} of experience</span>}
@@ -831,38 +840,14 @@ function DealerProperties({dealer, locale}: {dealer: string; locale: string}) {
         {t("viewProperties")} <ArrowUpRight size={16} aria-hidden="true" />
       </Link>}
     </div>
-    {items === null ? <ListingGridSkeleton kind="properties" count={3} />
+    {items === null ? <ListingGridSkeleton kind="properties" count={3} layout="rail"/>
       : items === "unavailable" || items.length === 0 ? <p>{t(items === "unavailable" ? "resultsUnavailable" : "noPublished")}</p>
         : <div className={styles.grid}>{items.map((item) => <ListingCard key={item.id} item={item} kind="properties" locale={locale} />)}</div>}
   </section>;
 }
 
-function ListingDetailSkeleton({kind}: {kind: DirectoryKey}) {
-  const t = useTranslations("Site");
-  const hasSidePhoto = kind !== "properties" && kind !== "jobs" && kind !== "workers";
-  return <SkeletonStatus label={t("loadingDetail")} className={styles.detail}>
-    {kind === "properties" && <div className={styles.skeletonGallery} aria-hidden="true">
-      <Skeleton /><Skeleton /><Skeleton />
-    </div>}
-    <div className={hasSidePhoto ? styles.detailHero : undefined} aria-hidden="true">
-      <div className={styles.detailHeading}>
-        <div className={styles.skeletonLines}>
-          <Skeleton className={styles.skeletonTag} />
-          <Skeleton className={styles.skeletonDetailTitle} />
-          <Skeleton className={styles.skeletonShort} />
-        </div>
-      </div>
-      {hasSidePhoto && <div className={styles.detailPhoto}><Skeleton className={styles.skeletonDetailPhoto} /></div>}
-    </div>
-    <div className={styles.detailLayout} aria-hidden="true">
-      <div className={`${styles.surface} ${styles.skeletonLines}`}>
-        <Skeleton className={styles.skeletonTitle} /><Skeleton /><Skeleton className={styles.skeletonShort} />
-      </div>
-      <div className={`${styles.surface} ${styles.skeletonLines}`}>
-        <Skeleton className={styles.skeletonTitle} /><Skeleton />
-      </div>
-    </div>
-  </SkeletonStatus>;
+function ListingDetailSkeleton({kind}:{kind:DirectoryKey}) {
+ return ["dealers","workers","professionals"].includes(kind)?<ProfileContentSkeleton/>:<DetailContentSkeleton kind={kind==="materials"?"material":kind==="jobs"?"job":"property"}/>;
 }
 
 export function FeaturedProperties({locale}: {locale: string}) {
@@ -902,7 +887,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   const t = useTranslations("Site");
   const routeQuery=useSearchParams().toString();
 
-  const [initialNavigation]=useState(()=>readDirectoryNavigation(kind,{city:kind==='dealers'?'':initialCity,keyword:initialKeyword,country:kind==='dealers'?'':initialCountry,intent:kind==='dealers'?'':initialIntent,category:kind==='materials'?materialOptionValue(materialCategories,initialCategory)??initialCategory:initialCategory,propertyType:initialPropertyType,filters:propertyFilters,page:initialPage,sort:initialSort,grid:initialGridView},typeof window!=='undefined'&&!selected&&window.location.pathname.replace(/\/$/,'')===`${localePrefix(locale)}/${kind}`?window.location.search:undefined));
+  const [initialNavigation]=useState(()=>readDirectoryNavigation(kind,{city:kind==='dealers'?'':initialCity,keyword:initialKeyword,country:kind==='dealers'?'':initialCountry,intent:kind==='dealers'?'':initialIntent,category:initialCategory,propertyType:initialPropertyType,filters:propertyFilters,page:initialPage,sort:initialSort,grid:initialGridView},typeof window!=='undefined'&&!selected&&window.location.pathname.replace(/\/$/,'')===`${localePrefix(locale)}/${kind}`?window.location.search:undefined));
   const ownedSearch=useRef(typeof window!=="undefined"?window.location.search:"");
   const restoringUrl=useRef(false);
   const [restoreEpoch,setRestoreEpoch]=useState(0);
@@ -911,6 +896,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   interestSession.current = session;
   const [attempt, setAttempt] = useState(0);
   const [gridView, setGridView] = useState(initialNavigation.grid);
+  const compactPagination=useMediaQuery("(max-width:650px)");
   useMobileListView(setGridView,Boolean(selected));
   const [query, setQuery] = useState(initialNavigation.keyword);
   const [searchedKeyword, setSearchedKeyword] = useState(initialNavigation.keyword.trim());
@@ -929,9 +915,10 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   const propertyResults = !selected && kind === "properties";
   useEffect(()=>{if(propertyResults&&!initialNavigation.intent&&matchMedia("(max-width:900px)").matches)setIntent("SALE");},[propertyResults,initialNavigation.intent]);
   const {place, countryOptions} = useSiteLocation();
-  const [initialPreference,setInitialPreference]=useState(()=>typeof window!=="undefined"?readDiscoveryPreference(new URLSearchParams(window.location.search)):null);
+  const [initialPreference,setInitialPreference]=useState(()=>readDiscoveryPreference(new URLSearchParams(routeQuery)));
   const hasUserSearch=Boolean(query.trim()||city.trim()||country||["place","landmark","localityName","state"].some(key=>new URLSearchParams(extraFilters).has(key)));
-  const defaultPlace=useMemo(()=>place??(initialPreference?{...initialPreference,city:initialPreference.city||"",state:initialPreference.state||"",area:""}:null),[place,initialPreference]);
+  const defaultPlace=useMemo(()=>initialPreference?{...initialPreference,city:initialPreference.city||"",state:initialPreference.state||"",area:""}:place,[place,initialPreference]);
+  const useDefaultScope=!hasUserSearch||Boolean(initialPreference?.locationMode)&&!city&&!country&&!["place","state","localityName","landmark"].some(key=>new URLSearchParams(extraFilters).has(key));
   useEffect(()=>{
     if(selected)return;
     const updateLocation=(event:Event)=>{
@@ -945,7 +932,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
   },[selected,hasUserSearch]);
   const supportsCountry = directorySupportsCountry(kind);
   const applied = new URLSearchParams(extraFilters);
-  const headingQuery=new URLSearchParams(applied);if(searchedCity)headingQuery.set("city",searchedCity);if(searchedKeyword)headingQuery.set("q",searchedKeyword);if(country)headingQuery.set("country",country);if(!hasUserSearch)for(const [key,value]of discoveryLocationParams(defaultPlace))headingQuery.set(key,value);
+  const headingQuery=new URLSearchParams(applied);if(searchedCity)headingQuery.set("city",searchedCity);if(searchedKeyword)headingQuery.set("q",searchedKeyword);if(country)headingQuery.set("country",country);if(useDefaultScope)for(const [key,value]of discoveryLocationParams(defaultPlace))headingQuery.set(key,value);
   const firstCountry = (applied.getAll("place").map((value) => (JSON.parse(value) as {country?: string}).country).find(Boolean));
   const sortCurrency = applied.get("currency") || currencyForCountry(country || firstCountry || place?.countryCode || "") || "INR";
 
@@ -971,7 +958,9 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
       setExtraFilters(restored.filters);setSort(restored.sort);setPage(restored.page);setGridView(restored.grid);
       setInitialPreference(readDiscoveryPreference(new URLSearchParams(window.location.search)));
     }
-    restorePage();
+    // Own history writes are echoed by useSearchParams. Rehydrating those
+    // echoes would discard input still waiting for its search debounce.
+    if (window.location.search !== ownedSearch.current) restorePage();
     window.addEventListener("popstate", restorePage);
     return () => window.removeEventListener("popstate", restorePage);
   }, [kind, locale, selected,initialNavigation,routeQuery]);
@@ -991,8 +980,8 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
       ownedSearch.current=url.search;
     }
     const current = url.search;
-    for(const key of ["nearCity","nearCounty","nearState","nearCountry","nearArea"])url.searchParams.delete(key);
-    if(!hasUserSearch)for(const [key,value] of discoveryLocationParams(defaultPlace))url.searchParams.set(key,value);
+    for(const key of discoveryKeys)url.searchParams.delete(key);
+    if(useDefaultScope)for(const [key,value] of discoveryLocationParams(defaultPlace))url.searchParams.set(key,value);
     if(kind==="materials")for(const key of ["brand","availability","mTax","mQuantity","minOrder","maxOrder"])url.searchParams.delete(key);
     const apply = new URLSearchParams(extraFilters);
     const multiFilters:readonly string[] = kind === "dealers" ? multiDealerFilters : kind === "materials" ? multiMaterialFilters : multiPropertyFilters;
@@ -1010,9 +999,9 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
       }
     }
     if (url.search !== current) {ownedSearch.current=url.search;replaceListingUrl(url);}
-  }, [kind, locale, selected, searchedCity, searchedKeyword, intent, country, category, propertyType, extraFilters, propertyResults, page, sort,gridView,hasUserSearch,defaultPlace,restoreEpoch,initialNavigation]);
+  }, [kind, locale, selected, searchedCity, searchedKeyword, intent, country, category, propertyType, extraFilters, propertyResults, page, sort,gridView,useDefaultScope,defaultPlace,restoreEpoch,initialNavigation]);
 
-  const params = selected ? new URLSearchParams() : directoryLocationParams(kind, defaultPlace, searchedCity, country,!hasUserSearch);
+  const params = selected ? new URLSearchParams() : directoryLocationParams(kind, defaultPlace, searchedCity, country,useDefaultScope);
   if (selected) {
     params.set("item", selected);
     params.set("limit", "1");
@@ -1031,10 +1020,11 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
     }
   }
   if(kind==="materials"&&(params.has("minPrice")||params.has("maxPrice"))&&!params.has("currency"))params.set("currency",sortCurrency);
+  if(propertyResults&&!selected){const context=propertyComparisonContext(Object.fromEntries(params));if(context)for(const [key,value]of Object.entries(context))params.set(key,value);}
   const requestPath = `/public/${kind}${selected ? "" : "/search"}?${params.toString()}`;
   const materialFields=new URLSearchParams(extraFilters);
   if(kind==="materials"&&category)materialFields.append("mCategory",category);
-  const materialContext=directoryLocationParams("materials",defaultPlace,searchedCity,country,!hasUserSearch);
+  const materialContext=directoryLocationParams("materials",defaultPlace,searchedCity,country,useDefaultScope);
   if(searchedKeyword)materialContext.set("q",searchedKeyword);
   if(kind==="materials"&&sort!=="match")materialContext.set("sort",sort);
   const dealerFilters = new URLSearchParams(extraFilters);
@@ -1117,14 +1107,14 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
       {selected && <MarketplaceBreadcrumbs locale={locale} parent={{title: t(directories[kind].title), href: `${prefix}/${kind}`}}
         current={matches[0]?.title ?? t("listingDetails")} />}
       <div id={!selected && kind === "materials" ? "material-catalogue" : undefined} className={!selected ? `${styles.resultsLayout} ${design.layout}` : undefined}>
-      {!selected && <aside aria-label="Refine listings">{kind === "dealers" ? <DealerFilters value={dealerFilters.toString()} reset={clearFilters} onChange={value => {
+      {!selected && <aside aria-label="Refine listings">{kind === "dealers" ? <DealerFilters value={dealerFilters.toString()} context={materialContext.toString()} reset={clearFilters} onChange={value => {
         const next = new URLSearchParams(value);
         next.delete("q"); next.delete("country"); setAdvanced(next.toString());
       }}/> : kind === "materials" ? <MaterialFilters value={materialFields.toString()} context={materialContext.toString()} currency={sortCurrency}
         contextFilters={[...(searchedCity?[{key:"city",label:searchedCity,clear:()=>{setCity("");setPage(1);}}]:[]),...(country?[{key:"country",label:countryName(country,countryOptions)||country,clear:()=>{setCountry("");setPage(1);}}]:[])]}
-        query={query} reset={clearFilters} onChange={value=>{setCategory("");setAdvanced(value);}}/> : <AdvancedResultFilters kind={kind} value={extraFilters} onChange={setAdvanced}
-        facetQuery={new URLSearchParams({...searchedCity && {city:searchedCity}, ...intent && {intent}, ...country && {country}}).toString()}
-        intent={intent} onIntentChange={value=>{setIntent(value);setPage(1);}}
+        query={query} reset={clearFilters} onChange={value=>{setCategory("");if(new URLSearchParams(value).getAll("mUnit").length!==1&&sort.startsWith("price-"))setSort("match");setAdvanced(value);}}/> : <AdvancedResultFilters kind={kind} value={extraFilters} onChange={setAdvanced}
+        facetQuery={params.toString()}
+        intent={intent} onIntentChange={value=>{setIntent(value);setPage(1);if(!value||value==="SALE"){const next=new URLSearchParams(extraFilters);next.delete("priceFrequency");next.delete("priceBasis");if(!value){next.delete("minPrice");next.delete("maxPrice");if(sort.startsWith("price-"))setSort("match");}setAdvanced(next.toString());}}}
         defaultCurrency={sortCurrency} clearAll={clearFilters}
         locationFilter={facets => <>
           <label>{t("keyword")}<MaterialInput type="search" maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} /></label>
@@ -1140,10 +1130,10 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
         </>} />}</aside>}
       <div className={styles.resultBody} id={!selected ? "property-results" : undefined}>
       {!selected && <><div data-listing-toolbar className={design.toolbar}><strong role="status">{failure?"":records ? t("results",{count:paging?.total ?? matches.length}) : t("loadingListings")}</strong>
-        <div>{kind === "dealers" && <label>Sort by <select aria-label="Sort dealers" value={sort} onChange={event => {setSort(event.target.value);setPage(1);}}><option value="match">Best match</option><option value="newest">Newest</option><option value="name">Name A–Z</option><option value="listings">Most listings</option><option value="experience">Most experience</option></select></label>}{(propertyResults||kind==="materials"||kind==="workers") && <label>Sort by <select aria-label={kind==="materials"?"Sort materials":kind==="workers"?"Sort workers":undefined} value={sort} onChange={e=>{setSort(e.target.value);setPage(1);if(e.target.value.startsWith("price-")&&!applied.has("currency"))setQuick("currency",sortCurrency);}}>
-        <option value="match">Best match</option><option value="newest">Newest</option><option value="price-low">Lowest price</option><option value="price-high">Highest price</option>{propertyResults&&<><option value="area-low">Smallest area</option><option value="area-high">Largest area</option></>}</select></label>}
+        <div>{kind === "dealers" && <label>Sort by <select aria-label="Sort dealers" value={sort} onChange={event => {setSort(event.target.value);setPage(1);}}><option value="match">Best match</option><option value="newest">Newest</option><option value="name">Name A–Z</option><option value="listings">Most listings</option><option value="experience">Most experience</option></select></label>}{(propertyResults||kind==="materials"||kind==="workers") && <label>Sort by <select aria-label={kind==="materials"?"Sort materials":kind==="workers"?"Sort workers":undefined} value={sort} onChange={e=>{setSort(e.target.value);setPage(1);if(e.target.value.startsWith("price-")&&kind==="workers"){const next=new URLSearchParams(extraFilters);next.set("currency",applied.get("currency")||sortCurrency);next.set("rateBasis",applied.get("rateBasis")||"Daily");setAdvanced(next.toString());}else if(e.target.value.startsWith("price-")&&!applied.has("currency"))setQuick("currency",sortCurrency);}}>
+        <option value="match">Best match</option><option value="newest">Newest</option><option value="price-low" disabled={kind==="materials"&&applied.getAll("mUnit").length!==1}>Lowest price{kind==="materials"&&applied.getAll("mUnit").length!==1?" — select one unit":""}</option><option value="price-high" disabled={kind==="materials"&&applied.getAll("mUnit").length!==1}>Highest price{kind==="materials"&&applied.getAll("mUnit").length!==1?" — select one unit":""}</option>{propertyResults&&<><option value="area-low">Smallest area</option><option value="area-high">Largest area</option></>}</select></label>}
           <ListingViewToggle grid={gridView} onChange={setGridView} /></div></div>
-        {kind!=="materials"&&<div className={design.applied}>{[{value:query,clear:setQuery},{value:city,clear:setCity},{value:country,clear:setCountry},{value:intent,clear:setIntent},{value:category,clear:setCategory},{value:propertyType,clear:setPropertyType}].map(({value,clear},index)=>value && <button key={index} type="button" onClick={()=>{clear("");setPage(1);}}>{humanize(value)} ×</button>)}{[...applied].filter(([key])=>!["landmarkFrom","landmarkKind","currency"].includes(key)).map(([key,value])=><button key={key+value} type="button" onClick={()=>removePropertyFilter(key,value)}>{key==="place" ? JSON.parse(value).value : key==="bedrooms" ? (value==="0"?"Studio":value+" BHK") : ["rera","featured","verifiedSeller"].includes(key)?({rera:"RERA number",featured:"Featured",verifiedSeller:"Verified seller"}[key]):["minPrice","maxPrice"].includes(key)?(key==="minPrice"?"Min ":"Max ")+formatCompactPrice(Number(value),sortCurrency,locale):["floor","minArea","maxArea"].includes(key)?key.replace(/([A-Z])/g," $1")+" "+value:humanize(value)} ×</button>)}
+        {kind!=="materials"&&<div className={design.applied}>{[{value:query,clear:setQuery},{value:city,clear:setCity},{value:country,clear:setCountry},{value:intent,clear:setIntent},{value:category,clear:setCategory},{value:propertyType,clear:setPropertyType}].map(({value,clear},index)=>value && <button key={index} type="button" onClick={()=>{clear("");setPage(1);}}>{humanize(value)} ×</button>)}{[...applied].filter(([key])=>!["landmarkFrom","landmarkKind","currency"].includes(key)).map(([key,value])=><button key={key+value} type="button" onClick={()=>removePropertyFilter(key,value)}>{key==="trade"?<CatalogueLabel kind="TRADE" value={value} fallback={/^[a-f0-9]{64}$/.test(value)?"Selected skill":humanize(value)}/>:key==="place" ? JSON.parse(value).value : key==="bedrooms" ? (value==="0"?"0 bedrooms":value+" BHK") : ["rera","featured","verifiedSeller"].includes(key)?({rera:"RERA number",featured:"Featured",verifiedSeller:"Verified seller"}[key]):["minPrice","maxPrice"].includes(key)?(key==="minPrice"?"Min ":"Max ")+formatCompactPrice(Number(value),sortCurrency,locale):["floor","minArea","maxArea"].includes(key)?key.replace(/([A-Z])/g," $1")+" "+value:humanize(value)} ×</button>)}
         </div>}</>}
       {failure ? (
         <div className={styles.state} role="alert">
@@ -1159,6 +1149,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
           <span className={styles.stateIcon}><Search size={25} aria-hidden="true" /></span>
           <h2>{t(selected ? "pageUnavailable" : filtersApplied ? "noResults" : "noPublished")}</h2>
           <p>{t(selected ? "listingUnavailable" : filtersApplied ? "broaderSearch" : "publicationNotice")}</p>
+          {!selected&&<CityDiscoveryControl expand/>}
           {selected ? <Link className={styles.secondaryButton} href={prefix + "/" + kind}>{t("backToResults")}</Link>
             : filtersApplied ? <MuiButton type="button" className={styles.secondaryButton} onClick={clearFilters}>{t("clearFilters")}</MuiButton>
             : <Link className={styles.secondaryButton} href={prefix + "/dashboard"}>{t("openWorkspace")}<ArrowUpRight size={16} aria-hidden="true" /></Link>}
@@ -1172,7 +1163,7 @@ export function MarketplaceDirectory({kind, locale, initialCity, initialIntent, 
       )}
       {!selected && paging && (page > 1 || paging.total > paging.pageSize) && <nav className={styles.pagination} aria-label="Listing result pages">
         <Pagination count={Math.max(1,Math.ceil(paging.total/paging.pageSize))} page={page}
-          onChange={(_,value)=>goToPage(value)} color="primary" variant="outlined" shape="rounded" showFirstButton showLastButton />
+          onChange={(_,value)=>goToPage(value)} color="primary" variant="outlined" shape="rounded" siblingCount={compactPagination?0:1} showFirstButton={!compactPagination} showLastButton={!compactPagination} />
       </nav>}
       {propertyResults && records && !failure && paging && <PropertyResultsDiscovery page={paging} locale={locale} />}
       </div></div>

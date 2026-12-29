@@ -16,7 +16,7 @@ import {ImageUpload} from "./image-upload";
 import {useMediaDrafts} from "./media-drafts";
 import {UploadProgress} from "./upload-progress";
 import {PhoneInput} from "@/components/ui/phone-input";
-import {LoadingRows} from "@/components/ui/loading-skeleton";
+import {FormContentSkeleton} from "@/components/ui/content-skeleton";
 import {useMobilePrompt} from "@/features/auth/mobile-auth";
 import {EmailVerificationDialog} from "@/features/auth/email-verification-dialog";
 import styles from "./dashboard.module.css";
@@ -328,7 +328,7 @@ export function AccountProfile({onSaved, onSessionExpired, embedded = false}: Pr
       {profile ? <>
         <ProfileDetails profile={profile} onSessionExpired={onSessionExpired} onSaved={(saved) => {setProfile(saved); onSaved(saved);}} />
         {profile.role==="ADMIN" && <PasswordForm onSessionExpired={onSessionExpired} />}
-      </> : <div className={styles.panel}><LoadingRows label="Loading profile" count={5} /></div>}
+      </> : <div className={styles.panel}><FormContentSkeleton/></div>}
     </div>
   </div>;
 }

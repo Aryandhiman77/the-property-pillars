@@ -1,6 +1,7 @@
 import {workspacePrisma} from "./db.js";
 import {Prisma} from "@prisma/client";
-import {searchSuggestionCities} from "../locations/delivery-cities.js";
+import {publicProjectSql} from "../projects/public-visibility.js";
+import {searchSuggestionCities,findDeliveryCities} from "../locations/delivery-cities.js";
 
 export type PropertySuggestion = {
   kind: "state" | "city" | "locality" | "project" | "listing";
@@ -31,6 +32,7 @@ export async function propertySuggestions(tenantId: string, query: string, count
       ) AS suggestion(kind, value, context)
       WHERE item."tenantId" = ${tenantId} AND item.status IN ('PUBLISHED', 'VERIFIED', 'AVAILABLE', 'BUSY', 'OUT_OF_STOCK') AND item."publicAt" IS NOT NULL
         AND item.collection::text IN (${Prisma.join(source)}) AND strpos(lower(btrim(suggestion.value)), lower(${query})) > 0
+        AND (item.collection <> 'BUILDER_PROJECTS' OR ${publicProjectSql(tenantId,Prisma.sql`item.id`)})
     ), unique_matches AS (
       SELECT DISTINCT ON (kind, lower(value), country, lower(context), id) kind, value, country, context, id
       FROM matches WHERE ${country ?? null}::text IS NULL OR country = ${country ?? null} OR country = ''
@@ -42,10 +44,14 @@ export async function propertySuggestions(tenantId: string, query: string, count
     LIMIT 10
   `;
   const known = searchSuggestionCities(query, country, preferred);
+  for(const row of rows)if(row.kind==="city"){
+    const matches=findDeliveryCities(row.value,row.country||country,row.context).filter(city=>!row.context||city.region.toLowerCase()===row.context.toLowerCase());
+    if(matches.length===1)row.id=matches[0]!.id;
+  }
   for (const city of known) {
     if (rows.length === 10) break;
-    if (rows.some((row) => row.kind === "city" && row.value.toLowerCase() === city.name.toLowerCase() && (!row.country || row.country === city.countryCode))) continue;
-    rows.push({kind: "city", value: city.name, country: city.countryCode, context: city.region, id: null});
+    if (rows.some((row) => row.kind === "city" && row.value.toLowerCase() === city.name.toLowerCase() && (!row.country || row.country === city.countryCode)&&row.context.toLowerCase()===city.region.toLowerCase())) continue;
+    rows.push({kind: "city", value: city.name, country: city.countryCode, context: city.region, id: city.id});
   }
   return rows;
 }

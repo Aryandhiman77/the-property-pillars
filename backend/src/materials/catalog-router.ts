@@ -1,3 +1,4 @@
+import {catalogueRows,catalogueSelection} from "../profiles/catalogue.js";
 import {Router, type Router as ExpressRouter} from "express";
 import {z} from "zod";
 import {prisma} from "../database/prisma.js";
@@ -10,8 +11,8 @@ import {sendSuccess} from "../helpers/api-response.js";
 import {definitionInput} from "./specifications.js";
 import {env} from "../config/env.js";
 import type {Request} from "express";
-import {searchMaterialCategories} from "@the-property-pillar/contracts";
 import {categoryImportInput,categoryImportPlan,applyCategoryImport} from "./category-import.js";
+import {materialBrowseGroupCodes} from "@the-property-pillar/contracts";
 
 async function catalogueTenant(req:Request){
   if(req.session)return req.session.tenantId;
@@ -23,12 +24,10 @@ async function catalogueTenant(req:Request){
 export const materialCatalog: ExpressRouter = Router();
 materialCatalog.get("/options",asyncHandler(async(req,res)=>{
   const tenantId=await catalogueTenant(req);
-  const q=parseInput(z.object({kind:z.enum(["MATERIAL_CATEGORY","MATERIAL_UNIT"]),q:z.string().trim().max(120).default(""),cursor:z.string().max(100).optional()}),req.query);
-  await ensureCatalog(tenantId);
-  const items=await prisma.masterItem.findMany({where:{tenantId,kind:q.kind,active:true,
-    ...(q.kind==="MATERIAL_CATEGORY"?{OR:[{name:{contains:q.q,mode:"insensitive"}},{code:{in:searchMaterialCategories(q.q).map(row=>row.value)}}]}:{OR:[{name:{contains:q.q,mode:"insensitive"}},{code:{contains:q.q,mode:"insensitive"}}]})},
-    select:{id:true,name:true,code:true,kind:true,active:true,sortOrder:true},orderBy:[{sortOrder:"asc"},{name:"asc"},{id:"asc"}],take:51,...(q.cursor?{cursor:{id:q.cursor},skip:1}:{})});
-  sendSuccess(res,{items:items.slice(0,50),next:items.length>50?items[49]!.id:null});
+  const q=parseInput(z.object({kind:z.enum(["MATERIAL_CATEGORY","MATERIAL_SUBCATEGORY","MATERIAL_UNIT"]),materialGroup:z.enum(materialBrowseGroupCodes).optional(),parentId:z.string().max(100).optional(),country:z.string().regex(/^[A-Z]{2}$/).optional(),locale:z.string().max(12).default("en"),q:z.string().trim().max(120).default(""),cursor:z.string().max(100).optional()}),req.query);
+  const rows=await catalogueRows(tenantId,[q.kind],{country:q.country,locale:q.locale,parentIds:q.parentId?[q.parentId]:undefined});
+  const term=q.q.toLocaleLowerCase("en"),items=rows.filter(row=>(!q.materialGroup||row.materialGroup===q.materialGroup)&&[row.name,row.label,row.code,...row.aliases].some(value=>value.toLocaleLowerCase("en").includes(term))),start=q.cursor?items.findIndex(row=>row.id===q.cursor)+1:0;
+  sendSuccess(res,{items:items.slice(start,start+50),next:items.length>start+50?items[start+49]!.id:null});
 }));
 materialCatalog.get("/specifications", asyncHandler(async (req, res) => {
   const tenantId=await catalogueTenant(req),role=req.session?.role;
@@ -47,15 +46,16 @@ materialCatalog.get("/selection",asyncHandler(async (req,res)=>{
   const tenantId=await catalogueTenant(req);
   const q=parseInput(z.object({category:z.string().max(100).optional(),subcategoryId:z.string().max(100).optional(),unit:z.string().max(100).optional()}),req.query);
   await ensureCatalog(tenantId);
-  const resolve=(kind:string,key?:string)=>key?prisma.masterItem.findFirst({where:{tenantId,kind,...(!req.session?{active:true}:{}),OR:[{id:key},{code:key}]},select:{id:true,code:true,name:true}}):null;
+  const resolve=(kind:"MATERIAL_CATEGORY"|"MATERIAL_SUBCATEGORY"|"MATERIAL_UNIT",key?:string)=>key?catalogueSelection(tenantId,kind,key,{includeInactive:Boolean(req.session)}):null;
   const [category,subcategory,unit]=await Promise.all([resolve("MATERIAL_CATEGORY",q.category),resolve("MATERIAL_SUBCATEGORY",q.subcategoryId),resolve("MATERIAL_UNIT",q.unit)]);
+  if(subcategory&&category&&subcategory.parentId!==category.id)throw new ApiError(422,"INVALID_SUBCATEGORY","Choose a subcategory belonging to the selected category.",{subcategoryId:["Choose a matching subcategory."]});
   sendSuccess(res,{category,subcategory,unit});
 }));
 materialCatalog.use(requireSession);
 materialCatalog.post("/categories/import",requireRole("ADMIN"),asyncHandler(async(req,res)=>{
-  const {csv,mode}=parseInput(categoryImportInput,req.body),tenantId=req.session!.tenantId;
+  const {csv,mode,acknowledgeDependencies,versions}=parseInput(categoryImportInput,req.body),tenantId=req.session!.tenantId;
   await ensureCatalog(tenantId);
-  const plan=mode==="preview"?await categoryImportPlan(prisma,tenantId,csv):await prisma.$transaction(tx=>applyCategoryImport(tx,tenantId,csv),{timeout:30000});
+  const plan=mode==="preview"?await categoryImportPlan(prisma,tenantId,csv):await prisma.$transaction(tx=>applyCategoryImport(tx,tenantId,csv,req.session!.userId,{acknowledgeDependencies,versions}),{timeout:30000});
   sendSuccess(res,{...plan,applied:mode==="apply"});
 }));
 const save = asyncHandler(async (req, res) => {

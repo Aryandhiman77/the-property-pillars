@@ -86,7 +86,10 @@ export const listingCurrencyCodes = [
   "UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL",
 ].join(" ").split(" ");
 
+export * from "./data-values.ts";
 export * from "./property-listing.ts";
+export * from "./business-specialisations.ts";
+export * from "./professional-services.ts";
 export * from "./skilled-services.ts";
 
 export const AREA_UNITS = [
@@ -122,7 +125,7 @@ export const CURRENCIES = ["INR", "USD", "AED", "GBP"] as const;
 
 export const propertyTypesByCategory = {
   RESIDENTIAL: ["Apartment / Flat", "Independent House", "Villa", "Townhouse", "Builder Floor", "Studio Apartment", "Farm House", "Serviced Apartment", "Paying Guest", "Co-living", "Penthouse"],
-  COMMERCIAL: ["Office", "Shop", "Showroom", "Warehouse", "Industrial", "Commercial Building", "Business Center", "Co-working", "Industrial Shed", "Factory", "Hotel", "Restaurant Space"],
+  COMMERCIAL: ["Office", "Shop", "Showroom", "Warehouse", "Industrial", "Commercial Building", "Business Center", "Co-working", "Industrial Shed", "Factory", "Hotel", "Restaurant Space", "Godown", "Manufacturing Unit", "Logistics Facility", "Other Industrial Property"],
   PLOT_LAND: ["Residential Plot", "Commercial Plot", "Agricultural Land", "Industrial Plot", "Farm Land", "Institutional Land"],
 } as const;
 
@@ -251,6 +254,12 @@ export function canPayToFeature(collection: string, status: string) {
 
 export type Currency = (typeof CURRENCIES)[number];
 
+export * from "./catalogue.ts";
+export * from "./property-structure.ts";
+export * from "./property-fields.ts";
+export * from "./material-structure.ts";
+export * from "./job-structure.ts";
+/** Bootstrap values and legacy aliases. Runtime choices come from the tenant catalogue. */
 export const materialCategories = [
   {value: "CEMENT", label: "Cement", aliases: ["Cement & Concrete", "Concrete"]},
   {value: "READY_MIX_CONCRETE", label: "Ready-mix concrete", aliases: ["RMC", "Ready mixed concrete"]},
@@ -445,6 +454,7 @@ export type ApiResponse<T> =
 export * from "./listing-moderation.ts";
 
 export * from "./role-profiles.ts";
+export * from "./worker-trades.ts";
 export * from "./profile-url.ts";
 export * from "./site-pages.ts";
 export * from "./material-catalogue.ts";
@@ -452,3 +462,5 @@ export * from "./inquiries.ts";
 export * from "./addresses.ts";
 export * from "./price-amounts.ts";
 export * from "./location-search.ts";
+export * from "./home-finance.ts";
+export * from "./article-collections.ts";

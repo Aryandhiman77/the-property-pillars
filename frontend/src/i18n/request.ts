@@ -4,6 +4,7 @@ import english from "../messages/en.json";
 import {articleLabels} from "./article-labels";
 import {homeDiscoveryLabels} from "./home-discovery-labels";
 import {propertyContactLabels} from "./property-contact-labels";
+import {articleCollectionLabels} from "./article-collection-labels";
 
 export default getRequestConfig(async ({requestLocale}) => {
   const requestedLocale = await requestLocale;
@@ -18,6 +19,7 @@ export default getRequestConfig(async ({requestLocale}) => {
   messages.Articles = {...messages.Articles, ...articleLabels(locale)};
   messages.HomeDiscovery = homeDiscoveryLabels(locale);
   messages.PropertyContact = propertyContactLabels(locale);
+  messages.ArticleCollections = articleCollectionLabels(locale);
   if (Navigation && locale !== defaultLocale) {
     messages.Site = {
       ...messages.Site,

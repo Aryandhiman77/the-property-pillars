@@ -12,7 +12,11 @@ const compat = new FlatCompat({
 const config = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
-    ignores: [".next/**", ".next-*/**", "dist/**", "coverage/**", "next-env.d.ts"]
+    ignores: [".next/**", ".next-*/**", "dist/**", "coverage/**", "next-env.d.ts", "public/maplibre-worker/**"]
+  },
+  {
+    files: ["tests/**/*.cjs"],
+    rules: {"@typescript-eslint/no-require-imports": "off"}
   }
 ];
 

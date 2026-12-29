@@ -11,7 +11,6 @@ import {
   Save,
   Send,
   Building2,
-  Settings2,
   LoaderCircle,
 } from "lucide-react";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
@@ -19,6 +18,7 @@ import { requestId } from "@/lib/request-id";
 import { LoadingRows } from "@/components/ui/loading-skeleton";
 import { useLocationCurrency } from "@/components/ui/location-currency";
 import { MaterialInput } from "@/components/ui/material-fields";
+import {FieldHelp} from "@/components/ui/field-help";
 import { SearchDropdown } from "@/components/ui/search-dropdown";
 import type { Profile, Option } from "@/features/profiles/controls";
 import {ProjectLocation} from "./project-location";
@@ -26,7 +26,7 @@ import { useMediaDrafts } from "@/features/dashboard/media-drafts";
 import { useMarketplaceAuth } from "@/features/auth/marketplace-session";
 import { projectCategories } from "./project-categories";
 import { stages } from "./editor-fields";
-import { WizardField, MoreDetails, ProjectCurrency } from "./wizard-fields";
+import { WizardField, MoreDetails, ProjectAreaField } from "./wizard-fields";
 import { ConfigurationCards } from "./wizard-configurations";
 import {
   CertificateUpload,
@@ -49,8 +49,6 @@ import {
   videoKeys,
   configurationErrors,
   validateStep,
-  suggestedPrice,
-  formatPrice,
   type Data,
   type Errors,
   type Project,
@@ -98,12 +96,10 @@ export function ProjectWizard({
   locale,
   initialId,
   onExit,
-  onAdvanced,
 }: {
   locale: string;
   initialId?: string;
   onExit?: () => void;
-  onAdvanced?: (id: string) => void;
 }) {
   const auth = useMarketplaceAuth();
   const drafts = useMediaDrafts(),
@@ -159,6 +155,7 @@ export function ProjectWizard({
         project.moderation,
       )
     : false;
+  const needsReview = project?.moderation === "CHANGES_REQUIRED" || project?.moderation === "REJECTED";
   const company =
     str(identity?.profile.values.brandName) ||
     project?.builder?.brandName ||
@@ -579,6 +576,19 @@ export function ProjectWizard({
       });
     }
   }
+  function removeAsset(kind: AssetDraft["kind"], row: Data) {
+    void run(async () => {
+      const project = current.current;
+      if (!project) return;
+      const result = await apiRequest<Mutation>(
+        '/projects/' + project.id + '/assets/' + kind + '/' + encodeURIComponent(str(row.id)) + '?revision=' + project.revision,
+        { method: "DELETE" },
+      );
+      revision(result.revision);
+      setAssets(old => ({...old, [kind]: old[kind].filter(item => item.id !== row.id)}));
+      setNote("File removed");
+    });
+  }
   async function saveFiles(regulatory: boolean) {
     for (const asset of pending.filter(
       (r) =>
@@ -714,6 +724,9 @@ export function ProjectWizard({
         ))
     )
       return;
+    resetDraft();
+  }
+  function resetDraft() {
     current.current = undefined;
     original.current = {};
     snapshots.current = {};
@@ -745,6 +758,19 @@ export function ProjectWizard({
     recover({ id: undefined, step: 1 });
     moveToHeading();
   }
+  function removeSavedDraft() {
+    const saved = current.current;
+    if (!saved || saved.moderation !== "DRAFT" ||
+        !window.confirm("Move this saved draft to Archived? You can restore it from your dashboard.")) return;
+    void run(async () => {
+      await apiRequest('/builder-projects/' + saved.id + '/review', {
+        method: "POST", body: {revision: saved.revision, status: "ARCHIVED"},
+      });
+      resetDraft();
+      setNote("Draft moved to Archived");
+      onExit?.();
+    });
+  }
   async function submit() {
     for (let s = 1; s <= 5; s++) {
       const next = validate(s);
@@ -771,7 +797,7 @@ export function ProjectWizard({
           method: "POST",
           body: {
             revision: current.current!.revision,
-            status: "PENDING_REVIEW",
+            status: needsReview ? "PENDING_REVIEW" : "PUBLISHED",
             wizardSubmission: true,
             declaration: true,
             submissionId: submitKey.current,
@@ -786,7 +812,7 @@ export function ProjectWizard({
       ).catch(() => null);
       if (
         !recovered ||
-        !["SUBMITTED", "UNDER_REVIEW"].includes(recovered.moderation)
+        (needsReview ? !["SUBMITTED", "UNDER_REVIEW"].includes(recovered.moderation) : recovered.publication !== "PUBLISHED")
       )
         throw failure;
     }
@@ -796,7 +822,7 @@ export function ProjectWizard({
     current.current = row;
     setProject(row);
     setSubmitted(
-      row.moderation === "SUBMITTED" || row.moderation === "UNDER_REVIEW",
+      row.publication === "PUBLISHED" || row.moderation === "SUBMITTED" || row.moderation === "UNDER_REVIEW",
     );
     setDirty(false);
     recover({ id: row.id, step: 5 });
@@ -824,15 +850,14 @@ export function ProjectWizard({
       <section className={styles.wizard}>
         <div className={styles.success} role="status">
           <Check size={36} />
-          <h1>Project submitted for review</h1>
+          <h1>{project.publication === "PUBLISHED" ? "Project posted" : "Project submitted for review"}</h1>
           <p>{project.name}</p>
           <p>
-            Status: <strong>{project.moderation.replaceAll("_", " ")}</strong>
+            Status: <strong>{project.publication === "PUBLISHED" ? "Published" : project.moderation.replaceAll("_", " ")}</strong>
           </p>
           <p>Reference: {str(project.reference) || project.id}</p>
           <p>
-            Your project becomes public only after the required admin approval
-            and publication.
+            {project.publication === "PUBLISHED" ? "Your project is listed in Builder projects." : "Your project is awaiting review."}
           </p>
           <div className={styles.inline}>
             <Link
@@ -855,7 +880,6 @@ export function ProjectWizard({
       </section>
     );
   const props = { values, change, errors, known, remember };
-  const suggestion = suggestedPrice(configurations);
   return (
     <section className={styles.wizard} ref={container} aria-busy={busy}>
       <header className={styles.heading}>
@@ -863,8 +887,7 @@ export function ProjectWizard({
           <span className={styles.eyebrow}>Builder project</span>
           <h1 tabIndex={-1}>Post a Builder Project</h1>
           <p>
-            Add the essentials now. Detailed inventory and project management
-            remain available later.
+            Add project details, pricing and photos, then preview and post your project.
           </p>
         </div>
         {onExit && (
@@ -908,9 +931,10 @@ export function ProjectWizard({
           </Link>
         </p>
       )}
-      {project && !initialId && (
+      {project && (!initialId || project.moderation === "DRAFT") && (
         <div className={styles.resume}>
-          <small>Resumed your saved project.</small>
+          <small>Saved project</small>
+          {project.moderation === "DRAFT" && <Button type="button" color="error" disabled={busy} onClick={removeSavedDraft}>Remove saved draft</Button>}
           <Button type="button" disabled={busy} onClick={startNew}>
             Start another project
           </Button>
@@ -994,7 +1018,7 @@ export function ProjectWizard({
                   options={projectCategories}
                 />
                 <div className={styles.field} data-field="projectType">
-                  <label>Project type *</label>
+                  <label>Project type * <FieldHelp label="Project type">Choose the property type offered by this development. Add unit configurations separately where applicable.</FieldHelp></label>
                   <SearchDropdown
                     label="Project type"
                     value={str(values.projectType)}
@@ -1069,15 +1093,9 @@ export function ProjectWizard({
                   required
                   placeholder="e.g. Haryana RERA"
                 />
-                <WizardField
-                  {...props}
-                  name="verificationUrl"
-                  label="Registration verification website"
-                  type="url"
-                  placeholder="https://official-authority.example/project"
-                />
               </div>
               <CertificateUpload
+                removeAsset={removeAsset}
                 assets={assets}
                 pending={pending}
                 update={(r) => {
@@ -1111,19 +1129,7 @@ export function ProjectWizard({
                 />
               </div>
               <MoreDetails>
-                <WizardField
-                  {...props}
-                  name="projectArea"
-                  label="Total project area"
-                  type="number"
-                  placeholder="e.g. 5"
-                />
-                <WizardField
-                  {...props}
-                  name="areaUnitId"
-                  label="Area unit"
-                  master="AREA_UNIT"
-                />
+                <ProjectAreaField {...props}/>
                 <WizardField
                   {...props}
                   name="declaredTowers"
@@ -1192,17 +1198,6 @@ export function ProjectWizard({
                 {!values.priceOnRequest && (
                   <>
                     <div className={styles.grid}>
-                      <div className={styles.field}>
-                        <label>Currency *</label>
-                        <ProjectCurrency
-                          persisted={!!project}
-                          value={str(values.currency)}
-                          onChange={(value) => {
-                            if (value !== values.currency)
-                              change("currency", value);
-                          }}
-                        />
-                      </div>
                       <WizardField
                         {...props}
                         name="startingPrice"
@@ -1219,21 +1214,6 @@ export function ProjectWizard({
                         placeholder="e.g. 1.2 Cr"
                       />
                     </div>
-                    {suggestion && (
-                      <p className={styles.hint}>
-                        Lowest complete configuration price:{" "}
-                        {formatPrice(suggestion.price, suggestion.currency)}.{" "}
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            change("startingPrice", suggestion.price);
-                            change("currency", suggestion.currency);
-                          }}
-                        >
-                          Use suggested price
-                        </Button>
-                      </p>
-                    )}
                   </>
                 )}
               </section>
@@ -1242,6 +1222,7 @@ export function ProjectWizard({
           {step === 4 && (
             <>
               <ProjectMedia
+                removeAsset={removeAsset}
                 media={media}
                 setMedia={(r) => {
                   setMedia(r);
@@ -1398,36 +1379,12 @@ export function ProjectWizard({
                   ? "Uploading…"
                   : "Saving…"
                 : step === 5
-                  ? "Submit for review"
+                  ? (needsReview ? "Resubmit for review" : "Post project")
                   : "Save and continue"}
             </Button>
           </div>
         </footer>
       </form>
-      {project && onAdvanced && (
-        <div className={styles.advanced}>
-          <Button
-            type="button"
-            disabled={busy}
-            startIcon={<Settings2 size={16} />}
-            onClick={() => {
-              if (locked) onAdvanced(project.id);
-              else
-                void run(async () => {
-                  await save(step, step);
-                  await saveOtherSteps();
-                  onAdvanced(project.id);
-                });
-            }}
-          >
-            Advanced project management
-          </Button>
-          <small>
-            Phases, towers, inventory, payment plans, updates and
-            specifications.
-          </small>
-        </div>
-      )}
     </section>
   );
 }

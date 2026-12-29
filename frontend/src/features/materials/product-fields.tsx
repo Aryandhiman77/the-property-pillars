@@ -9,8 +9,10 @@ import {MasterSelect,type Option} from "@/features/profiles/controls";
 import {apiRequest} from "@/lib/api/client";
 import styles from "./materials.module.css";
 import {Layers} from "lucide-react";
+import {materialBrowseGroups} from "@the-property-pillar/contracts";
 
-type Selection = {category:Option|null;subcategory:Option|null;unit:Option|null};
+const customType: Option = {id:"__other__", name:"Other"};
+type Selection = {category:(Option & {materialGroup?:string})|null;subcategory:Option|null;unit:Option|null};
 type Props = {
   fields:Record<string,string|number|boolean>;
   update:(key:string,value:string)=>void;
@@ -26,7 +28,21 @@ export function ProductFields({fields,update,values,onChange,errors,presentation
   const [loading,setLoading]=useState(false);
   const [failure,setFailure]=useState("");
   const [retry,setRetry]=useState(0);
-  const params=new URLSearchParams({category:String(fields.category||""),subcategoryId:String(fields.subcategoryId||""),unit:String(fields.unit||"")}).toString();
+  const [otherCategory,setOtherCategory]=useState<Option>();
+  const [groupChoice,setGroupChoice] = useState<string|null>(fields.category && !fields.materialGroup ? null : String(fields.materialGroup || ""));
+  const group = groupChoice ?? selected.category?.materialGroup ?? "";
+  const customSubcategory = fields.subcategoryId === customType.id || (!fields.subcategoryId && Boolean(fields.subcategoryOther));
+  useEffect(()=>{
+    const controller=new AbortController();
+    const query=new URLSearchParams({kind:"MATERIAL_CATEGORY",q:"OTHER"});
+    if(fields.countryCode)query.set("country",String(fields.countryCode));
+    void apiRequest<{items:Option[]}>("/catalogue/options?"+query,{signal:controller.signal}).then(page=>{
+      if(!controller.signal.aborted)setOtherCategory(page.items.find(row=>row.code==="OTHER"));
+    }).catch(()=>{if(!controller.signal.aborted)setOtherCategory(undefined);});
+    return ()=>controller.abort();
+  },[fields.countryCode,guest,retry]);
+
+  const params=new URLSearchParams({category:String(fields.category||""),subcategoryId:customSubcategory?"":String(fields.subcategoryId||""),unit:String(fields.unit||"")}).toString();
   useEffect(()=>{
     const c=new AbortController();
     setLoading(true);setFailure("");
@@ -35,25 +51,52 @@ export function ProductFields({fields,update,values,onChange,errors,presentation
       const query=new URLSearchParams({categoryId:found.category?.id??""});
       if(found.subcategory)query.set("subcategoryId",found.subcategory.id);
       const definitions=found.category?await apiRequest<SpecificationDefinition[]>("/material-catalog/specifications?"+query,{signal:c.signal}):[];
-      if(!c.signal.aborted){setSelected(found);setItems(definitions);}
+      if(!c.signal.aborted){
+        setSelected(found);setItems(definitions);
+        setGroupChoice(previous=>previous ?? found.category?.materialGroup ?? "");
+      }
     })().catch(()=>{if(!c.signal.aborted)setFailure("Could not load catalogue choices.")}).finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return ()=>c.abort();
   },[params,retry,guest]);
   function change(id:string,v:SpecificationValue|undefined){const next={...values};if(v===undefined)delete next[id];else next[id]=v;onChange(next);}
+  function resetCategory() {
+    setSelected(old=>({...old,category:null,subcategory:null}));
+    for(const key of ["category","subcategoryId","categoryOther","subcategoryOther"])update(key,"");
+    setItems([]);
+    onChange({});
+  }
   const picker=(key:"category"|"subcategory"|"unit",label:string,kind:"MATERIAL_CATEGORY"|"MATERIAL_SUBCATEGORY"|"MATERIAL_UNIT")=>{
     const field=key==="subcategory"?"subcategoryId":key;
-    const choose=(o?:Option)=>{setSelected(old=>({...old,[key]:o??null,...(key==="category"?{subcategory:null}:{})}));update(field,(key==="subcategory"?o?.id:o?.code)??"");
-       if(key==="category"){update("subcategoryId","");setItems([]);onChange({});}
-       if(key==="subcategory")onChange(Object.fromEntries(Object.entries(values).filter(([k])=>items.some(d=>d.id===k&&!d.subcategoryId))));
+    const choose=(o?:Option)=>{
+       if(o?.id && (o.id===selected[key]?.id || (key==="subcategory"&&customSubcategory&&o.id===customType.id)))return;
+       setSelected(old=>({...old,[key]:o??null,...(key==="category"?{subcategory:null}:{})}));update(field,(key==="subcategory"?o?.id:o?.code)??"");
+       if(key==="category"){
+         update("materialGroup",group);update("subcategoryId","");update("subcategoryOther","");update("categoryOther","");
+         setItems([]);onChange({});
+       }
+       if(key==="subcategory"){
+         update("subcategoryOther","");
+         onChange(Object.fromEntries(Object.entries(values).filter(([k])=>items.some(d=>d.id===k&&!d.subcategoryId))));
+       }
     };
     const id="material-"+field, errorId=errors[field]?id+"-error":undefined;
     return <div><label htmlFor={id}>{label}{key!=="subcategory"&&<b> *</b>}</label><MasterSelect id={id} errorId={errorId} kind={kind} label={label}
-        endpoint={guest?"/material-catalog/options":undefined} parent={key==="subcategory"?selected.category?.id:undefined}
-        disabled={key==="subcategory"&&(guest||!selected.category||loading)} selected={selected[key]?[selected[key]!]:[]} value={selected[key]?.id} onChange={(_,o)=>choose(o)}/>
+        country={String(fields.countryCode||"")||undefined} materialGroup={key==="category"?group||undefined:undefined} endpoint={guest?"/material-catalog/options":undefined} parent={key==="subcategory"?selected.category?.id:undefined}
+        extraOption={key==="subcategory"?customType:key==="category"&&group?otherCategory:undefined}
+        disabled={key==="subcategory"&&(!selected.category||loading)} selected={selected[key]?[selected[key]!]:[]} value={key==="subcategory"&&customSubcategory?customType.id:selected[key]?.id} onChange={(_,o)=>choose(o)}/>
       {errors[field]&&<small id={errorId} role="alert">{errors[field]}</small>}</div>
   };
   return <fieldset className={presentation==="listing"?styles.catalogue:styles.panel}><legend>{presentation==="listing"&&<Layers size={26} aria-hidden="true"/>}<span>Catalogue &amp; specifications{presentation==="listing"&&<small>Classify your product and add core specifications for better discovery.</small>}</span></legend><div className={styles.grid}>
-    {picker("category","Material category","MATERIAL_CATEGORY")}{presentation !== "listing" && picker("subcategory","Subcategory","MATERIAL_SUBCATEGORY")}{picker("unit","Selling unit","MATERIAL_UNIT")}
+    <label>Material group<MaterialSelect aria-label="Material group" value={group} onChange={event=>{
+      resetCategory();
+      setGroupChoice(event.target.value);
+      update("materialGroup",event.target.value);
+    }}><option value="">All groups</option>{materialBrowseGroups.map(row=><option key={row.code} value={row.code}>{row.label}</option>)}</MaterialSelect></label>
+    {picker("category","Material category","MATERIAL_CATEGORY")}
+    {fields.category==="OTHER"&&<label>Specify material category <b>*</b><MaterialInput value={String(fields.categoryOther||"")} maxLength={120} onChange={e=>update("categoryOther",e.target.value)} aria-invalid={Boolean(errors.categoryOther)}/>{errors.categoryOther&&<small role="alert">{errors.categoryOther}</small>}</label>}
+    {picker("subcategory","Product type / subcategory","MATERIAL_SUBCATEGORY")}
+    {customSubcategory&&<label>Specify product type / subcategory <b>*</b><MaterialInput value={String(fields.subcategoryOther||"")} maxLength={120} onChange={e=>update("subcategoryOther",e.target.value)} aria-invalid={Boolean(errors.subcategoryOther)}/>{errors.subcategoryOther&&<small role="alert">{errors.subcategoryOther}</small>}</label>}
+    {picker("unit","Selling unit","MATERIAL_UNIT")}
     {loading&&<p role="status">Loading specifications…</p>}{failure&&<p role="alert">{failure} <MuiButton type="button" onClick={()=>setRetry(r=>r+1)}>Retry</MuiButton></p>}
     {!loading&&!failure&&items.map(d=>{
       const value=values[d.id];const key="specifications."+d.id;

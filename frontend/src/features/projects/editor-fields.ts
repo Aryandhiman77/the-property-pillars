@@ -267,6 +267,8 @@ export const sections: Record<string, Field[]> = {
     f("url", "Project image", "image", true),
     select("category", "Image category", [
       "Cover",
+      "Interior",
+      "Exterior",
       "Exterior render",
       "Actual site",
       "Construction progress",

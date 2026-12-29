@@ -20,8 +20,7 @@ const ShortlistContext = createContext<{
 
 export function PropertyShortlistProvider({locale, children}: {locale: string; children: ReactNode}) {
   const auth = useMarketplaceAuth();
-  const role = auth?.session?.role;
-  const allowed = role === "BUYER" || role === "OWNER";
+  const allowed = Boolean(auth?.session);
   const [loaded, setLoaded] = useState<{session: AuthSession; records: Saved[]}>();
   const [pending, setPending] = useState<string[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -48,10 +47,7 @@ export function PropertyShortlistProvider({locale, children}: {locale: string; c
       router.push(loginHref(locale, pathname + window.location.search));
       return;
     }
-    if (!allowed) {
-      toast.error("Saved properties are available in the Buyer account.");
-      return;
-    }
+
     if (running.current.has(id)) return;
     running.current.add(id);
     setPending([...running.current]);

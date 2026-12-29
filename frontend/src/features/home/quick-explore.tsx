@@ -1,28 +1,31 @@
 "use client";
 import {usePathname, useRouter} from "next/navigation";
-import {Suspense, useEffect, useRef, type CSSProperties} from "react";
+import {Suspense, useEffect, useId, useRef, type CSSProperties} from "react";
+import {RailControls} from "@/components/ui/rail-controls";
+import {HomeRail} from "./home-rail";
 import Link from "next/link";
 import {useMarketplaceNavigation} from "@/features/marketplace/navigation-loading";
 import Image from "next/image";
 import {marketplaceTabLabels} from "@/i18n/marketplace-tab-labels";
 import type {AppLocale} from "@/i18n/config";
-import {PropertyCategories} from "./home-discovery-sections";
-import {useSiteLocation} from "@/features/location/site-location";
+import {PropertyCategories,useHomePropertyCategories} from "./home-discovery-sections";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {scopedLocationHref} from "@/features/location/discovery-location";
-import { Building2, Construction, Wrench, BriefcaseBusiness, Users, Landmark, UserSearch, BrickWall } from "lucide-react";
+import { Building2, Construction, Wrench, BriefcaseBusiness, Users, Landmark, Search, BrickWall } from "lucide-react";
 import {
   localePrefix,
   propertyCategoryCards,
 } from "@the-property-pillar/contracts";
 import styles from "./quick-explore.module.css";
-type ShortcutProps={locale:string;selection?:string;onSelect?:(path:string)=>void;animate?:boolean};
+type ShortcutProps={locale:string;selection?:string;onSelect?:(path:string)=>void;animate?:boolean;controls?:boolean};
 export function MarketplaceShortcuts(props:ShortcutProps) { return <Suspense><ShortcutLinks {...props}/></Suspense>; }
-function ShortcutLinks({ locale,selection,onSelect,animate=false }: ShortcutProps) {
+function ShortcutLinks({ locale,selection,onSelect,animate=false,controls=false }: ShortcutProps) {
   const {place}=useSiteLocation();
   const prefix = localePrefix(locale);
   const tabLabels=marketplaceTabLabels(locale as AppLocale);
   const pathname=usePathname();
   const nav=useRef<HTMLElement>(null);
+  const id=useId();
   const router=useRouter();
   const navigation=useMarketplaceNavigation();
   const pending=navigation.pending?.href??null;
@@ -57,9 +60,9 @@ function ShortcutLinks({ locale,selection,onSelect,animate=false }: ShortcutProp
     };
   },[animate]);
   useEffect(()=>{const active=nav.current?.querySelector<HTMLElement>('[aria-current="page"]');if(active&&nav.current)nav.current.scrollTo({left:Math.max(0,active.offsetLeft-nav.current.clientWidth/2+active.clientWidth/2),behavior:pending||matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});},[pathname,pending]);
-  return (
+  const links = (
     <nav
-      className={`market-width ${styles.shortcuts}`}
+      id={id} className={`${controls ? "" : "market-width"} ${styles.shortcuts}`}
       aria-label="Explore marketplace" ref={nav} data-market-shortcuts data-animated-shortcuts={animate||undefined} data-shortcut-pending={pending||undefined}
     >
       {[
@@ -68,7 +71,7 @@ function ShortcutLinks({ locale,selection,onSelect,animate=false }: ShortcutProp
         ["Builders", "builders", Construction],
         ["Workers", "workers", Wrench],
         ["Professionals", "professionals", BriefcaseBusiness],
-        ["Job seekers", "jobs", UserSearch],
+        ["Find Jobs", "jobs", Search],
         ["Building materials", "materials", BrickWall],
         ["Home loans", "finance-services", Landmark],
         ["Projects", "projects", Construction],
@@ -88,15 +91,16 @@ function ShortcutLinks({ locale,selection,onSelect,animate=false }: ShortcutProp
       })}
     </nav>
   );
+  return controls ? <div className={`market-width ${styles.shortcutFrame}`} data-shortcut-frame data-slider-frame>{links}<RailControls track={nav} controlsId={id} label="marketplace categories"/></div> : links;
 }
 export function QuickExplore({ locale }: { locale: string }) {
-  const {place}=useSiteLocation();
+  const {place,ids}=useHomePropertyCategories();
   const prefix = localePrefix(locale);
   return (
     <><div className={styles.desktopTypes}><PropertyCategories locale={locale} title="Explore by property type"/></div><div className={`market-width ${styles.explore}`}>
-      <section className={styles.types} aria-labelledby="quick-property-types">
+      {ids.length>0&&<section className={styles.types} aria-labelledby="quick-property-types">
         <h2 id="quick-property-types">Explore by property type</h2>
-        <div>
+        <HomeRail className={styles.typeRail} label="property types" stateKey="mobile-property-types" alwaysShowControls>
           {(
             [
               ["apartment", "Apartment"],
@@ -104,7 +108,7 @@ export function QuickExplore({ locale }: { locale: string }) {
               ["plot", "Plot"],
               ["commercial", "Commercial"],
             ] as const
-          ).map(([key, title]) => (
+          ).filter(([key])=>ids.includes(key)).map(([key, title]) => (
             <Link
               key={key}
               href={scopedLocationHref(`${prefix}/properties`,place,{types:propertyCategoryCards[key].join(",")})}
@@ -118,8 +122,8 @@ export function QuickExplore({ locale }: { locale: string }) {
               <span>{title}</span>
             </Link>
           ))}
-        </div>
-      </section>
+        </HomeRail>
+      </section>}
     </div></>
   );
 }

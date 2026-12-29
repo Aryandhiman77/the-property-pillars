@@ -173,17 +173,18 @@ export async function mutate<T>(
         );
       const result = await fn(tx, p);
       const recheck = material && p.moderation === "APPROVED";
+      const editedStatus = s.role === "BUILDER" && p.publication === "PUBLISHED" ? "DRAFT" : "PENDING_REVIEW";
       await tx.builderProject.update({
         where: { id },
         data: {
           revision: { increment: 1 },
-          ...(recheck ? projectStates("PENDING_REVIEW") : {}),
+          ...(recheck ? projectStates(editedStatus) : {}),
         },
       });
       if (recheck)
         await tx.workspaceItem.update({
           where: { id },
-          data: { status: "PENDING_REVIEW", publicAt: null },
+          data: { status: editedStatus, publicAt: null },
         });
       if (action !== "PROJECT_REVIEWED")
         await event(
@@ -192,7 +193,7 @@ export async function mutate<T>(
           s.userId,
           action,
           p.workspace.status,
-          recheck ? "PENDING_REVIEW" : undefined,
+          recheck ? editedStatus : undefined,
         );
       return { result, revision: p.revision + 1 };
     })

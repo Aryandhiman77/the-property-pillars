@@ -1,14 +1,14 @@
 "use client";
 import Button from "@mui/material/Button";
+import {FieldHelp} from "@/components/ui/field-help";
 import { Copy, Plus, Trash2, Layers } from "lucide-react";
 import type { Option } from "@/features/profiles/controls";
 import { MaterialSelect } from "@/components/ui/material-fields";
 import { requestId } from "@/lib/request-id";
-import { WizardField, MoreDetails, ProjectCurrency } from "./wizard-fields";
+import { WizardField, MoreDetails } from "./wizard-fields";
 import {
   areaKeys,
   configurationErrors,
-  formatPrice,
   str,
   type RecordDraft,
 } from "./wizard-model";
@@ -199,7 +199,7 @@ export function ConfigurationCards({
             {referenced && (
               <p className={styles.hint}>
                 Linked inventory and plans are retained. Active units must be
-                deactivated in advanced management before their configuration
+                deactivated before their configuration
                 can be deactivated.
               </p>
             )}
@@ -208,6 +208,7 @@ export function ConfigurationCards({
                 {...props}
                 name="name"
                 label="Configuration name"
+                help="Name this layout or unit type, for example 2 BHK – Type A. This is different from the overall project name."
                 required
                 placeholder="e.g. 2 BHK – Type A"
               />
@@ -236,7 +237,7 @@ export function ConfigurationCards({
               />
               {!plotted && (
                 <label className={styles.field}>
-                  Area measurement
+                  <span>Area measurement <FieldHelp label="Area measurement">Choose which area the entered measurement describes. Carpet area is usable interior space; built-up includes walls; super built-up also includes the applicable share of common areas. Use the same selected area unit.</FieldHelp></span>
                   <MaterialSelect
                     aria-label={`Area measurement for configuration ${index + 1}`}
                     value={selectedArea}
@@ -298,6 +299,7 @@ export function ConfigurationCards({
                   name="fitOut"
                   label="Fit-out"
                   placeholder="e.g. Bare shell or fully fitted"
+                  options={[...new Set(["Bare shell","Warm shell","Fitted","Fully fitted",...(row.fitOut?[str(row.fitOut)]:[])])]}
                 />
               )}
               <WizardField
@@ -309,23 +311,11 @@ export function ConfigurationCards({
               />
               {row.priceMode !== "ON_REQUEST" && (
                 <>
-                  <div className={styles.field}>
-                    <label>Currency *</label>
-                    <ProjectCurrency
-                      persisted={!!row.id}
-                      value={str(row.currency)}
-                      onChange={(value) => {
-                        if (value !== row.currency)
-                          change(row, "currency", value);
-                      }}
-                    />
-                    {errors.currency && (
-                      <small className={styles.error}>{errors.currency}</small>
-                    )}
-                  </div>
+                  {errors.currency&&<small className={styles.error} role="alert">{errors.currency}</small>}
                   <WizardField
                     {...props}
                     name="startingPrice"
+                    help="Enter the amount for this configuration in the selected currency and unit. For a range, enter its lower end here."
                     label={
                       row.priceMode === "RANGE" ? "Minimum price" : "Price"
                     }
@@ -337,6 +327,7 @@ export function ConfigurationCards({
                     <WizardField
                       {...props}
                       name="maximumPrice"
+                      help="Enter the upper price for this configuration in the selected currency and unit. It must not be below the minimum."
                       label="Maximum price"
                       required
                       type="number"
@@ -346,14 +337,6 @@ export function ConfigurationCards({
                 </>
               )}
             </div>
-            <p className={styles.price}>
-              {row.priceMode === "ON_REQUEST"
-                ? "Price on request"
-                : formatPrice(row.startingPrice, row.currency)}
-              {row.priceMode === "RANGE" && Number(row.maximumPrice) > 0
-                ? " – " + formatPrice(row.maximumPrice, row.currency)
-                : ""}
-            </p>
             <MoreDetails title="Additional configuration details">
               {!plotted &&
                 areaKeys

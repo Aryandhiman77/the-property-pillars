@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {ArrowUpRight} from "lucide-react";
 import {localePrefix} from "@the-property-pillar/contracts";
-import {useSiteLocation} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {discoveryLocationParams,scopedLocationHref} from "@/features/location/discovery-location";
 import {useListingQuery} from "@/features/marketplace/use-listing-query";
 import {ListingCard,type Listing} from "@/features/marketplace/directory";

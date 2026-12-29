@@ -69,5 +69,6 @@ console.log(`Development mode${selection ? `: ${selection}` : ""}. Press Ctrl+C 
 if (!selection || selection === "backend") start("backend", "tsx/cli", ["watch", "src/server.ts"]);
 if (!selection || selection === "frontend") {
   console.log(`Website: http://localhost:${webPort}`);
-  start("frontend", "next/dist/bin/next", ["dev", "--turbopack", "--hostname", "127.0.0.1", "--port", webPort]);
+  // Shared NodeNext contracts use .js specifiers for TypeScript source files.
+  start("frontend", "next/dist/bin/next", ["dev", "--hostname", "127.0.0.1", "--port", webPort]);
 }

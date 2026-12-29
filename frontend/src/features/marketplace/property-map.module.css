@@ -12,3 +12,10 @@
 .coords { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .error { display: block; color: #ad3728; }
+.linkField {display:grid;gap:6px;min-width:0}
+.linkField :global(.MuiOutlinedInput-root) {min-width:0;padding-inline-end:0}
+.pinInput .linkField input {min-width:0;border:0;box-sizing:border-box}
+.locateButton {display:inline-flex;align-items:center;justify-content:center;gap:7px;align-self:stretch;flex:none;border:0;border-inline-start:1px solid var(--market-line,#d4e2e5);background:transparent;color:var(--market-accent-ink,#164759);padding:10px 13px;font:inherit;font-size:.85rem;font-weight:650;cursor:pointer;white-space:nowrap;min-height:44px}
+.locateButton:disabled {opacity:.6;cursor:wait}
+.locateButton:focus-visible {outline:2px solid #164759;outline-offset:-4px}
+@media(max-width:480px){.locateButton{font-size:.75rem;padding-inline:8px;gap:5px}}

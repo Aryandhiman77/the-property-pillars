@@ -1,10 +1,1 @@
-export const projectCategories = [
-  "Residential",
-  "Commercial",
-  "Mixed use",
-  "Plotted development",
-  "Retail",
-  "Industrial",
-  "Hospitality",
-  "Other",
-];
+export {projectDevelopmentTypes as projectCategories} from "@the-property-pillar/contracts";

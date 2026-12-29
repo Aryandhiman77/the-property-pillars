@@ -1,8 +1,12 @@
 import {Prisma} from "@prisma/client";
 import {z} from "zod";
 import {workspacePrisma} from "./db.js";
+import {discoveryPreferenceShape,defaultDiscoveryPlaces} from "./discovery-order.js";
+import {placeQuery,placeFilter} from "./search-filters.js";
 
 export const propertyFacetQuery=z.object({
+  ...discoveryPreferenceShape,
+  place:placeQuery,
   field:z.enum(["localityName","projectName","builderName","propertyType"]),
   q:z.string().trim().max(160).default(""),
   cursor:z.coerce.number().int().min(0).max(1000000).default(0),
@@ -11,13 +15,16 @@ export const propertyFacetQuery=z.object({
   country:z.string().regex(/^[A-Z]{2}$/).optional(),
   intent:z.enum(["SALE","RENT","LEASE"]).optional(),
 });
-type PropertyScope=Pick<z.infer<typeof propertyFacetQuery>,"city"|"country"|"intent">;
-function publishedScope(tenantId:string,input:PropertyScope) {
+type PropertyScope=Omit<z.infer<typeof propertyFacetQuery>,"field"|"q"|"cursor"|"limit">;
+async function publishedScope(tenantId:string,input:PropertyScope) {
+  const places=input.place.length?input.place:defaultDiscoveryPlaces(input);
+  const ids=places.length?(await workspacePrisma.workspaceItem.findMany({where:{tenantId,collection:"PROPERTIES",status:"PUBLISHED",publicAt:{not:null},OR:places.map(place=>placeFilter(place,"properties"))},select:{id:true}})).map(row=>row.id):null;
   return Prisma.sql`w."tenantId"=${tenantId} AND w.collection='PROPERTIES'
     AND w.status='PUBLISHED' AND w."publicAt" IS NOT NULL
     ${input.intent?Prisma.sql`AND COALESCE(p."transactionType",w.data->>'listingIntent')=${input.intent}`:Prisma.empty}
     ${input.country?Prisma.sql`AND COALESCE(w.data->>'countryCode','IN')=${input.country}`:Prisma.empty}
-    ${input.city?Prisma.sql`AND strpos(lower(concat_ws(' ',p."cityName",p."localityName",w.data->>'city',w.data->>'locality')),lower(${input.city}))>0`:Prisma.empty}`;
+    ${input.city?Prisma.sql`AND strpos(lower(concat_ws(' ',p."cityName",p."localityName",w.data->>'city',w.data->>'locality')),lower(${input.city}))>0`:Prisma.empty}
+    ${ids?ids.length?Prisma.sql`AND w.id IN (${Prisma.join(ids)})`:Prisma.sql`AND false`:Prisma.empty}`;
 }
 
 export async function propertyAmenityOptions(tenantId:string,input:PropertyScope) {
@@ -27,7 +34,7 @@ export async function propertyAmenityOptions(tenantId:string,input:PropertyScope
     JOIN "MasterItem" m ON m."tenantId"=w."tenantId" AND m.kind='AMENITY' AND m.active
       AND (EXISTS(SELECT 1 FROM "PropertyAmenity" a WHERE a."propertyId"=w.id AND a."masterId"=m.id)
         OR (CASE WHEN jsonb_typeof(w.data->'amenities')='array' THEN w.data->'amenities' ELSE '[]'::jsonb END) ? m.code)
-    WHERE ${publishedScope(tenantId,input)} GROUP BY m.id,m.code,m.name ORDER BY m.name,m.code
+    WHERE ${await publishedScope(tenantId,input)} GROUP BY m.id,m.code,m.name ORDER BY m.name,m.code
   `);
 }
 
@@ -46,7 +53,7 @@ export async function propertyFacetOptions(tenantId:string,input:z.infer<typeof 
     LEFT JOIN "Property" p ON p.id=w.id
     LEFT JOIN "BuilderProfile" b ON b."profileId"=p."builderProfileId"
     LEFT JOIN "BuilderProject" j ON j.id=p."projectId"
-    WHERE ${publishedScope(tenantId,input)}
+    WHERE ${await publishedScope(tenantId,input)}
       AND length(trim(${expression})) BETWEEN 1 AND 160
       AND strpos(lower(${expression}),lower(${input.field==="propertyType"&&/^(flat|apartment)(\s*\/\s*flat)?$/i.test(input.q)?"APARTMENT":input.q}))>0
     GROUP BY trim(${expression}) ORDER BY value LIMIT ${input.limit+1} OFFSET ${input.cursor}

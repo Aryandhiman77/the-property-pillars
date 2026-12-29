@@ -1,4 +1,6 @@
 "use client";
+import table from "@/features/dashboard/records-table.module.css";
+
 
 import {localePrefix} from "@the-property-pillar/contracts";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
@@ -11,7 +13,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {Eye, Pencil, Plus, Trash2} from "lucide-react";
 import toast from "react-hot-toast";
-import {articleSocialPlatforms, articleTopicLabels, articleTopics, type ArticleSocialPlatform, type ArticleTopic} from "@the-property-pillar/contracts";
+import {articleSocialPlatforms, articleTopicLabels, articleTopics, articleGuideCollections, setArticleGuideCollection, type ArticleSocialPlatform, type ArticleTopic} from "@the-property-pillar/contracts";
 import {LoadingRows} from "@/components/ui/loading-skeleton";
 import {listingCountries} from "@/config/listing-geography";
 import {ImageUpload} from "@/features/dashboard/image-upload";
@@ -96,6 +98,20 @@ function ArticleDialog({initial, close, onSaved}: {initial: Draft; close: () => 
             onClick={() => update("topic", topic)} />)}
         </Stack>{issue("topic")}
       </fieldset>
+      <fieldset className={styles.articleSocial} style={wide}>
+        <legend>Guide collections (optional)</legend>
+        <p>Organise a real article using its tags. Collections appear publicly only when they contain published articles. These count towards the existing 12-tag limit.</p>
+        <Stack direction="row" flexWrap="wrap" gap={1}>
+          {articleGuideCollections.map(collection => {
+            const tags = draft.tags.split(",").map(tag => tag.trim()).filter(Boolean);
+            const selected = tags.includes(collection.tag);
+            return <Chip key={collection.code} component="button" type="button" label={collection.tag}
+              disabled={saving || (!selected && tags.length >= 12)} aria-pressed={selected}
+              color={selected ? "primary" : "default"} variant={selected ? "filled" : "outlined"}
+              onClick={() => update("tags", setArticleGuideCollection(tags, collection.code, !selected).join(", "))} />;
+          })}
+        </Stack>
+      </fieldset>
       <div style={wide}><strong>Cover image</strong><ImageUpload purpose="articles:coverImage" label="Upload cover image" value={draft.coverImage}
         maxFiles={1} onChange={(url) => update("coverImage", url)} drafts={media} disabled={saving} />{issue("coverImage")}</div>
       <div style={wide}><label htmlFor="article-body">Article body</label>
@@ -135,6 +151,7 @@ function ArticleDialog({initial, close, onSaved}: {initial: Draft; close: () => 
 }
 
 export function AdminArticles({locale}: {locale: string}) {
+  const [query,setQuery]=useState(""),[filterStatus,setFilterStatus]=useState("");
   const [rows, setRows] = useState<{items: Row[]; total: number}>();
   const [editor, setEditor] = useState<Draft | null>(null);
   const [error, setError] = useState("");
@@ -143,11 +160,11 @@ export function AdminArticles({locale}: {locale: string}) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
-    void apiRequest<{items: Row[]; total: number}>("/workspace/articles?page=" + page, {signal: abort.signal}).then((data) => {
+    void apiRequest<{items: Row[]; total: number}>("/workspace/articles?"+new URLSearchParams({page:String(page),q:query,...(filterStatus?{status:filterStatus}:{})}), {signal: abort.signal}).then((data) => {
       if (!abort.signal.aborted) {setRows(data); setError("");}
     }, (failure: Error) => {if (!abort.signal.aborted) setError(failure.message);});
     return () => abort.abort();
-  }, [page, revision]);
+  }, [page, revision,query,filterStatus]);
 
   async function open(id: string) {
     setOpening(true); setError("");
@@ -162,12 +179,13 @@ export function AdminArticles({locale}: {locale: string}) {
     <header><div><h1>Articles</h1><p>Write, preview and publish marketplace articles in English.</p></div><MuiButton type="button" disabled={opening} onClick={() => setEditor(blank)}>Add article</MuiButton></header>
     {error && <p role="alert">{error} <MuiButton type="button" onClick={() => setRevision((current) => current + 1)}>Retry</MuiButton></p>}
     {editor && <ArticleDialog initial={editor} close={() => setEditor(null)} onSaved={() => {setEditor(null); setRevision((current) => current + 1);}} />}
-    {!rows && !error ? <LoadingRows label="Loading articles" count={4} /> : rows?.items.length ? <ul className={styles.rows}>
-      {rows.items.map((row) => <li key={row.id}><div><strong>{row.title}</strong><small>{articleTopicLabels[row.topic]} · {statuses[row.status]} · {row.readMinutes} min read{row.publishedAt ? " · " + new Intl.DateTimeFormat(locale, {dateStyle: "medium"}).format(new Date(row.publishedAt)) : ""}</small></div>
-        {row.status === "PUBLISHED" && <Link href={`${localePrefix(locale)}/articles/${row.slug}`}>View</Link>}
+    <div className={table.filters}><label>Search articles<MaterialInput type="search" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></label><label>Article status<MaterialSelect value={filterStatus} onChange={e=>{setFilterStatus(e.target.value);setPage(1);}}><option value="">All statuses</option>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</MaterialSelect></label></div>
+    {!rows && !error ? <LoadingRows label="Loading articles" count={4} /> : rows?.items.length ? <div className={table.surface}><div className={table.scroll}><table className={table.table} aria-label="Articles"><thead><tr><th>Article</th><th>Actions</th></tr></thead><tbody>
+      {rows.items.map((row) => <tr key={row.id}><td><div><strong>{row.title}</strong><small>{articleTopicLabels[row.topic]} · {statuses[row.status]} · {row.readMinutes} min read{row.publishedAt ? " · " + new Intl.DateTimeFormat(locale, {dateStyle: "medium"}).format(new Date(row.publishedAt)) : ""}</small></div>
+        </td><td><div className={table.actions}>{row.status === "PUBLISHED" && <Link href={`${localePrefix(locale)}/articles/${row.slug}`}>View</Link>}
         <MuiButton type="button" disabled={opening} onClick={() => void open(row.id)} aria-label={"Edit " + row.title}><Pencil size={17} /> Edit</MuiButton>
-      </li>)}
-    </ul> : !error && <p>No articles yet.</p>}
+      </div></td></tr>)}
+    </tbody></table></div></div> : !error && <p>No articles yet.</p>}
     {rows && rows.total > 12 && <footer><MuiButton type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</MuiButton>
       <span>Page {page}</span><MuiButton type="button" disabled={page * 12 >= rows.total} onClick={() => setPage(page + 1)}>Next</MuiButton></footer>}
   </section>;

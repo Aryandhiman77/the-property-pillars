@@ -4,7 +4,7 @@ import {BuildersDirectory} from "@/features/marketplace/builders-directory";
 import {marketplaceMetadata} from "@/features/marketplace/metadata";
 
 export async function generateMetadata({params,searchParams}:{params:Promise<{locale:string;section:string}>;searchParams:Promise<TaskSearchParams>}) {
-  return marketplaceMetadata((await params).section,await searchParams);
+  const {locale,section}=await params;return marketplaceMetadata(section,await searchParams,locale);
 }
 import Link from "next/link";
 import {getTranslations, setRequestLocale} from "next-intl/server";
@@ -28,6 +28,7 @@ import {LoanSectionNav} from "@/features/marketplace/loan-section-nav";
 import {MarketplaceBreadcrumbs, MarketplaceShell} from "@/features/marketplace/marketplace-shell";
 import {PublicTaskPage, type TaskSearchParams} from "@/features/marketplace/public-task-page";
 import {isAppLocale} from "@/i18n/config";
+import {RecruitmentActions} from "@/features/jobs/recruitment-actions";
 
 export default async function MarketplacePage({params, searchParams}: {
   params: Promise<{locale: string; section: string}>;
@@ -60,9 +61,10 @@ export default async function MarketplacePage({params, searchParams}: {
     </>}>
       {!financing && <MarketplaceBreadcrumbs locale={locale} current={t(info.title)} />}
       {!financing && section !== "properties" && section !== "dealers" && section !== "materials" && <header className={design.heading}>
-        <div><h1>{financing?t(info.title):<LocationTitle title={t(section==="workers"?"workers":section==="professionals"?"professionals":info.title)}/>}</h1><p>{t(info.hint)}</p><Link className="market-text-link" href={action.href}>{action.label}</Link></div>
+        <div><h1>{financing?t(info.title):<LocationTitle title={t(section==="workers"?"workers":section==="professionals"?"professionals":info.title)}/>}</h1><p>{t(info.hint)}</p>{section!=="jobs"&&<Link className="market-text-link" href={action.href}>{action.label}</Link>}</div>
         <MarketSearch locale={locale} compact simple/>
       </header>}
+      {section==="jobs"&&<RecruitmentActions locale={locale}/>}
       {section !== "properties" && section !== "dealers" && secondary.length > 0 && <nav className="market-task-links" aria-label="Start a marketplace task">
         {secondary.map((path) => <Link key={path} className="market-text-link" href={publicTaskHref(locale, path)}>{t(publicTasks[path].title)}</Link>)}
         {section === "jobs" && <Link className="market-text-link" href={`${localePrefix(locale)}/workers`}>{t("findWorkers")}</Link>}

@@ -1,15 +1,16 @@
 import {z} from "zod";
-import {propertyTypeKey,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
+import {propertyTypeKey,normalizeLocationSearchInput,businessSpecialisationLabels,businessSpecialisationLabel} from "@the-property-pillar/contracts";
 import {workspacePrisma as db} from "./db.js";
 import {publicDealerCardDetails} from "../profiles/dealer-cards.js";
 import {placeQuery} from "./search-filters.js";
 import {publicDealerWhere} from "./dealer-visibility.js";
-import {discoveryCityNames} from "../locations/discovery-names.js";
-import {hasDiscoverySearch,defaultDiscoveryPlaces} from "./discovery-order.js";
+import {discoveryCityNames,discoveryPlaceNames} from "../locations/discovery-names.js";
+import {hasDiscoverySearch,defaultDiscoveryPlaces,discoveryPreferenceShape} from "./discovery-order.js";
 
 const text = z.string().trim().max(160).optional();
 const multiple = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(value => value === undefined ? [] : Array.isArray(value) ? value : [value], z.array(schema).max(100));
 export const dealerQuery = z.preprocess(input=>normalizeLocationSearchInput(input,"dealers"),z.object({
+  ...discoveryPreferenceShape,
   q: text, country: text, state: multiple(z.string().trim().min(1).max(160)), city: multiple(z.string().trim().min(1).max(160)),
   locality: multiple(z.string().trim().min(1).max(160)), served: multiple(z.string().trim().min(1).max(160)),
   specialization: multiple(z.string().trim().min(1).max(160)), propertyType: multiple(z.string().trim().min(1).max(160)), intent: multiple(z.enum(["SALE", "RENT", "LEASE"])),
@@ -68,7 +69,7 @@ export async function loadDealerDirectory(tenantId: string) {
     const cities = unique([...(listing?.cities ?? []), ...(listing?.cities.length ? [] : [saved.city]), ...strings(saved.citiesServed),
       ...choices(["city", "cities", "citiesServed"]).map(c => c.master.name), ...served.filter(s => s.kind === "city").map(s => s.value)]);
     const localities = unique([...(listing?.localities ?? []), saved.locality, details?.localityText, ...served.filter(s => s.kind === "locality").map(s => s.value)]);
-    const specializations = unique([...(details?.specializations ?? []), ...strings(saved.specializations), ...choices(["specializations"]).map(c => c.master.name)]);
+    const specializations = businessSpecialisationLabels("DEALER", unique([...(details?.specializations ?? []), ...strings(saved.specializations), ...choices(["specializations"]).map(c => c.master.name)]));
     const years = details?.yearsExperience ?? (details?.establishedYear && details.establishedYear <= new Date().getUTCFullYear()
       ? new Date().getUTCFullYear() - details.establishedYear : typeof saved.yearsExperience === "number" ? saved.yearsExperience : undefined);
     return {id: user.id, name: clean(details?.agencyName) || clean(saved.agencyName) || user.fullName,
@@ -92,7 +93,7 @@ export function matchesDealer(row: DealerRow, query: Query, omit = "") {
   if (omit !== "country" && !equal(row.countries, query.country)) return false;
   for (const [field, entries] of [["state", row.states], ["city", row.cities], ["locality", row.localities],
     ["served", [...row.cities, ...row.localities]], ["specialization", row.specializations], ["intent", row.intents]] as const) {
-    if (omit !== field && query[field].length && !query[field].some(value => equal([...entries], value))) return false;
+    if (omit !== field && query[field].length && !query[field].some(value => equal([...entries], field === "specialization" ? businessSpecialisationLabel("DEALER", value) : value))) return false;
   }
   if (omit !== "propertyType" && query.propertyType.length && !query.propertyType.some(value => equal(row.propertyTypes, propertyTypeKey(value)))) return false;
   if (omit !== "verification" && query.verification.length && !query.verification.includes(row.verified ? "VERIFIED" : "UNVERIFIED")) return false;
@@ -101,7 +102,7 @@ export function matchesDealer(row: DealerRow, query: Query, omit = "") {
   if (omit !== "hasListings" && query.hasListings.length && !query.hasListings.includes(row.propertyCount > 0 ? "1" : "0")) return false;
   if (omit !== "experience" && query.experience.length && (row.yearsExperience === undefined || row.yearsExperience < Math.min(...query.experience))) return false;
   if (places.length && !places.some(p => equal(row.countries, p.country) &&
-    (p.kind === "state" ? equal(row.states, p.value) : p.kind === "city" ? discoveryCityNames(p.value,p.country,p.context).some(name=>equal(row.cities,name)) && (!row.states.length||equal(row.states,p.context)) : equal(row.localities, p.value)))) return false;
+    (p.kind === "state" ? equal(row.states, p.value) : p.kind === "city" ? discoveryPlaceNames(p).some(name=>equal(row.cities,name)) && (!row.states.length||equal(row.states,p.context)) : equal(row.localities, p.value)))) return false;
   return true;
 }
 export function dealerFacets(rows: DealerRow[], query: Query): Partial<Record<"country" | "state" | "city" | "locality" | "specialization" | "propertyType" | "intent" | "verification" | "featured" | "rera" | "hasListings" | "experience", string[]>> & {_counts: Record<string, Record<string, number>>} {

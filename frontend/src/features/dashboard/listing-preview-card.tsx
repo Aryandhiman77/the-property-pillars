@@ -2,7 +2,7 @@ import {useRef} from "react";
 import Image from "next/image";
 import {X} from "lucide-react";
 import {useLocale} from "next-intl";
-import {instantDeliveryProviders, isGoogleMapsLink, propertyAmenities, propertyFurnishingItems} from "@the-property-pillar/contracts";
+import {instantDeliveryProviders, isGoogleMapsLink, propertyAmenities, propertyFurnishingItems,propertyFieldApplies,propertySpecificationFields,appliesToProperty} from "@the-property-pillar/contracts";
 import {imageSource} from "@/lib/image-source";
 import {CompactPropertyCard, ListingCard} from "../marketplace/directory";
 import {floorPlanLabel} from "../marketplace/floor-plan-label";
@@ -81,7 +81,7 @@ export function ListingPreviewCard({title, description, fields, fieldInfo, ameni
         <figcaption>{[details?.category === "Floor plan" ? floorPlanLabel(details.floor) : details?.category, details?.classification, details?.caption].filter(Boolean).join(" · ")}</figcaption>
       </figure>)}</div>}
       {listingSections.map(section => {
-        const keys = section.keys.filter(key => !["title","description","mediaUrls"].includes(key) && fields[key] !== undefined && fields[key] !== "");
+        const keys = section.keys.filter(key => propertyFieldApplies(key,fields)&&appliesToProperty(propertySpecificationFields[key]?.[3],fields)&&!["title","description","mediaUrls"].includes(key) && fields[key] !== undefined && fields[key] !== "");
         if (!keys.length && section.step !== 18) return null;
         return <section key={section.step}><h3>{section.label}</h3><dl>
           {keys.map(key => <div key={key}><dt>{fieldInfo[key]?.label || key}</dt><dd>{detailValue(key)}</dd></div>)}

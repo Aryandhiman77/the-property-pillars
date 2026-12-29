@@ -3,6 +3,7 @@ import { Prisma, type SkilledWorkerService } from "@prisma/client";
 import { z } from "zod";
 import { selectedServiceOrigin } from "./selected-origin.js";
 import {arrivalEvidence,completionCodeReady,serviceArrival} from "./arrival.js";
+import {assertWorkerAvailabilityPreference} from "../profiles/worker-options.js";
 import {trackingStart} from "./tracking-start.js";
 import { trackingFixSchema } from "./security.js";
 import {addressText,missingServiceAddressFields} from "@the-property-pillar/contracts";
@@ -325,6 +326,7 @@ export async function createService(
       const unresolved=await tx.skilledWorkerService.findFirst({where:{tenantId:session.tenantId,requesterId:session.userId,workerId:input.workerId,status:{in:unresolvedStatuses}},orderBy:[{acceptedAt:{sort:"desc",nulls:"last"}},{createdAt:"desc"}]});
       if(unresolved&&!unresolved.contactOnly){await contactInteraction(tx,unresolved,session.userId,input.contactSource,input.idempotencyKey);return {id:unresolved.id,duplicate:true};}
       if(input.mode==="INSTANT"){
+        assertWorkerAvailabilityPreference(profile.workerProfile.availabilityPreference,input.mode);
         if(!env.SKILLED_WORKER_INSTANT_SERVICE_ENABLED)throw new ApiError(503,"INSTANT_UNAVAILABLE","Instant service is unavailable. Explicitly choose a normal enquiry.");
         if(!input.addressId&&!input.deviceLocation)throw new ApiError(422,"GPS_REQUIRED","Choose a saved service address or obtain a fresh device location before requesting instant service.");
         if(input.deviceLocation)validateInitialLocation(input.deviceLocation);

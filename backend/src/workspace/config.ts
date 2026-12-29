@@ -1,7 +1,8 @@
 import {z} from "zod";
+import {materialBrowseGroupCodes} from "@the-property-pillar/contracts";
 import {sanitizePropertyHtml} from "./property-content.js";
 import {inquiryWorkflow} from "./inquiry-workflow.js";
-import {jobApplicantRoles,jobPosterRoles,materialAvailability,materialPricingTypes,materialPublicationStatuses} from "@the-property-pillar/contracts";
+import {jobApplicantRoles,jobPosterRoles,jobEmploymentValues,jobWorkModeValues,materialAvailability,materialPricingTypes,materialPublicationStatuses} from "@the-property-pillar/contracts";
 import {domainFields} from "../properties/domain.js";
 import {propertySpecificationFields} from "@the-property-pillar/contracts";
 import {normalizePropertyKitchen, propertyContentFields} from "./property-content.js";
@@ -59,8 +60,8 @@ const listingAddressFields = {
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
 export const deliveryCityId = z.string().regex(/^\d{1,12}$/, "Choose a city from the list.");
-export const materialCategory = z.preprocess((value) => materialOptionValue(materialCategories, value), z.string({required_error: "Select a material category."}));
-export const materialUnit = z.preprocess((value) => materialOptionValue(materialUnits, value), z.string({required_error: "Select a unit."}));
+export const materialCategory = z.string({required_error: "Select a material category."}).trim().min(1).max(100);
+export const materialUnit = z.preprocess((value) => materialOptionValue(materialUnits, value)??value, z.string({required_error: "Select a unit."}).trim().min(1).max(100));
 const currency = listingCurrency;
 const areaUnit = z.enum(AREA_UNITS);
 export const propertyAmenitySchema = z.object({
@@ -115,7 +116,7 @@ const propertyInput = z.object({
       propertyCategory: optionalText(80),
       propertyType: optionalText(80),
       propertyTypeOther: optionalText(80),
-      price: positiveNumber.max(1e15).optional(),
+      price: nonNegativeNumber.max(1e15).optional(),
       currency: listingCurrency.optional(),
       areaValue: positiveNumber.max(1e9).optional(),
       areaUnit: areaUnit.optional(),
@@ -222,6 +223,7 @@ export const collectionSchemas = {
   materialProducts: z
     .object({
       category: text(100).optional(),subcategoryId:text(100).optional(),
+      materialGroup:z.enum(materialBrowseGroupCodes).optional(),categoryOther:optionalText(120),subcategoryOther:optionalText(120),
       reference:optionalText(80),sku:optionalText(100),model:optionalText(160),summary:optionalText(500),
       descriptionHtml:z.string().max(20000).transform(sanitizePropertyHtml).optional(),
       pricingType:z.enum(materialPricingTypes).optional(),maxPrice:nonNegativeNumber.optional(),
@@ -297,6 +299,7 @@ export const collectionSchemas = {
     .object({
       ...leadContact,
       serviceProfileId: text(80).optional(),
+      professionalServiceId:text(100).optional(),
       workerProfileId: text(100).optional(),
       materialProductId: text(80).optional(),
       email: z.string().email().max(254).optional(),
@@ -312,8 +315,9 @@ export const collectionSchemas = {
     .object({
       employerName: optionalText(160),
       jobType: optionalText(100),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"]).optional(),
-      workMode: z.enum(["ON_SITE", "HYBRID", "REMOTE"]).optional(),
+      category: optionalText(100),
+      employmentType: z.enum(jobEmploymentValues).optional(),
+      workMode: z.enum(jobWorkModeValues).optional(),
       city: optionalText(120),
       ...listingAddressFields,
       salaryMin: nonNegativeNumber.optional(),
@@ -383,7 +387,7 @@ export const collectionSchemas = {
   loanInquiries: z
     .object({
       ...leadContact,
-      loanType: z.enum(["HOME_LOAN", "PLOT_LOAN", "CONSTRUCTION_LOAN", "BALANCE_TRANSFER"]).optional(),
+      loanType: z.enum(loanEnquiryTypes).optional(),
       city: optionalText(120),
       propertyValue: nonNegativeNumber.optional(),
       loanAmount: nonNegativeNumber.optional(),
@@ -475,7 +479,7 @@ export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
   },
   savedProperties: {
     key: "savedProperties", label: "Saved Properties", dbCollection: "SAVED_PROPERTIES",
-    visibleRoles: ["BUYER", "OWNER", "DEALER", "ADMIN"], createRoles: ["BUYER", "OWNER","DEALER"], initialStatus: "ACTIVE", statuses: ["ACTIVE", "ARCHIVED"],
+    visibleRoles: allRoles, createRoles: allRoles, initialStatus: "ACTIVE", statuses: ["ACTIVE", "ARCHIVED"],
     ownerTransitions: {ACTIVE: ["ARCHIVED"], ARCHIVED: ["ACTIVE"]}
   },
   buyerAlerts: {
@@ -533,7 +537,7 @@ export const collectionConfigs: Record<CollectionKey, CollectionConfig> = {
     visibleRoles: [...jobPosterRoles], createRoles: [...jobPosterRoles], initialStatus: "DRAFT",
     statuses: ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "PAUSED", "REJECTED", "EXPIRED", "CLOSED", "SUSPENDED", "ARCHIVED"],
     ownerTransitions: {DRAFT:["PUBLISHED","PAUSED","ARCHIVED"],PUBLISHED:["PAUSED","CLOSED","ARCHIVED"],PAUSED:["PUBLISHED","CLOSED","ARCHIVED"],CHANGES_REQUESTED:["DRAFT","PUBLISHED","ARCHIVED"],REJECTED:["DRAFT","PUBLISHED","ARCHIVED"],CLOSED:["ARCHIVED"]}, adminTransitions: {...reviewAdmin, DRAFT: ["PUBLISHED", "ARCHIVED"], CHANGES_REQUESTED: ["PUBLISHED", "ARCHIVED"], PUBLISHED: ["PAUSED", "CLOSED", "EXPIRED"], PAUSED: ["PUBLISHED", "CLOSED"]}, publicAlias: "jobs", publicStatuses: ["PUBLISHED"],
-    publicDataKeys: ["employerName", "jobType", "employmentType", "workMode", "countryCode", "state", "city", "locality", "placeCityId", "salaryMin", "salaryMax", "currency", "experienceYears", "skills", "responsibilities", "qualifications", "benefits", "applicationDeadline"]
+    publicDataKeys: ["category","employerName", "jobType", "employmentType", "workMode", "countryCode", "state", "city", "locality", "placeCityId", "salaryMin", "salaryMax", "currency", "experienceYears", "skills", "responsibilities", "qualifications", "benefits", "applicationDeadline"]
   },
   jobApplications: {
     key: "jobApplications", label: "Job Applications", dbCollection: "JOB_APPLICATIONS",
@@ -586,3 +590,4 @@ export const publicAliasToCollection = Object.values(collectionConfigs).reduce<R
   {}
 );
 import {priceAmountMetadata,priceUnits} from "@the-property-pillar/contracts";
+import {loanEnquiryTypes} from "@the-property-pillar/contracts";

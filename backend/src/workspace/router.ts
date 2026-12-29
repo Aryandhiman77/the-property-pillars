@@ -1,17 +1,24 @@
 import {lockFeaturedOrder,shiftFeaturedOrder} from './featured-order.js';
+import {optionalNumericQuery} from "../helpers/numeric-query.js";
 import {enquiryDirectory,enquiryDirectoryQuery} from "./inquiry-directory.js";
 import {jobPublicationStatuses,propertyCompletion,normalizeLocationSearchInput} from "@the-property-pillar/contracts";
 import {publicBusinessProfiles} from "../profiles/public.js";
 import {professionalCards} from "../profiles/professional-cards.js";
+import {assertProfessionalEnquiryService} from "../profiles/professional-services.js";
+import {professionalDirectoryFilter} from "./professional-filter.js";
+import {homeBrowseQuery,homePropertyCategoryCounts,homePropertyBudgetCounts} from "./homepage-discovery.js";
+import {publicProjectWhere} from "../projects/public-visibility.js";
+import {professionalServiceGroups} from "@the-property-pillar/contracts";
 import {acceptWorkerInquiry} from "../skilled-services/service.js";
 import {discoverWorkers,workerDiscoveryQuery} from "../skilled-services/discovery.js";
-import {publicBuilderCardDetails, publicDealerCardDetails, type DealerCardDetails} from "../profiles/dealer-cards.js";
+import {publicDealerCardDetails, type DealerCardDetails} from "../profiles/dealer-cards.js";
+import {builderQuery,searchBuilders} from "./builder-directory.js";
 import {dealerQuery, loadDealerDirectory, dealerFacets, searchDealers} from "./dealer-directory.js";
 import {recordMobileReveal,propertyContactDetails} from "./contact-reveals.js";
 import {Prisma, WorkspaceCollection, type EntitlementType} from "@prisma/client";
 import {Router, type NextFunction, type Response} from "express";
 import {z} from "zod";
-import {AREA_UNITS, constructionStatuses, paidFeatureCollections, materialCategories, materialPublicationStatuses, materialOptionValue, normalizeContactPhone, propertyBudgetTiers, propertyCategoryCards, propertyGalleryLimit, propertyGalleryUrls, propertyPosterRoles, propertyTypeKey, siteLocales, workspaceSubmissionStatuses} from "@the-property-pillar/contracts";
+import {AREA_UNITS, constructionStatuses, paidFeatureCollections, materialCategories, materialPublicationStatuses, materialOptionValue, normalizeContactPhone, propertyBudgetTiers, propertyGalleryLimit, propertyGalleryUrls, propertyPosterRoles, propertyTypeKey, siteLocales, workspaceSubmissionStatuses} from "@the-property-pillar/contracts";
 import {env} from "../config/env.js";
 import {sendFailure, sendSuccess} from "../helpers/api-response.js";
 import {requireSession as requireSessionMiddleware} from "../middleware/session.middleware.js";
@@ -30,10 +37,13 @@ import {projectFromWorkspace} from "../projects/workspace-bridge.js";
 import {checkLinkedProperty} from "../projects/inventory.js";
 import {syncRequest,syncQuote} from "../materials/requests.js";
 import {syncMaterialProduct} from "../materials/product.js";
+import {jobEmploymentValues,jobWorkModeValues} from "@the-property-pillar/contracts";
 import {materialContactAfterEnquiry} from "./material-contact.js";
 import {materialDiscovery} from "./material-discovery.js";
 import {publicMaterialCategories,materialSupplierDetails,publicMaterialSuppliers} from "../materials/supplier-directory.js";
 import {syncProperty,validateSpecifications} from "../properties/domain.js";
+import {normaliseListingTaxonomy} from "../profiles/listing-taxonomy.js";
+import {catalogueSearchValues,catalogueSelection} from "../profiles/catalogue.js";
 import {ensureCatalog} from "../profiles/masters.js";
 import {recordPropertyPost} from "../billing/listing-plans.js";
 import {workspacePrisma} from "./db.js";
@@ -53,6 +63,8 @@ import {serviceAdvertiserProfile} from "./service-advertiser-profile.js";
 import {normalizePropertyKitchen,sanitizePropertyHtml} from "./property-content.js";
 import {mapLocationSchema} from "./map-location.js";
 import {squareFeet,directoryFacets, placeFilter, placeQuery, propertyBudgetFilter, propertyPricePerSqft, propertyTypeFilter} from "./search-filters.js";
+import {propertyFieldApplies,propertySearchData,residentialSearch,propertyNumericFilters} from "@the-property-pillar/contracts";
+import {propertyPriceFilters} from "./property-price-filters.js";
 import {discoveryCityNames} from "../locations/discovery-names.js";
 import {hasDiscoverySearch,preferredCityWhere,preferredPage,discoveryPreferenceShape,defaultDiscoveryPlaces} from "./discovery-order.js";
 import {assertResumeUploaded} from "../uploads/resumes.js";
@@ -114,10 +126,12 @@ const bedroomChoice = z.enum(["0", "1", "2", "3", "4", "5+"]);
 const multipleNames = z.union([directoryName.transform(name => [name]), z.array(directoryName).min(1).max(60)]);
 
 const publicQuerySchema = z.object({
+  ...discoveryPreferenceShape,
   city: z.string().trim().max(120).optional(),
   cityId: deliveryCityId.optional(),
   location: z.string().trim().min(1).max(120).optional(),
   category: z.string().trim().max(100).optional(),
+  jobCategory: z.string().trim().max(100).optional(),
   country: listingCountry.optional(),
   nearCountry: listingCountry.optional(),
   landmarkFrom: z.string().min(1).max(80).optional(),
@@ -128,11 +142,22 @@ const publicQuerySchema = z.object({
   builderName: multipleNames.optional(),
   propertyType: z.string().trim().max(80).optional(),
   types: z.string().max(400).transform((value) => value.split(",")).pipe(z.array(z.string().regex(/^[A-Z_]{2,40}$/)).max(20)).optional(),
-  segment: z.enum(["RESIDENTIAL", "COMMERCIAL", "PLOT_LAND"]).optional(),
+  segment: z.string().trim().max(100).optional(),
+  browseGroup: z.string().trim().max(100).optional(),
   locationKind: z.enum(["state", "city", "locality"]).optional(),
-  minPrice: z.coerce.number().nonnegative().max(1e15).optional(),
-  maxPrice: z.coerce.number().nonnegative().max(1e15).optional(),
+  minPrice: optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e15)),
+  maxPrice: optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e15)),
   currency: listingCurrency.optional(),
+  priceFrequency:z.enum(["Daily","Weekly","Monthly","Quarterly","Yearly"]).optional(),
+  priceBasis:z.enum(["PROPERTY","BED","ROOM"]).optional(),
+  minBathrooms:z.coerce.number().min(0).max(100).optional(),
+  minClearHeight:z.coerce.number().min(0).max(100000).optional(),
+  minPowerCapacity:z.coerce.number().min(0).max(1e15).optional(),
+  minRoadWidth:z.coerce.number().min(0).max(100000).optional(),
+  minSeatingCapacity:z.coerce.number().min(0).max(1000000).optional(),
+  cornerPlot:z.enum(["Yes","No"]).optional(),
+  landUse:z.enum(["Residential","Agricultural","Commercial","Industrial","Mixed use"]).optional(),
+  facing:z.enum(["NORTH","SOUTH","EAST","WEST","NORTH_EAST","NORTH_WEST","SOUTH_EAST","SOUTH_WEST"]).optional(),
   bedrooms: z.union([bedroomChoice.transform(value=>[value]), z.array(bedroomChoice).min(1).max(6)]).optional(),
   construction: z.enum(constructionStatuses).optional(),
   ...propertyAmenitySchema.shape,
@@ -157,8 +182,8 @@ const publicQuerySchema = z.object({
   amenity: z.string().max(600).regex(/^[A-Z0-9_,]+$/).optional(),
   verifiedSeller:z.literal("1").optional(),possessionBy:z.string().date().optional(),floor:z.coerce.number().int().min(0).max(250).optional(),
   sort: z.enum(["match", "newest", "price-low", "price-high","area-low","area-high"]).default("match"),
-  minArea: z.coerce.number().nonnegative().max(1e9).optional(),
-  maxArea: z.coerce.number().nonnegative().max(1e9).optional(),
+  minArea: optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e9)),
+  maxArea: optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e9)),
   unit: z.enum(AREA_UNITS).optional(),
   rera: z.literal("1").optional(),
   relatedTo: z.string().min(1).max(80).optional(),
@@ -166,13 +191,16 @@ const publicQuerySchema = z.object({
   brand: z.string().trim().max(120).optional(),
   availability: z.string().trim().max(60).optional(),
   serviceType: z.string().trim().max(100).optional(),
+  professionalGroup:z.enum(professionalServiceGroups.map(group=>group.code) as [string,...string[]]).optional(),
   trade: z.string().trim().max(100).optional(),
   projectType: z.string().trim().max(100).optional(),
-  employment: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"]).optional(),
-  workMode: z.enum(["ON_SITE", "HYBRID", "REMOTE"]).optional(),
+  employment: z.enum(jobEmploymentValues).optional(),
+  workMode: z.enum(jobWorkModeValues).optional(),
   experience: z.coerce.number().int().min(0).max(80).optional(),
 }).refine(({minPrice, maxPrice}) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice, {
   path: ["maxPrice"], message: "Maximum budget must be at least the minimum budget."
+}).refine(({minArea,maxArea})=>minArea===undefined||maxArea===undefined||minArea<=maxArea,{
+  path:["maxArea"],message:"Maximum area must be at least the minimum area."
 });
 
 class WorkspaceHttpError extends Error {
@@ -431,7 +459,9 @@ async function resolveParentAndTarget(
   if (!parent || (relation.publicStatuses && !relation.publicStatuses.includes(parent.status))) {
     throw new WorkspaceHttpError(404, "The selected record is no longer available.", relation.field);
   }
+  if(relation.parent==="BUILDER_PROJECTS"&&relation.publicStatuses&&!(await tx.builderProject.count({where:{id:parentId,...publicProjectWhere(session.tenantId)}})))throw new WorkspaceHttpError(404,"The selected project is no longer public.",relation.field);
   if (config.key === "serviceInquiries") {
+    if(data.professionalServiceId){if(!data.serviceProfileId)throw new WorkspaceHttpError(422,"Choose a professional listing for this service.","professionalServiceId");await assertProfessionalEnquiryService(tx,session.tenantId,parent.id,data);}
     if (!parent.publicAt || !parent.ownerId) throw new WorkspaceHttpError(404, "This listing is no longer available.");
     if (parent.ownerId === session.userId) throw new WorkspaceHttpError(422, "You cannot enquire about your own profile.");
     if (data.materialProductId && !await tx.user.count({where: {id: parent.ownerId, tenantId: session.tenantId, role: "VENDOR", status: "ACTIVE"}})) {
@@ -463,7 +493,7 @@ function canTransition(
 ) {
   if (!config.statuses.includes(nextStatus)) return false;
   const transitions =
-    session.role === "ADMIN"
+    session.role === "ADMIN" && !(config.key === "savedProperties" && item.ownerId === session.userId)
       ? config.adminTransitions
       : item.targetUserId === session.userId && item.ownerId !== session.userId
         ? config.targetTransitions
@@ -569,22 +599,45 @@ router.get("/workspace/propertyInquiries/:id", asyncRoute(async (req, res) => {
 router.get("/workspace/archived", asyncRoute(async (req, res) => {
   const session = getSession(req);
   assertTenantSession(session);
-  const query = z.object({page: z.coerce.number().int().positive().default(1), search: z.string().trim().max(160).default("")}).parse(req.query);
+  const query = z.object({page: z.coerce.number().int().positive().default(1), search: z.string().trim().max(160).default(""), collection:z.string().max(80).optional()}).parse(req.query);
   const configs = Object.values(collectionConfigs).filter(config => config.visibleRoles.includes(session.role));
   const where: Prisma.WorkspaceItemWhereInput = {
     tenantId: session.tenantId, status: "ARCHIVED",
-    collection: {in: configs.map(config => config.dbCollection as WorkspaceCollection)},
+    collection: {in: configs.filter(config=>!query.collection||config.key===query.collection).map(config => config.dbCollection as WorkspaceCollection)},
     ...(session.role === "ADMIN" ? {} : {OR: [{ownerId: session.userId}, {targetUserId: session.userId}]}),
     ...(query.search ? {title: {contains: query.search, mode: "insensitive"}} : {}),
   };
   const [total, items] = await workspacePrisma.$transaction([
     workspacePrisma.workspaceItem.count({where}),
     workspacePrisma.workspaceItem.findMany({where, orderBy: [{updatedAt: "desc"}, {id: "asc"}], take: 20, skip: (query.page - 1) * 20,
-      select: {id: true, title: true, collection: true, status: true, createdAt: true, updatedAt: true,
+      select: {id: true, title: true, collection: true, ownerId:true, status: true, createdAt: true, updatedAt: true,
         events: {where: {toStatus: "ARCHIVED"}, orderBy: {createdAt: "desc"}, take: 1, select: {createdAt: true}}}}),
   ]);
-  res.json({data: {total, page: query.page, items: items.map(({events,...item}) => ({...item, archivedAt: events?.[0]?.createdAt ?? item.updatedAt,
+  res.json({data: {total, page: query.page, collections:configs.filter(config=>config.statuses.includes("ARCHIVED")).map(config=>({key:config.key,label:config.label})), items: items.map(({events,ownerId,...item}) => ({...item, canRestore:session.role==="ADMIN"||ownerId===session.userId, archivedAt: events?.[0]?.createdAt ?? item.updatedAt,
     collectionLabel: configs.find(config => config.dbCollection === item.collection)?.label ?? "Record"}))}});
+}));
+
+router.post("/workspace/archived/:id/restore",asyncRoute(async(req,res)=>{
+  const session=getSession(req);assertTenantSession(session);
+  const body=z.object({updatedAt:z.string().datetime()}).strict().parse(req.body);
+  const changed=await workspacePrisma.$transaction(async tx=>{
+    const item=await tx.workspaceItem.findFirst({where:{id:routeParam(req.params.id,"id"),tenantId:session.tenantId,status:"ARCHIVED",...(session.role==="ADMIN"?{}:{ownerId:session.userId})}});
+    const config=item&&Object.values(collectionConfigs).find(config=>config.dbCollection===item.collection&&config.visibleRoles.includes(session.role)&&config.statuses.includes("ARCHIVED"));
+    if(!item||!config)throw new WorkspaceHttpError(404,"Archived record not found.");
+    if(item.updatedAt.toISOString()!==body.updatedAt)throw new WorkspaceHttpError(409,"This record changed. Refresh before restoring.");
+    // Never republish listings or restore approval/verification as a side effect.
+    const status=config.statuses.includes("DRAFT")?"DRAFT":config.statuses.includes("PAUSED")?"PAUSED":config.initialStatus;
+    await ensureUniqueSubmission(tx,config,{...session,userId:item.ownerId??session.userId},item.parentId,item.id);
+    const write=await tx.workspaceItem.updateMany({where:{id:item.id,tenantId:session.tenantId,status:"ARCHIVED",updatedAt:item.updatedAt},data:{status,publicAt:null,featuredAt:null,featuredOrder:null,updatedAt:new Date(Math.max(Date.now(),item.updatedAt.getTime()+1))}});
+    if(write.count!==1)throw new WorkspaceHttpError(409,"This record changed. Refresh before restoring.");
+    const restored=await tx.workspaceItem.findUniqueOrThrow({where:{id:item.id}});
+    if(config.key==="builderProjects")await tx.builderProject.updateMany({where:{id:item.id,tenantId:session.tenantId,moderation:"ARCHIVED"},data:{moderation:"DRAFT",publication:"UNPUBLISHED",revision:{increment:1}}});
+    if(config.key==="properties")await syncProperty(tx,restored);
+    if(config.key==="materialProducts")await syncMaterialProduct(tx,restored,false,item);
+    await tx.workspaceEvent.create({data:{tenantId:session.tenantId,itemId:item.id,actorId:session.userId,action:"RESTORED",fromStatus:"ARCHIVED",toStatus:status}});
+    return {id:item.id,status};
+  });
+  sendSuccess(res,changed);
 }));
 
 router.get(
@@ -663,6 +716,9 @@ router.post(
     }
     if (config.key === "properties" || config.key === "jobs") data.countryCode ??= defaultListingCountry;
     if(config.key==="jobs")data.jobType=body.title.slice(0,100);
+    // A first property write must work before this tenant has opened a master picker.
+    if(config.key==="properties")await ensureCatalog(session.tenantId);
+    await normaliseListingTaxonomy(session.tenantId,config.key,data);
     if (leadCollections.has(config.key)) {
       const identity = await readLeadIdentity(req, "workspace:" + config.key);
       data.visitorType = identity?.visitorType ?? session.role;
@@ -671,7 +727,7 @@ router.post(
       if (config.key === "propertyInquiries") data.isDealer = data.visitorType === "DEALER";
     }
     if (config.key === "properties" && data.postalCode) validateListingPostalCode(data);
-    if(config.key==="properties"){validateSpecifications(data);await ensureCatalog(session.tenantId);}
+    if(config.key==="properties")validateSpecifications(data);
     if(config.key==="propertyInquiries"&&(data.configurationId||data.unitId||["CONFIGURATION","PROJECT","BROCHURE"].includes(String(data.inquiryType))))throw new WorkspaceHttpError(422,"Use the enquiry form on the project page.","projectId");
     if(config.key==="builderProjects"&&session.role==="BUILDER")await ensureProfile(session);
     const initialStatus = ["propertyInquiries", "serviceInquiries", "loanInquiries"].includes(config.key) ? config.initialStatus : body.status ?? config.initialStatus;
@@ -693,6 +749,7 @@ router.post(
         if (replay) return replay;
       }
       const relation = await resolveParentAndTarget(tx, config, data, session);
+      if(config.key==="serviceInquiries"&&data.professionalServiceId)trustedData.serviceType=data.serviceType;
       if (config.key === "propertyInquiries" && relation.targetUserId === session.userId) throw new WorkspaceHttpError(422, "You cannot enquire about your own listing.");
       await ensureUniqueSubmission(tx, config, session, relation.parentId);
       const created = await tx.workspaceItem.create({
@@ -938,10 +995,11 @@ router.patch(
       if (item.status === "OUT_OF_STOCK" && nextStatus === "PUBLISHED") mergedData.availabilityStatus = "IN_STOCK";
     }
     if (body.data) {
-      if (config.key === "loanInquiries") validateNewSubmission(config.key, mergedData);
+      if (config.key === "loanInquiries") validateNewSubmission(config.key, mergedData, currentData);
       validateCollectionConsistency(config.key, mergedData);
     }
     if(config.key==="jobs")mergedData.jobType=(body.title??item.title).slice(0,100);
+    if(body.data)await normaliseListingTaxonomy(session.tenantId,config.key,mergedData,currentData);
     const effectiveDescription = body.description === undefined ? item.description : body.description;
     if (statusChanged || (config.key === "properties" && updatesContent && nextStatus === "PENDING_REVIEW") || (config.key === "materialProducts" && updatesContent && ["PUBLISHED", "OUT_OF_STOCK"].includes(nextStatus)) || (config.key === "jobs" && updatesContent && nextStatus === "PUBLISHED")) {
       validateTransitionReadiness(config.key, nextStatus, mergedData, effectiveDescription);
@@ -1045,7 +1103,7 @@ router.patch(
       const changed = await tx.workspaceItem.findUniqueOrThrow({where: {id: item.id}});
       if(config.key==="materialRfqs")await syncRequest(tx,changed);
       if(config.key==="materialQuotes")await syncQuote(tx,changed,false,nextStatus==="SUBMITTED"&&(statusChanged||updatesContent));
-      if(config.key==="materialProducts")await syncMaterialProduct(tx,changed);
+      if(config.key==="materialProducts")await syncMaterialProduct(tx,changed,false,item);
       if(config.key==="properties")await syncProperty(tx,changed);
       if(config.key==="builderProjects")await projectFromWorkspace(tx,changed,session.userId,item);
       if (jobDecision) {
@@ -1212,38 +1270,10 @@ async function publicTenantId(req: WorkspaceRequest) {
 
 router.get(["/public/top-builders", "/public/builders/search"], asyncRoute(async (req,res) => {
   const directory=req.path.endsWith("/builders/search");
-  const input=normalizeLocationSearchInput(req.query,"builders");
-  const {q,page,limit,featured,verified}=z.object({q:z.string().trim().max(120).default(""),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(100).default(directory?24:12),featured:z.enum(["1"]).optional(),verified:z.enum(["1"]).optional()}).parse(input);
-  const {place:chosenPlaces,country,...preference}=z.object({place:placeQuery,country:listingCountry.optional(),...discoveryPreferenceShape}).parse(input);
-  const place=chosenPlaces.length?chosenPlaces:defaultDiscoveryPlaces({...preference,q,country});
-  const preferredNames=[...new Set([preference.nearCity,preference.nearCounty].filter((name):name is string=>Boolean(name)).flatMap(name=>discoveryCityNames(name,preference.nearCountry,preference.nearState)))];
-  const localOrder=!place.length&&!country&&preferredNames.length?Prisma.sql`bool_or(lower(trim(w.data->>'city')) IN (${Prisma.join(preferredNames.map(name=>name.toLowerCase()))}) ${preference.nearCountry?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${preference.nearCountry}`:Prisma.empty} ${preference.nearState?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${preference.nearState}))`:Prisma.empty}) DESC,`:Prisma.empty;
-  const locationSql=place.length?Prisma.sql`AND (${Prisma.join(place.map(p=>Prisma.sql`(lower(trim(w.data->>'city')) IN (${Prisma.join(discoveryCityNames(p.value,p.country,p.context).map(name=>name.toLowerCase()))}) ${p.country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${p.country}`:Prisma.empty} ${p.context?Prisma.sql`AND (nullif(trim(w.data->>'state'),'') IS NULL OR lower(w.data->>'state')=lower(${p.context}))`:Prisma.empty})`)," OR ")})`:country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${country}`:Prisma.empty;
+  const query=builderQuery.parse({...req.query,limit:req.query.limit??(directory?24:12)});
   const tenantId = await publicTenantId(req);
-  if (!tenantId) {sendSuccess(res, directory?{items:[],total:0,page,pageSize:limit}:[]); return;}
-  const rows = await workspacePrisma.$queryRaw<{id:string;total:number}[]>`
-    SELECT u.id, count(*) OVER()::int AS total, u."fullName" AS name, u."profileLogoUrl" AS logo, count(*)::int AS count,
-      (array_agg(w.data->'mediaUrls'->>0 ORDER BY w."publicAt" DESC)
-        FILTER (WHERE NULLIF(w.data->'mediaUrls'->>0,'') IS NOT NULL))[1] AS cover,
-      COUNT(DISTINCT NULLIF(LOWER(TRIM(w.data->>'city')),''))::int AS cities,
-      COUNT(DISTINCT NULLIF(LOWER(TRIM(w.data->>'projectOrSociety')),''))::int AS projects,
-      u."profileLocation" AS location,
-      (SELECT bp."establishedYear" FROM "BuilderProfile" bp JOIN "DomainProfile" dp ON dp.id=bp."profileId"
-        WHERE dp."userId"=u.id AND dp.role='BUILDER') AS established,
-      EXISTS(SELECT 1 FROM "DomainProfile" dp WHERE dp."userId"=u.id AND dp.role='BUILDER' AND dp.verification='VERIFIED') AS verified,
-      (u."featuredAt" IS NOT NULL) AS featured
-    FROM "WorkspaceItem" w JOIN "User" u ON u.id = w."ownerId" AND u."tenantId" = w."tenantId"
-    WHERE w."tenantId" = ${tenantId} AND w.collection = 'PROPERTIES' AND w.status = 'PUBLISHED'
-      AND w."publicAt" IS NOT NULL AND u.role = 'BUILDER' AND u.status = 'ACTIVE'
-      AND NOT EXISTS(SELECT 1 FROM "DomainProfile" hidden WHERE hidden."userId"=u.id AND hidden.role='BUILDER' AND hidden.verification IN ('SUSPENDED','REJECTED'))
-      ${q?Prisma.sql`AND (u."fullName" ILIKE ${'%'+q+'%'} OR w.data->>'city' ILIKE ${'%'+q+'%'} OR EXISTS(SELECT 1 FROM "BuilderProfile" b JOIN "DomainProfile" p ON p.id=b."profileId" WHERE p."userId"=u.id AND b."brandName" ILIKE ${'%'+q+'%'}))`:Prisma.empty}
-      ${featured?Prisma.sql`AND u."featuredAt" IS NOT NULL`:Prisma.empty}
-      ${verified?Prisma.sql`AND EXISTS(SELECT 1 FROM "DomainProfile" p WHERE p."userId"=u.id AND p.role='BUILDER' AND p.verification='VERIFIED')`:Prisma.empty}
-      ${locationSql}
-    GROUP BY u.id ORDER BY ${localOrder} count(*) DESC, u."fullName", u.id LIMIT ${limit} OFFSET ${(page-1)*limit}`;
-  const cards=await publicBuilderCardDetails(tenantId,rows.map(row=>row.id));
-  const items=rows.map(({total,...row})=>({...row,...cards.get(row.id)}));
-  sendSuccess(res, directory?{items,total:rows[0]?.total??0,page,pageSize:limit}:items);
+  const result=tenantId?await searchBuilders(tenantId,query):{items:[],total:0,page:query.page,pageSize:query.limit,specializations:{}};
+  sendSuccess(res,directory?result:result.items);
 }));
 
 router.get("/public/listing-profiles/:owner", asyncRoute(async (req,res) => {
@@ -1251,7 +1281,7 @@ router.get("/public/listing-profiles/:owner", asyncRoute(async (req,res) => {
   const owner=routeParam(req.params.owner,"owner");
   const profile = tenantId && (await serviceAdvertiserProfile(tenantId,owner)??await listingProfile(tenantId,owner));
   if (!profile) throw new WorkspaceHttpError(404,"This advertiser has no published properties.");
-  sendSuccess(res,profile);
+  sendSuccess(res, profile);
 }));
 
 router.post("/public/listing-profiles/:owner/contact/:listing",requireSessionMiddleware,asyncRoute(async (req,res) => {
@@ -1282,17 +1312,14 @@ router.get("/public/properties/suggestions", asyncRoute(async (req, res) => {
 }));
 
 router.get("/public/properties/categories", asyncRoute(async (req, res) => {
-  const {place} = z.object({place: placeQuery}).parse(req.query);
+  const input=homeBrowseQuery.parse(req.query);
   const tenantId = await publicTenantId(req);
-  const location = place.length ? [{OR: place.map((entry) => placeFilter(entry, "properties"))}] : [];
-  const counts = await Promise.all(Object.entries(propertyCategoryCards).map(async ([key, types]) => [
-    key,
-    tenantId ? await workspacePrisma.workspaceItem.count({where: {
-      tenantId, collection: "PROPERTIES", status: "PUBLISHED", publicAt: {not: null},
-      AND: [...location, {OR: types.map(propertyTypeFilter)}],
-    }}) : 0,
-  ]));
-  sendSuccess(res, Object.fromEntries(counts));
+  sendSuccess(res,await homePropertyCategoryCounts(tenantId,input));
+}));
+
+router.get("/public/properties/navigation/budgets",asyncRoute(async(req,res)=>{
+ const input=homeBrowseQuery.parse(req.query);
+ sendSuccess(res,await homePropertyBudgetCounts(await publicTenantId(req),input));
 }));
 
 router.get("/public/properties/facet-options", asyncRoute(async (req,res)=>{
@@ -1320,11 +1347,11 @@ router.get("/public/materials/suppliers",asyncRoute(async(req,res)=>{
 router.get("/public/materials/suppliers/:id",asyncRoute(async(req,res)=>{
   const tenantId=await publicTenantId(req),result=tenantId?await materialSupplierDetails(tenantId,String(req.params.id)):null;
   if(!result)throw new WorkspaceHttpError(404,"Supplier not found.");
-  sendSuccess(res,result);
+  sendSuccess(res, result);
 }));
 router.get("/public/materials/search",asyncRoute(async(req,res)=>{
   const query=materialSearchQuery.parse(req.query),tenantId=await publicTenantId(req);
-  sendSuccess(res,tenantId?await searchMaterialDirectory(tenantId,query):{items:[],related:[],total:0,page:query.page,pageSize:20});
+  sendSuccess(res, tenantId?await searchMaterialDirectory(tenantId,query):{items:[],related:[],total:0,page:query.page,pageSize:20});
 }));
 router.get("/public/materials/:id/discovery",asyncRoute(async(req,res)=>{
   const tenantId=await publicTenantId(req);
@@ -1353,6 +1380,10 @@ router.get("/public/:collection/facets", asyncRoute(async (req, res) => {
     return;
   }
   const {intent,city} = z.object({intent:z.enum(["SALE","RENT","LEASE"]).optional(),city:z.string().trim().min(1).max(120).optional()}).parse(req.query);
+  const geography=z.object({place:placeQuery,...discoveryPreferenceShape,country:listingCountry.optional()}).parse(req.query);
+  const places=geography.place.length?geography.place:defaultDiscoveryPlaces({...geography,city});
+  const scopedIds=places.length?(await workspacePrisma.workspaceItem.findMany({where:{tenantId,collection:config.dbCollection as WorkspaceCollection,status:{in:[...config.publicStatuses!]},publicAt:{not:null},OR:places.map(place=>placeFilter(place,config.key))},select:{id:true}})).map(row=>row.id):null;
+  const locationScope=scopedIds?scopedIds.length?Prisma.sql`AND w.id IN (${Prisma.join(scopedIds)})`:Prisma.sql`AND false`:Prisma.empty;
   const intentScope = alias === "properties" && intent ? Prisma.sql`AND w.data->>'listingIntent' = ${intent}` : Prisma.empty;
   const cityScope = city ? Prisma.sql`AND (
     strpos(lower(concat_ws(' ',w.data->>'city',w.data->>'locality',w.data->>'cityName',w.data->>'localityName')),lower(${city})) > 0
@@ -1372,11 +1403,12 @@ router.get("/public/:collection/facets", asyncRoute(async (req, res) => {
         WHEN 'array' THEN w.data->f.value ELSE jsonb_build_array(w.data->f.value) END) v(value)
       WHERE w."tenantId" = ${tenantId} AND w.collection = CAST(${config.dbCollection} AS "WorkspaceCollection")
         AND w."publicAt" IS NOT NULL AND w.status IN (${Prisma.join(config.publicStatuses!)})
-        ${intentScope} ${cityScope} AND length(v.value) BETWEEN 1 AND 160 ORDER BY f.key, v.value`;
+        ${alias==="jobs"?Prisma.sql`AND (w."ownerId" IS NULL OR EXISTS(SELECT 1 FROM "User" employer WHERE employer.id=w."ownerId" AND employer."tenantId"=w."tenantId" AND employer.status='ACTIVE'))`:Prisma.empty}
+        ${intentScope} ${cityScope} ${locationScope} ${geography.country?Prisma.sql`AND coalesce(w.data->>'countryCode','IN')=${geography.country}`:Prisma.empty} AND length(v.value) BETWEEN 1 AND 160 ORDER BY f.key, v.value`;
     for (const row of rows) (values[row.key] ??= []).push(row.value);
   }
   if (alias === "properties") {
-    const published = {tenantId, workspace:{status:"PUBLISHED", publicAt:{not:null}}, transactionType:intent,
+    const published = {tenantId,...scopedIds?{id:{in:scopedIds}}:{}, workspace:{status:"PUBLISHED", publicAt:{not:null}}, transactionType:intent,
       ...(city ? {OR:[{cityName:{contains:city,mode:"insensitive" as const}},{localityName:{contains:city,mode:"insensitive" as const}}]} : {})};
     const sources = await workspacePrisma.property.findMany({where:published, distinct:["source"], select:{source:true}});
     values.postedBy = sources.flatMap(row => row.source ? [row.source] : []);
@@ -1399,7 +1431,7 @@ router.get("/public/jobs/:id/similar",asyncRoute(async(req,res)=>{
   const tenantId=await publicTenantId(req);
   const items=tenantId?await similarJobs(tenantId,routeParam(req.params.id,"id")):null;
   if(!items)throw new WorkspaceHttpError(404,"Job not available.");
-  sendSuccess(res,items.map(item=>{
+  sendSuccess(res, items.map(item=>{
     const data=publicDataFor(collectionConfigs.jobs,asJsonObject(item.data));
     data.acceptingApplications=jobAcceptsApplications(data);
     return {id:item.id,title:item.title,status:item.status,description:item.description,data};
@@ -1409,7 +1441,7 @@ router.get("/public/jobs/:id/similar",asyncRoute(async(req,res)=>{
 router.get(["/public/workers","/public/workers/search"],asyncRoute(async(req,res)=>{
  const tenantId=await publicTenantId(req),query=workerDiscoveryQuery.parse(req.query);
  const result=tenantId?await discoverWorkers(tenantId,query):{items:[],related:[],total:0,page:query.page,pageSize:query.limit};
- sendSuccess(res,req.path.endsWith("/search")?result:result.items);
+ sendSuccess(res, req.path.endsWith("/search")?result:result.items);
 }));
 router.get(
   ["/public/:collection", "/public/:collection/search"],
@@ -1417,8 +1449,15 @@ router.get(
     const config = publicAliasToCollection[routeParam(req.params.collection, "collection")];
     if (!config?.publicStatuses) throw new WorkspaceHttpError(404, "Unknown public collection");
     const query = publicQuerySchema.parse(normalizeLocationSearchInput(req.query,routeParam(req.params.collection,"collection")));
+    if(config.key==="properties"&&!query.item){const {propertyComparisonContext}=await import("@the-property-pillar/contracts");const context=propertyComparisonContext(query);if(context){query.intent=context.intent as "SALE"|"RENT"|"LEASE";query.currency=context.currency;query.priceFrequency=context.priceFrequency as typeof query.priceFrequency;query.priceBasis=context.priceBasis as typeof query.priceBasis;}}
+    if(config.key==="properties"&&query.intent==="SALE"){query.priceFrequency=undefined;query.priceBasis=undefined;}
     if(!query.place.length)query.place=defaultDiscoveryPlaces(query);
     const paginated = req.path.endsWith("/search");
+    const tenantId = await publicTenantId(req);
+    if (!tenantId) {
+      sendSuccess(res, paginated ? {items: [], related: [], total: 0, page: query.page, pageSize: 20} : []);
+      return;
+    }
     if (paginated && !["properties", "dealerProfiles", "serviceProfiles", "workerProfiles", "jobs", "materialProducts"].includes(config.key)) throw new WorkspaceHttpError(404, "Unknown paginated directory.");
     if (paginated && query.sort.startsWith("price-") && !query.currency) throw new WorkspaceHttpError(422, "Select a currency to sort by price.", "currency");
     if (paginated && (query.minArea !== undefined || query.maxArea !== undefined) && !query.unit) throw new WorkspaceHttpError(422, "Select an area unit.", "unit");
@@ -1436,6 +1475,12 @@ router.get(
       return code === defaultListingCountry ? {OR: [match, {data: {path: ["countryCode"], equals: Prisma.AnyNull}}]} : match;
     }
     const propertyFilters: Prisma.WorkspaceItemWhereInput[] = [];
+    if(config.key==="jobs")propertyFilters.push({OR:[{ownerId:null},{owner:{tenantId,status:"ACTIVE"}}]});
+    if(config.key==="builderProjects")propertyFilters.push({builderProject:{is:publicProjectWhere(tenantId)}});
+    async function catalogueFieldFilter(field:"serviceType"|"category",values:string[]):Promise<Prisma.WorkspaceItemWhereInput>{
+      const rows=await workspacePrisma.$queryRaw<{id:string}[]>(Prisma.sql`SELECT id FROM "WorkspaceItem" WHERE "tenantId"=${tenantId} AND collection::text=${config.dbCollection} AND lower(data->>${field}) IN (${Prisma.join([...new Set(values.map(value=>value.toLocaleLowerCase("en")))])})`);
+      return {id:{in:rows.map(row=>row.id)}};
+    }
     if (!query.item && query.featured === "1" && !["properties","dealerProfiles"].includes(config.key)) propertyFilters.push({owner:{featuredAt:{not:null},status:"ACTIVE"}});
     if (query.advertiser) propertyFilters.push({ownerId:query.advertiser,owner:{status:"ACTIVE"}});
     if (!query.item && query.place.length) propertyFilters.push({OR: query.place.map((place) => placeFilter(place, config.key))});
@@ -1443,12 +1488,15 @@ router.get(
       const filtersByCollection: Partial<Record<CollectionKey, Record<string, string | undefined>>> = {
         materialProducts: {brand: query.brand, availabilityStatus: query.availability, currency: query.currency},
         workerProfiles: {trade: query.trade, currency: query.currency},
-        serviceProfiles: {serviceType: query.serviceType}, jobs: {employmentType: query.employment, workMode: query.workMode},
+        serviceProfiles: {}, jobs: {employmentType: query.employment, workMode: query.workMode},
         builderProjects: {projectType: query.projectType},
       };
       const values = filtersByCollection[config.key];
       for (const [field, value] of Object.entries(values ?? {})) {
-        if (value) propertyFilters.push({data: {path: [field], equals: value}});
+        if(value){
+          if(field==="serviceType"&&config.key==="serviceProfiles"){const values=await catalogueSearchValues(tenantId!,"PROFESSIONAL_CATEGORY",[value]);propertyFilters.push(await catalogueFieldFilter("serviceType",values));}
+          else propertyFilters.push({data:{path:[field],equals:value}});
+        }
       }
       const priceField = config.key === "materialProducts" ? "indicativePrice" : config.key === "workerProfiles" ? "dailyRate" : null;
       if (priceField && query.minPrice !== undefined) propertyFilters.push({data: {path: [priceField], gte: query.minPrice}});
@@ -1456,10 +1504,11 @@ router.get(
       if (config.key === "workerProfiles" && query.availability === "AVAILABLE") propertyFilters.push({status: "AVAILABLE"});
       if (config.key === "workerProfiles" && query.availability === "BUSY") propertyFilters.push({status: "BUSY"});
       if (config.key === "serviceProfiles" && query.experience !== undefined) propertyFilters.push({data: {path: ["yearsExperience"], gte: query.experience}});
-      if (config.key === "serviceProfiles" && query.scope) {
-        const legal = {OR: ["lawyer", "legal", "vastu", "document"].map((value) => ({data: {path: ["serviceType"], string_contains: value, mode: "insensitive" as const}}))};
-        propertyFilters.push(query.scope === "legal-vastu" ? legal : {NOT: legal});
-      }
+      if(config.key==="serviceProfiles"&&(query.serviceType||query.professionalGroup||query.scope))propertyFilters.push(await professionalDirectoryFilter(tenantId,query));
+    }
+    if(config.key==="jobs"&&query.jobCategory&&!query.item){
+      const values=await catalogueSearchValues(tenantId!,"JOB_CATEGORY",[query.jobCategory]);
+      propertyFilters.push(await catalogueFieldFilter("category",values));
     }
     if (config.key === "jobs" && query.acceptingApplications) {
       propertyFilters.push({OR: [
@@ -1506,13 +1555,26 @@ router.get(
       ...["deliveryCities", "citiesServed", "serviceAreas"].map((key) => ({data: {path: [key], array_contains: [locationFilter]}})),
     ]} : null);
     if (materials && query.category) {
-      const option = materialCategories.find(({value}) => value === materialOptionValue(materialCategories, query.category));
-      const keys = [...new Set((option?[option.value, option.label, ...option.aliases]:[query.category]).flatMap(value=>[value,value.toLowerCase(),value.toUpperCase()]))];
+      const values=await catalogueSearchValues(tenantId!,"MATERIAL_CATEGORY",[query.category]);
+      const keys = [...new Set(values.flatMap(value=>[value,value.toLowerCase(),value.toUpperCase()]))];
       propertyFilters.push({OR:[{materialProduct:{category:{OR:[{id:query.category},{code:{in:keys}},{name:{equals:query.category,mode:"insensitive"}}]}}},...keys.map(value=>({data:{path:["category"],equals:value}}))]});
     }
     if (config.key === "properties" && !query.item) {
+      const fieldContext=propertySearchData(query);
+      for(const filter of propertyNumericFilters){const value=query[filter.key];if(value!==undefined&&propertyFieldApplies(filter.field,fieldContext))propertyFilters.push({data:{path:[filter.field],gte:value}});}
+      for(const field of ["cornerPlot","landUse","facing"] as const)if(query[field]&&propertyFieldApplies(field,fieldContext))propertyFilters.push({data:{path:[field],equals:query[field]}});
       if (query.intent) propertyFilters.push({data: {path: ["listingIntent"], equals: query.intent}});
+      propertyFilters.push(...propertyPriceFilters(query));
+      if(query.browseGroup){
+        const {catalogueRows}=await import("../profiles/catalogue.js"),{propertyBrowsingGroups,propertyBrowseShortcuts}=await import("@the-property-pillar/contracts");
+        const rows=await catalogueRows(tenantId!,["PROPERTY_CATEGORY","PROPERTY_TYPE"],{includeInactive:true});
+        const group=propertyBrowsingGroups(rows.map(row=>({...row,active:true})) as Parameters<typeof propertyBrowsingGroups>[0]).find(row=>row.code===query.browseGroup);
+        if(!group)throw new WorkspaceHttpError(422,"Choose a property browsing group.","browseGroup");
+        const codes=[...group.types.map(row=>row.code),...(propertyBrowseShortcuts[query.browseGroup]??[])];
+        propertyFilters.push({OR:[...codes.map(propertyTypeFilter),...query.browseGroup==="PG_SHARED"?[{data:{path:["propertyCategory"],equals:"PG_SHARED"}}]:[],...query.browseGroup==="INDUSTRIAL_LOGISTICS"?[{data:{path:["propertyCategory"],equals:"INDUSTRIAL"}}]:[]]});
+      }
       if (query.category) propertyFilters.push({data: {path: ["propertyCategory"], equals: query.category.toUpperCase()}});
+      if(query.segment&&!(["RESIDENTIAL","COMMERCIAL","PLOT_LAND"].includes(query.segment))){const category=await catalogueSelection(tenantId!,"PROPERTY_CATEGORY",query.segment,{includeInactive:true});propertyFilters.push({data:{path:["propertyCategory"],equals:category?.code??query.segment}});}
       if (query.segment === "PLOT_LAND") propertyFilters.push({data: {path: ["propertyCategory"], equals: query.segment}});
       if (query.segment === "RESIDENTIAL" || query.segment === "COMMERCIAL") {
         const plotTypes = query.segment === "RESIDENTIAL" ? ["RESIDENTIAL_PLOT"] : ["COMMERCIAL_PLOT", "INDUSTRIAL_PLOT"];
@@ -1525,11 +1587,9 @@ router.get(
         propertyTypeFilter(query.propertyType),
         {data: {path: ["propertyTypeOther"], string_contains: query.propertyType.replaceAll("_", " "), mode: "insensitive"}},
       ]});
-      if (query.types?.length) propertyFilters.push({OR: [...new Set(query.types)].map(propertyTypeFilter)});
+      if (query.types?.length){const values=await catalogueSearchValues(tenantId!,"PROPERTY_TYPE",query.types);propertyFilters.push({OR:values.map(propertyTypeFilter)});}
       if (query.currency) propertyFilters.push({data: {path: ["currency"], equals: query.currency}});
       if (query.budget) propertyFilters.push(propertyBudgetFilter(query.budget));
-      if (query.minPrice !== undefined) propertyFilters.push({property:{OR:[{price:{gte:query.minPrice}},{priceMode:"RANGE",maxPrice:{gte:query.minPrice}}]}});
-      if (query.maxPrice !== undefined) propertyFilters.push({property:{price:{lte:query.maxPrice}}});
       if (query.projectName) propertyFilters.push({OR: query.projectName.flatMap(name=>[
         {data:{path:["projectOrSociety"],equals:name}},{data:{path:["projectName"],equals:name}},{property:{project:{name}}},
       ])});
@@ -1537,11 +1597,11 @@ router.get(
         {data:{path:["locality"],equals:name}},{data:{path:["localityName"],equals:name}},{property:{localityName:name}},
       ])});
       if (query.builderName) propertyFilters.push({property: {builderProfile: {brandName: {in: query.builderName}}}});
-      if (query.bedrooms !== undefined) propertyFilters.push({OR: query.bedrooms.map(choice=>({data:{path:["bedrooms"], ...(choice==="5+"?{gte:5}:{equals:Number(choice)})}}))});
-      if (query.construction) propertyFilters.push({data: {path: ["constructionStatus"], equals: query.construction}});
+      if (query.bedrooms !== undefined&&residentialSearch(query)) propertyFilters.push({AND:[{OR:[{data:{path:["propertyCategory"],equals:"RESIDENTIAL"}},{property:{category:{code:"RESIDENTIAL"}}}]},{OR:[{data:{path:["propertyType"],equals:Prisma.AnyNull}},{NOT:{OR:["PAYING_GUEST","CO_LIVING","PRIVATE_ROOM","SHARED_ROOM","STUDENT_HOUSING"].map(propertyTypeFilter)}}]},{OR: query.bedrooms.map(choice=>({data:{path:["bedrooms"], ...(choice==="5+"?{gte:5}:{equals:Number(choice)})}}))}]});
+      if (query.construction&&propertyFieldApplies("constructionStatus",fieldContext)) propertyFilters.push({data: {path: ["constructionStatus"], equals: query.construction}});
       for (const field of ["parking", "furnishing", "powerBackup"] as const) {
         const value = query[field];
-        if (!value) continue;
+        if (!value||!propertyFieldApplies(field,fieldContext)) continue;
         const exact = {data: {path: [field], equals: value}};
         propertyFilters.push(field === "parking" && (value === "COVERED_PARKING" || value === "OPEN_PARKING")
           ? {OR: [exact, {data: {path: [field], equals: "OPEN_AND_COVERED"}}]}
@@ -1552,7 +1612,7 @@ router.get(
         {property:{amenities:{some:{master:{code}}}}},
         {data:{path:["amenities"],array_contains:[code]}},
       ]});
-      if(query.floor!==undefined)propertyFilters.push({data:{path:["floorNumber"],equals:query.floor}});
+      if(query.floor!==undefined&&propertyFieldApplies("floorNumber",fieldContext))propertyFilters.push({data:{path:["floorNumber"],equals:query.floor}});
       if(query.possessionBy)propertyFilters.push({property:{possessionDate:{lte:query.possessionBy}}});
       if(query.verifiedSeller)propertyFilters.push({property:{OR:[{ownerProfile:{profile:{verification:"VERIFIED"}}},{dealerProfile:{profile:{verification:"VERIFIED"}}},{builderProfile:{profile:{verification:"VERIFIED"}}}]}});
       const factor=query.unit?squareFeet[query.unit]:undefined;
@@ -1571,11 +1631,7 @@ router.get(
       ...nearbyDeliveryIds.map((id) => ({data: {path: ["deliveryCityIds"], array_contains: [id]}})),
     ];
 
-    const tenantId = await publicTenantId(req);
-    if (!tenantId) {
-      sendSuccess(res, paginated ? {items: [], related: [], total: 0, page: query.page, pageSize: 20} : []);
-      return;
-    }
+
 
     if (config.key === "properties" && query.dealer && !query.item) {
       const profile = await workspacePrisma.workspaceItem.findFirst({
@@ -1633,7 +1689,7 @@ router.get(
         {owner: {is: {role: "DEALER", status: "ACTIVE"}}},
       ]} : {}),
       ...(query.item ? {OR: [{id: query.item}, {data: {path: ["slug"], equals: query.item}}]} : {}),
-      ...(isAd ? {parent: {is: {tenantId, collection: "BUILDER_PROJECTS", status: "PUBLISHED"}}} : {})
+      ...(isAd ? {parent: {is: {tenantId, collection: "BUILDER_PROJECTS", status: "PUBLISHED",builderProject:{is:publicProjectWhere(tenantId)}}}} : {})
     };
     if (config.key === "properties" && !query.item && (query.landmark || query.landmarkFrom || query.landmarkKind)) {
       if (!query.landmarkFrom || !query.landmark || !query.landmarkKind) throw new WorkspaceHttpError(422, "Choose a nearby place from a property.");

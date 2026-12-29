@@ -113,7 +113,7 @@ propertyAssets.get(
     const { id, privileged, item, tenantId } = await access(req);
     const link=item.property!.projectUnit;
     const project=link && item.property!.projectId ? await prisma.builderProject.findFirst({
-      where:{id:item.property!.projectId,tenantId,...(privileged?{}:{publication:"PUBLISHED",workspace:{publicAt:{not:null},status:"PUBLISHED",tenant:{isDemo:false}}})},
+      where:{id:item.property!.projectId,tenantId,OR:[publicProjectWhere(tenantId),...(req.session?.role==="ADMIN"?[{}]:req.session?.role==="BUILDER"?[{builderProfile:{profile:{userId:req.session.userId}}}]:[])]},
       select:{id:true,name:true,slug:true,publication:true,plans:{where:{AND:[
         {OR:[{configurationId:null},{configurationId:link.configurationId}]},
         {OR:[{towerId:null},{towerId:link.towerId}]},
@@ -490,3 +490,4 @@ propertyAssets.delete(
     sendSuccess(res, { removed: true });
   }),
 );
+import {publicProjectWhere} from "../projects/public-visibility.js";

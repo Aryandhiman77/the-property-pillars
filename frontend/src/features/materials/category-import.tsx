@@ -7,14 +7,15 @@ import {MaterialInput,MaterialTextarea} from "@/components/ui/material-fields";
 import {apiRequest} from "@/lib/api/client";
 import styles from "./category-import.module.css";
 
-type Plan={rows:{row:number;name:string;code:string;active:boolean;sortOrder:number;action:string}[];errors:{row:number;message:string}[];created:number;updated:number;applied:boolean};
+type Plan={rows:{row:number;name:string;code:string;active:boolean;sortOrder:number;action:string}[];errors:{row:number;message:string}[];created:number;updated:number;applied:boolean;versions:Record<string,string>;deactivations:{code:string;descendants:number;legacyCandidates:number;references:{label:string;count:number}[]}[]};
 const sample='name,code,sortOrder,active\nRecycled aggregates,RECYCLED_AGGREGATES,10,true\n';
 export function MaterialCategoryImport({onImported}:{onImported:()=>void}){
   const [csv,setCsv]=useState(""),[plan,setPlan]=useState<Plan|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
-  function change(text:string){setCsv(text);setPlan(null);setError("");}
+  const [acknowledged,setAcknowledged]=useState(false);
+  function change(text:string){setCsv(text);setPlan(null);setError("");setAcknowledged(false);}
   async function run(mode:"preview"|"apply"){
     if(busy)return;setBusy(true);setError("");
-    try{const result=await apiRequest<Plan>("/material-catalog/categories/import",{method:"POST",body:{csv,mode}});setPlan(result);if(result.applied)onImported();}
+    try{const result=await apiRequest<Plan>("/material-catalog/categories/import",{method:"POST",body:{csv,mode,...(mode==="apply"?{versions:plan?.versions,acknowledgeDependencies:acknowledged}:{})}});setPlan(result);if(mode==="preview")setAcknowledged(false);if(result.applied)onImported();}
     catch(error){setError(error instanceof Error?error.message:"Could not import categories.");}
     finally{setBusy(false);}
   }
@@ -32,7 +33,8 @@ export function MaterialCategoryImport({onImported}:{onImported:()=>void}){
     <label className={styles.csv}>CSV content<MaterialTextarea aria-label="Category CSV content" rows={6} maxLength={250000} placeholder={sample} value={csv} disabled={busy} onChange={event=>change(event.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
     <div className={styles.actions}><MuiButton type="button" variant="outlined" disabled={busy||!csv.trim()} onClick={()=>void run("preview")}>{busy?"Processing…":"Preview import"}</MuiButton>
-      {plan&&!plan.applied&&!plan.errors.length&&<MuiButton type="button" variant="contained" disabled={busy} onClick={()=>void run("apply")}>Import {plan.rows.length} {plan.rows.length===1?"category":"categories"}</MuiButton>}</div>
+      {plan&&!plan.applied&&!plan.errors.length&&<MuiButton type="button" variant="contained" disabled={busy||!!plan.deactivations?.length&&!acknowledged} onClick={()=>void run("apply")}>Import {plan.rows.length} {plan.rows.length===1?"category":"categories"}</MuiButton>}</div>
+    {!!plan?.deactivations?.length&&!plan.applied&&<div><h4>Review deactivations</h4><ul>{plan.deactivations.map(row=><li key={row.code}>{row.code}: {row.descendants} child entries, {row.legacyCandidates} possible legacy references; {row.references.map(reference=>reference.label+": "+reference.count).join(", ")||"no direct links"}.</li>)}</ul><label><MaterialInput type="checkbox" checked={acknowledged} onChange={event=>setAcknowledged(event.target.checked)}/> I reviewed the references. Existing records will be retained and child selections may become unavailable.</label></div>}
     {plan&&<><p role="status">{plan.applied?"Import complete: ":"Preview: "}{plan.created} new · {plan.updated} updated{plan.errors.length?` · ${plan.errors.length} errors`:""}</p>
       {plan.errors.length>0&&<ul className={styles.errors} role="alert">{plan.errors.map((issue,index)=><li key={index}>Row {issue.row}: {issue.message}</li>)}</ul>}
       <div className={styles.table}><table><thead><tr><th>Row</th><th>Name</th><th>Code</th><th>Status</th><th>Action</th></tr></thead><tbody>{plan.rows.map(row=><tr key={row.row}><td>{row.row}</td><td>{row.name}</td><td>{row.code}</td><td>{row.active?"Active":"Inactive"}</td><td>{row.action}</td></tr>)}</tbody></table></div>

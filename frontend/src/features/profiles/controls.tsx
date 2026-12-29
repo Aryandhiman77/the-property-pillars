@@ -10,11 +10,15 @@ import {FieldHelp} from "@/components/ui/field-help";
 import {profileGuidance} from "./field-guidance";
 import {ServedLocations} from "./served-locations";
 import { MasterSelect } from "./master-select";
+import {ProfessionalServicePicker} from "./professional-service-picker";
+import {WorkerTradePicker} from "./worker-trade-picker";
 export { MasterSelect } from "./master-select";
 import {
   type MasterKind,
   type ProfileField,
   siteLocales,
+  businessSpecialisationChoices,
+  businessSpecialisationLabel,
 } from "@the-property-pillar/contracts";
 import { PhoneInput } from "@/components/ui/phone-input";
 import styles from "./profiles.module.css";
@@ -28,7 +32,9 @@ export type Option = {
   kind?: MasterKind;
   code?: string;
   sortOrder?: number;
+  updatedAt?:string;
   imageUrl?:string|null;
+  label?:string;slug?:string;legacyAliasOf?:string;catalogue?:import("@the-property-pillar/contracts").CatalogueMetadata;
 };
 export type ProfileAsset = {
   id: string;
@@ -72,6 +78,8 @@ type FieldProps = {
   change: (key: string, v: unknown) => void;
   upload: (path: string, file: File) => Promise<Profile>;
   stageFile?: (path:string,file:File)=>void;
+  removeFile: (asset: ProfileAsset, clearField: boolean) => Promise<void>;
+  removingDisabled?: boolean;
   pendingFiles?: Record<string,File>;
   onOption?:(option:Option)=>void;
   endAdornment?:ReactNode;
@@ -85,6 +93,8 @@ export function ProfileInput({
   change,
   upload,
   stageFile,
+  removeFile,
+  removingDisabled,
   pendingFiles,
   onOption,
   endAdornment,
@@ -104,12 +114,15 @@ export function ProfileInput({
     "aria-describedby": error ? id + "-error" : undefined,
   };
   let input;
-  if (f.master)
+  if(f.master==="PROFESSIONAL_CATEGORY")input=<ProfessionalServicePicker id={id} label={f.label} value={v} selected={profile.selected} country={profile.selected.find(option=>option.id===values.country)?.code} onChange={(value,option)=>{set(value);onOption?.(option);}} invalid={!!error} describedBy={error?id+"-error":undefined}/>;
+  else if(f.master==="TRADE"&&f.kind==="master")input=<WorkerTradePicker id={id} label={f.label} value={v} selected={profile.selected} country={profile.selected.find(option=>option.id===values.country)?.code} onChange={(value,option)=>{set(value);onOption?.(option);}} errorId={error?id+"-error":undefined}/>;
+  else if (f.master)
     input = (
       <MasterSelect
         id={id}
         errorId={error ? id + "-error" : undefined}
         kind={f.master}
+        country={profile.selected.find(option=>option.id===values.country)?.code}
         label={f.label}
         parent={f.parent ? String(values[f.parent] ?? "") : undefined}
         disabled={!!f.parent && !String(values[f.parent] ?? "")}
@@ -139,6 +152,8 @@ export function ProfileInput({
                 name={f.key + "." + sub.key + ":" + i}
                 upload={upload}
                 stageFile={stageFile}
+                removeFile={removeFile}
+                removingDisabled={removingDisabled}
                 pendingFiles={pendingFiles}
                 onOption={onOption}
                 change={(k, n) =>
@@ -164,9 +179,16 @@ export function ProfileInput({
       </div>
     );
   } else if (f.kind === "file") {
-    const saved = profile.files.find(asset=>asset.field===name.split(":")[0] && (!name.includes(".") || !v || asset.id===v));
+    const nested = name.includes(".");
+    const matches = profile.files.filter(asset=>asset.field===name.split(":")[0] && (!nested || asset.id===v));
+    const savedFiles = f.use === "PORTFOLIO" ? matches : matches.slice(0,1);
     input = <ProfileFileDropzone label={f.label} cover={f.key==="cover"} accept={f.use==="RESUME"?".pdf,.doc,.docx":f.use==="DOCUMENT"?".pdf,.jpg,.jpeg,.png,.webp":".jpg,.jpeg,.png,.webp"}
-      saved={saved?"/api/v1/profiles/files/"+saved.id:undefined} file={pendingFiles?.[name]??file??undefined} error={failure}
+      savedFiles={savedFiles} file={pendingFiles?.[name]??file??undefined} error={failure} disabled={removingDisabled}
+      onRemove={asset=>{
+        const clearField = !nested && f.use !== "PORTFOLIO" && matches.length > 1;
+        const question = clearField ? `Remove ${f.label} and its ${matches.length-1} previous upload(s) from your profile?` : `Remove ${asset.originalName} from your profile?`;
+        if(window.confirm(question)) void removeFile(asset, clearField);
+      }}
       onChange={next=>{
         setFailure("");
         if(stageFile){stageFile(name,next);return;}
@@ -190,19 +212,23 @@ export function ProfileInput({
           : f.kind === "boolean"
             ? ["Yes", "No"]
             : f.options!;
+    const businessChoices = f.key === "specializations" && (profile.role === "DEALER" || profile.role === "BUILDER")
+      ? businessSpecialisationChoices(profile.role, Array.isArray(v) ? v.map(String) : []) : undefined;
+    const visibleOptions = businessChoices?.map(choice => choice.value) ?? options;
     const choiceLabel = (o: string) =>
-      f.kind.includes("language") ? (languageName.of(o) ?? o) : o;
+      businessChoices?.find(choice => choice.value === o)?.label ?? (f.kind.includes("language") ? (languageName.of(o) ?? o) : o);
     const multi = f.kind === "many" || f.kind === "languages";
     const ids = Array.isArray(v) ? v.map(String) : [];
     input = multi ? (
       <div className={styles.chips}>
-        {options.map((o) => (
+        {visibleOptions.map((o) => (
           <MuiButton
             type="button"
             aria-pressed={ids.includes(o)}
             key={o}
             onClick={() =>
-              set(ids.includes(o) ? ids.filter((i) => i !== o) : [...ids, o])
+              set(ids.includes(o) ? ids.filter(i => businessChoices && (profile.role === "DEALER" || profile.role === "BUILDER")
+                ? businessSpecialisationLabel(profile.role, i) !== choiceLabel(o) : i !== o) : [...ids, o])
             }
           >
             {choiceLabel(o)}

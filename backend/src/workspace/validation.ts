@@ -1,4 +1,4 @@
-import {appliesToProperty} from "@the-property-pillar/contracts";
+import {appliesToProperty,propertyFieldApplies,loanEnquiryTypes,activeLoanEnquiryTypes,isCalendarDate} from "@the-property-pillar/contracts";
 import {quoteTotals,type QuoteInput} from "../materials/quotation.js";
 import {z} from "zod";
 import {materialAvailability, AREA_UNITS, constructionStatuses, propertyGalleryLimit, propertyGalleryUrls, propertyTypeKey, propertyTypesByCategory} from "@the-property-pillar/contracts";
@@ -12,7 +12,7 @@ const currency = listingCurrency;
 const areaUnit = z.enum(AREA_UNITS);
 
 export function jobAcceptsApplications(data: Record<string, unknown>) {
-  return typeof data.applicationDeadline !== "string" || data.applicationDeadline >= new Date().toISOString().slice(0, 10);
+  return data.applicationDeadline==null || isCalendarDate(data.applicationDeadline)&&data.applicationDeadline >= new Date().toISOString().slice(0, 10);
 }
 const acceptedConsent = z.boolean({required_error: "Confirm the consent checkbox."})
   .refine((value) => value, "Confirm the consent checkbox.");
@@ -33,7 +33,7 @@ const propertyReady = z
     listingIntent: z.enum(["SALE", "RENT","LEASE"]),
     propertyCategory: requiredText(80),
     propertyType: requiredText(80),
-    price: positive.max(1_000_000_000_000_000).optional(),
+    price: nonNegative.max(1_000_000_000_000_000).optional(),
     currency: listingCurrency,
     areaValue: positive.max(1_000_000_000),
     areaUnit,
@@ -74,8 +74,8 @@ const propertySubmissionReady = propertyReady.superRefine((value, context) => {
   const otherCategory = Object.entries(propertyTypesByCategory).some(([category, types]) =>
     category !== propertyCategory && types.some((type) => propertyTypeKey(type) === key));
   if (otherCategory) context.addIssue({code: "custom", path: ["propertyType"], message: "Choose a property type for the selected category."});
-  if (propertyCategory === "RESIDENTIAL" && bedrooms === undefined) {
-    context.addIssue({code: "custom", path: ["bedrooms"], message: "Enter the number of bedrooms. Use 0 for a studio."});
+  if (propertyCategory === "RESIDENTIAL" && propertyFieldApplies("bedrooms",value)&&bedrooms === undefined) {
+    context.addIssue({code: "custom", path: ["bedrooms"], message: "Enter the number of bedrooms. A zero value does not set the property type to Studio Apartment."});
   }
   if ((value.listingKind === "Project" || propertyCategory !== "PLOT_LAND") && !constructionStatus) {
     context.addIssue({code: "custom", path: ["constructionStatus"], message: "Select a construction status."});
@@ -310,7 +310,7 @@ const submissionSchemas: Partial<Record<CollectionKey, z.ZodTypeAny>> = {
     consentAccepted: acceptedConsent,
   }).passthrough(),
   loanInquiries: z.object({
-    loanType: z.enum(["HOME_LOAN", "PLOT_LOAN", "CONSTRUCTION_LOAN", "BALANCE_TRANSFER"], {required_error: "Select the loan type."}),
+    loanType: z.enum(loanEnquiryTypes, {required_error: "Select the loan type."}),
     city: z.string({required_error: "Enter the property city."}).trim().min(1, "Enter the property city.").max(120),
     loanAmount: z.number({required_error: "Enter the loan amount."}).positive("Enter a loan amount greater than zero."),
     propertyValue: positive.optional(),
@@ -329,8 +329,11 @@ const submissionSchemas: Partial<Record<CollectionKey, z.ZodTypeAny>> = {
   }).passthrough()
 };
 
-export function validateNewSubmission(key: CollectionKey, data: Record<string, unknown>) {
+export function validateNewSubmission(key: CollectionKey, data: Record<string, unknown>, previous?: Record<string, unknown>) {
   submissionSchemas[key]?.parse(data);
+  if (key === "loanInquiries" && !activeLoanEnquiryTypes.some(type => type === data.loanType) && previous?.loanType !== data.loanType) {
+    throw new z.ZodError([{code: "custom", path: ["loanType"], message: "Only home loan enquiries are currently supported. Other finance products are not available."}]);
+  }
 }
 
 const consistencySchemas: Partial<Record<CollectionKey, z.ZodTypeAny>> = {
@@ -364,7 +367,8 @@ const consistencySchemas: Partial<Record<CollectionKey, z.ZodTypeAny>> = {
 };
 
 export function validateCollectionConsistency(key: CollectionKey, data: Record<string, unknown>) {
-  if (key === "properties" && typeof data.floorNumber === "number" && typeof data.totalFloors === "number" && data.floorNumber > data.totalFloors) {
+  if(key==="properties"&&appliesToProperty("sharedLiving",data)&&data.offeringScope==="Bed or room"&&data.listingIntent==="SALE")throw new z.ZodError([{code:"custom",path:["offeringScope"],message:"Select Rent or Lease for a bed/room, or Entire property for the sale of an operating property."}]);
+  if (key === "properties" && propertyFieldApplies("floorNumber",data)&&typeof data.floorNumber === "number" && typeof data.totalFloors === "number" && data.floorNumber > data.totalFloors) {
     throw new z.ZodError([{code: "custom", path: ["floorNumber"], message: "Property floor must be within the total floors in this building."}]);
   }
   if (key === "properties" && data.propertyType === "OTHER") otherPropertyType.parse(data);

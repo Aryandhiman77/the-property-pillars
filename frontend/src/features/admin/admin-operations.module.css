@@ -224,3 +224,5 @@
   .filters { grid-template-columns: 1fr; }
   .searchField { grid-column: auto; }
 }
+
+@container(max-width:675px){.queueWrap{overflow-x:auto}.queue{display:table;min-width:720px}.queue tbody{display:table-row-group}.queue thead{display:table-header-group;position:static;width:auto;height:auto;overflow:visible;clip-path:none}.queueRow{display:table-row}.queue td{display:table-cell;padding:14px 16px;border-bottom:1px solid var(--dashboard-line)}.queue td::before{display:none}.queue td:last-child{display:table-cell}}

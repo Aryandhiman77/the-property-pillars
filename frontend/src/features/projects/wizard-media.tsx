@@ -1,16 +1,14 @@
 "use client";
 import {
-  ImagePlus,
   FileText,
   ShieldCheck,
-  ArrowUp,
-  ArrowDown,
 } from "lucide-react";
 import Button from "@mui/material/Button";
 import { ImageUpload } from "@/features/dashboard/image-upload";
+import {FileDropzone} from "@/components/ui/file-dropzone";
+import {ProjectPhotos} from "./project-photos";
 import type { MediaDrafts } from "@/features/dashboard/media-drafts";
 import { MasterSelect, type Option } from "@/features/profiles/controls";
-import { MaterialInput } from "@/components/ui/material-fields";
 import { requestId } from "@/lib/request-id";
 import { sections } from "./editor-fields";
 import { MoreDetails, WizardField } from "./wizard-fields";
@@ -26,13 +24,16 @@ export type AssetDraft = {
   pdf?: File;
   savedId?: string;
 };
-export type Assets = { documents: Data[]; plans: Data[] };
+export type Assets = { documents: Data[]; plans: Data[];imageLimit?:number;pdfLimit?:number };
+type RemoveAsset = (kind: AssetDraft["kind"], row: Data) => void;
 export function CertificateUpload({
+  removeAsset,
   assets,
   pending,
   update,
   busy,
 }: {
+  removeAsset: RemoveAsset;
   assets: Assets;
   pending: AssetDraft[];
   update: (rows: AssetDraft[]) => void;
@@ -41,11 +42,10 @@ export function CertificateUpload({
   return (
     <section className={styles.card}>
       <h3>
-        <ShieldCheck size={18} /> Registration certificate
+        <ShieldCheck size={18} /> Registration certificate (optional)
       </h3>
       <p className={styles.hint}>
-        Upload the project RERA certificate for admin review. This document
-        stays private; uploading it does not verify the project.
+        You can attach a private copy of the project RERA certificate.
       </p>
       <AssetPicker
         category="RERA certificate"
@@ -54,12 +54,14 @@ export function CertificateUpload({
         busy={busy}
       />
       <AssetList
+        onRemove={row => removeAsset("documents", row)} disabled={busy}
         rows={assets.documents.filter((r) => r.category === "RERA certificate")}
       />
     </section>
   );
 }
 export function ProjectMedia({
+  removeAsset,
   media,
   setMedia,
   amenities,
@@ -75,6 +77,7 @@ export function ProjectMedia({
   remember,
   busy,
 }: {
+  removeAsset: RemoveAsset;
   media: RecordDraft[];
   setMedia: (r: RecordDraft[]) => void;
   amenities: RecordDraft[];
@@ -90,143 +93,9 @@ export function ProjectMedia({
   remember: (o: Option) => void;
   busy: boolean;
 }) {
-  const visible = media.filter((r) => !r.removed);
-  function changeImage(row: RecordDraft, key: string, value: unknown) {
-    setMedia(
-      media.map((r) =>
-        r.clientId === row.clientId
-          ? { ...r, [key]: value }
-          : key === "category" && value === "Cover" && r.category === "Cover"
-            ? { ...r, category: "Other" }
-            : r,
-      ),
-    );
-  }
   return (
     <div className={styles.stack}>
-      <section className={styles.card} data-field="media">
-        <h2>
-          <ImagePlus size={20} /> Project photos
-        </h2>
-        <p className={styles.hint}>
-          Choose a cover and classify every image accurately. Photos upload when
-          you save this step.
-        </p>
-        <ImageUpload
-          label="Project photos"
-          value={visible.map((r) => str(r.url)).join(", ")}
-          maxFiles={30}
-          purpose="builderProjects:mediaUrls"
-          drafts={drafts}
-          disabled={busy}
-          onChange={(value) => {
-            const urls = value ? value.split(", ") : [];
-            const removed = media
-              .filter((r) => !urls.includes(str(r.url)))
-              .map((r) => ({ ...r, removed: true }));
-            setMedia([
-              ...urls.map((url, i) => ({
-                ...(media.find((r) => r.url === url) ?? {
-                  clientId: requestId(),
-                  category: "Other",
-                  classification: "",
-                }),
-                url,
-                removed: false,
-                sortOrder: i,
-              })),
-              ...removed,
-            ]);
-          }}
-          renderImageField={(url, index) => {
-            const row = visible.find((r) => r.url === url)!;
-            const props = {
-              values: row,
-              change: (key: string, value: unknown) =>
-                changeImage(row, key, value),
-            };
-            return (
-              <div className={styles.imageDetails}>
-                <WizardField
-                  {...props}
-                  name="category"
-                  label="Image category"
-                  required
-                  options={
-                    sections.media.find((f) => f.key === "category")!.options
-                  }
-                />
-                <WizardField
-                  {...props}
-                  name="classification"
-                  label="Image classification"
-                  required
-                  options={
-                    sections.media.find((f) => f.key === "classification")!
-                      .options
-                  }
-                />
-                <Button
-                  type="button"
-                  size="small"
-                  disabled={row.category === "Cover" || busy}
-                  onClick={() => changeImage(row, "category", "Cover")}
-                >
-                  {row.category === "Cover" ? "Cover image" : "Set as cover"}
-                </Button>
-                <div className={styles.inline}>
-                  <Button
-                    type="button"
-                    aria-label={`Move image ${index + 1} earlier`}
-                    disabled={!index || busy}
-                    onClick={() => reorder(-1)}
-                  >
-                    <ArrowUp size={15} />
-                  </Button>
-                  <Button
-                    type="button"
-                    aria-label={`Move image ${index + 1} later`}
-                    disabled={index === visible.length - 1 || busy}
-                    onClick={() => reorder(1)}
-                  >
-                    <ArrowDown size={15} />
-                  </Button>
-                </div>
-                <MoreDetails title="Caption and accessibility">
-                  <WizardField
-                    {...props}
-                    name="caption"
-                    label="Caption"
-                    placeholder="Describe this image"
-                  />
-                  <WizardField
-                    {...props}
-                    name="alt"
-                    label="Alternative text"
-                    placeholder="Explain what the image shows"
-                  />
-                </MoreDetails>
-              </div>
-            );
-            function reorder(offset: number) {
-              const ordered = [...visible];
-              [ordered[index], ordered[index + offset]] = [
-                ordered[index + offset],
-                ordered[index],
-              ];
-              setMedia([
-                ...ordered.map((r, i) => ({ ...r, sortOrder: i })),
-                ...media.filter((r) => r.removed),
-              ]);
-            }
-          }}
-        />
-        {errors.media && (
-          <p className={styles.error} role="alert">
-            {errors.media}
-          </p>
-        )}
-      </section>
+      <ProjectPhotos media={media} setMedia={setMedia} drafts={drafts} busy={busy} error={errors.media} imageLimit={assets.imageLimit}/>
       <section className={styles.card}>
         <h2>Amenities</h2>
         <p className={styles.hint}>
@@ -235,6 +104,7 @@ export function ProjectMedia({
         </p>
         <MasterSelect
           kind="AMENITY"
+          loadAll
           label="Add amenities"
           multiple
           value={amenities.filter((r) => !r.removed).map((r) => r.masterId)}
@@ -293,12 +163,12 @@ export function ProjectMedia({
           </p>
         )}
       </section>
-      <MoreDetails title="Brochures, plans and videos (optional)">
+      <MoreDetails title="Brochures and plans (optional)">
         <div className={styles.wide}>
           <p className={styles.hint}>
-            You can add these now or later in advanced project management.
+            You can add these now or return to this step later.
           </p>
-          {(
+          <div className={styles.documentGrid}>{(
             [
               "Brochure",
               "Price list",
@@ -312,9 +182,11 @@ export function ProjectMedia({
               pending={pending}
               update={setPending}
               busy={busy}
+              imageLimit={assets.imageLimit}
             />
-          ))}
+          ))}</div>
           <AssetList
+            onRemove={row => removeAsset(assets.plans.includes(row) ? "plans" : "documents", row)} disabled={busy}
             rows={[
               ...assets.documents.filter(
                 (r) => r.category !== "RERA certificate",
@@ -322,25 +194,6 @@ export function ProjectMedia({
               ...assets.plans,
             ]}
           />
-          <Button
-            type="button"
-            disabled={busy}
-            startIcon={<ImagePlus size={16} />}
-            onClick={() =>
-              setVideos([
-                ...videos,
-                {
-                  clientId: requestId(),
-                  title: "",
-                  kind: "Project walkthrough",
-                  url: "",
-                  sortOrder: videos.length,
-                },
-              ])
-            }
-          >
-            Add project video
-          </Button>
           {videos
             .filter((r) => !r.removed)
             .map((row) => (
@@ -428,99 +281,22 @@ export function ProjectMedia({
     </div>
   );
 }
-function AssetPicker({
-  category,
-  pending,
-  update,
-  busy,
-}: {
-  category: string;
-  pending: AssetDraft[];
-  update: (rows: AssetDraft[]) => void;
-  busy: boolean;
-}) {
-  const plan = category === "Unit Floor Plan" || category === "Master Plan";
-  const item = pending.find(
-    (r) =>
-      !r.savedId &&
-      (r.metadata.category === category || r.metadata.planType === category),
-  );
-  return (
-    <div className={styles.assetPicker}>
-      <label>
-        <FileText size={17} /> {category}
-        <MaterialInput
-          type="file"
-          aria-label={`Upload ${category}`}
-          accept={
-            plan
-              ? "application/pdf,image/jpeg,image/png,image/webp"
-              : "application/pdf"
-          }
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const next: AssetDraft = {
-              clientId: requestId(),
-              kind: plan ? "plans" : "documents",
-              metadata: plan
-                ? { title: category, planType: category }
-                : {
-                    title: category,
-                    category,
-                    visibility:
-                      category === "RERA certificate" ? "PRIVATE" : "PUBLIC",
-                    ...(category === "Price list" ? { current: true } : {}),
-                  },
-              ...(plan
-                ? file.type === "application/pdf"
-                  ? { pdf: file }
-                  : { image: file }
-                : { file }),
-            };
-            update([...pending.filter((r) => r !== item), next]);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {item && (
-        <>
-          <small>
-            {(item.file ?? item.image ?? item.pdf)?.name} · Ready to upload on
-            save
-          </small>
-          {category === "Price list" && (
-            <WizardField
-              name="documentDate"
-              label="Price list date"
-              required
-              type="date"
-              values={item.metadata}
-              change={(key, value) =>
-                update(
-                  pending.map((r) =>
-                    r.clientId === item.clientId
-                      ? { ...r, metadata: { ...r.metadata, [key]: value } }
-                      : r,
-                  ),
-                )
-              }
-            />
-          )}
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => update(pending.filter((r) => r !== item))}
-          >
-            Remove selected file
-          </Button>
-        </>
-      )}
-    </div>
-  );
+function AssetPicker({category,pending,update,busy,imageLimit}:{category:string;pending:AssetDraft[];update:(rows:AssetDraft[])=>void;busy:boolean;imageLimit?:number}) {
+  const plan=category==="Unit Floor Plan"||category==="Master Plan";
+  const item=pending.find(row=>!row.savedId&&(row.metadata.category===category||row.metadata.planType===category));
+  function select(file:File){
+    const next:AssetDraft={clientId:requestId(),kind:plan?"plans":"documents",metadata:plan?{title:category,planType:category}:{title:category,category,visibility:category==="RERA certificate"?"PRIVATE":"PUBLIC",...(category==="Price list"?{current:true}:{})},...(plan?(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")?{pdf:file}:{image:file}):{file})};
+    update([...pending.filter(row=>row!==item),next]);
+  }
+  return <div className={styles.assetPicker}>
+    <FileDropzone label={category} accept={plan?".pdf,application/pdf,image/jpeg,image/png,image/webp":".pdf,application/pdf"} file={item?.file??item?.pdf??item?.image} disabled={busy} maxBytes={file=>file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")?10485760:imageLimit} onChange={select}/>
+    {item&&<>
+      {category==="Price list"&&<WizardField name="documentDate" label="Price list date" required type="date" values={item.metadata} change={(key,value)=>update(pending.map(row=>row.clientId===item.clientId?{...row,metadata:{...row.metadata,[key]:value}}:row))}/>}
+      <Button type="button" disabled={busy} onClick={()=>update(pending.filter(row=>row!==item))}>Remove selected file</Button>
+    </>}
+  </div>;
 }
-export function AssetList({ rows }: { rows: Data[] }) {
+export function AssetList({ rows, onRemove, disabled }: { rows: Data[]; onRemove?: (row: Data) => void; disabled?: boolean }) {
   if (!rows.length) return null;
   return (
     <ul className={styles.assetList}>
@@ -539,6 +315,7 @@ export function AssetList({ rows }: { rows: Data[] }) {
               ? "Private · admin review"
               : "Uploaded"}
           </small>
+          {onRemove && <Button type="button" disabled={disabled} aria-label={"Remove " + str(row.title)} onClick={() => onRemove(row)}>Remove</Button>}
         </li>
       ))}
     </ul>

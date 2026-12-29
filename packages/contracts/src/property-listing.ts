@@ -1,3 +1,4 @@
+import {propertyFieldApplies,propertyFamily} from "./property-fields.ts";
 export function propertyRequiredFields(data: Record<string, unknown>) {
   const required = [
     "listingIntent",
@@ -15,7 +16,7 @@ export function propertyRequiredFields(data: Record<string, unknown>) {
   if (data.priceMode === "RANGE") required.push("maxPrice");
   if (data.listingIntent === "RENT" || data.listingIntent === "LEASE")
     required.push("priceFrequency");
-  if (data.propertyCategory === "RESIDENTIAL") required.push("bedrooms");
+  if (data.propertyCategory === "RESIDENTIAL"&&propertyFieldApplies("bedrooms",data)) required.push("bedrooms");
   if (data.listingKind === "Project" || (data.propertyCategory && data.propertyCategory !== "PLOT_LAND"))
     required.push("constructionStatus");
   if (data.constructionStatus === "UNDER_CONSTRUCTION")
@@ -37,7 +38,7 @@ export function propertyCompletion(title: string, description: string | null, da
     if (key === "mediaUrls")
       return !((Array.isArray(value) && value.length) || data.videoUrl);
     if (["price", "areaValue", "maxPrice", "openParkingArea", "coveredParkingArea"].includes(key))
-      return !(Number(value) > 0);
+      return !((typeof value==="number"||typeof value==="string"&&value.trim()!=="")&&Number.isFinite(Number(value))&&Number(value)>0);
     return value == null || value === false || String(value).trim() === "";
   });
   if (title.trim().length < 2) missing.push("title");
@@ -149,7 +150,7 @@ export const propertySpecificationFields: Record<
     "Exterior / building",
     "Loading access",
     "Yes|No",
-    "commercial",
+    "business",
   ],
   permittedUse: ["Basic details", "Permitted use", "text", "commercial"],
   truckAccess: ["Exterior / building", "Truck access", "Yes|No", "industrial"],
@@ -177,7 +178,28 @@ export const propertySpecificationFields: Record<
   lockIn: ["Pricing", "Lock-in period (months)", "integer", "rent"],
   negotiable: ["Pricing", "Negotiable", "Yes|No"],
   saleType: ["Basic details", "Sale type", "New sale|Resale", "SALE"],
+  configuration: ["Area & layout", "BHK / configuration", "text", "residential"],
+  entranceWidth: ["Exterior / building", "Entrance width (metres)", "number", "commercial"],
+  powerSupply: ["Exterior / building", "Power supply", "text", "commercial"],
+  seatingCapacity: ["Area & layout", "Seating capacity", "integer", "seating"],
+  storageCapacity: ["Area & layout", "Storage capacity (include unit)", "text", "industrial"],
+  availableFacilities: ["Amenities", "Available facilities", "text", "industrial"],
+  ownershipDetails: ["Basic details", "Ownership / tenure details", "text", "land"],
+  approvalInformation: ["Basic details", "Relevant approval information", "text", "land"],
+  availableUtilities: ["Amenities", "Available utilities", "text", "land"],
+  availableBeds: ["Area & layout", "Available beds", "integer", "sharedRental"],
+  foodAvailability: ["Amenities", "Food availability", "Included|Available separately|Not available", "sharedRental"],
+  electricityCharges: ["Pricing", "Electricity charges", "text", "sharedRental"],
+  wifi: ["Amenities", "Wi-Fi", "Included|Available separately|Not available", "sharedRental"],
+  laundry: ["Amenities", "Laundry", "Included|Available separately|Not available", "sharedRental"],
+  housekeeping: ["Amenities", "Housekeeping", "Included|Available separately|Not available", "sharedRental"],
+  attachedBathroom: ["Area & layout", "Attached bathroom", "Yes|No", "sharedRental"],
+  moveInDate: ["Basic details", "Move-in date", "date", "sharedRental"],
   occupancy: ["Basic details", "Occupancy", "Vacant|Owner occupied|Tenanted"],
+  offeringScope: ["Basic details", "Offering", "Entire property|Bed or room", "sharedLiving"],
+  rentalUnit: ["Pricing", "Rental pricing basis", "Per Bed|Per Room", "sharedAccommodation"],
+  roomSharing: ["Area & layout", "Room type", "Private Room|Shared Room", "sharedAccommodation"],
+  occupancyCapacity: ["Area & layout", "Occupancy capacity", "Single Occupancy|Double Occupancy|Multiple Occupancy", "sharedAccommodation"],
   possessionDate: ["Basic details", "Possession date", "date"],
   availability: [
     "Basic details",
@@ -270,9 +292,12 @@ export const propertySpecificationFields: Record<
 export function appliesToProperty(
   rule: string | undefined,
   data: Record<string, unknown>,
-) {
+):boolean {
   const type = String(data.propertyType ?? "").toUpperCase();
   switch (rule) {
+    case "sharedRental": return appliesToProperty("sharedLiving",data)&&["RENT","LEASE"].includes(String(data.listingIntent))&&data.offeringScope!=="Entire property";
+    case "sharedLiving": return data.propertyCategory==="PG_SHARED"||["PAYING_GUEST","CO_LIVING","PRIVATE_ROOM","SHARED_ROOM","STUDENT_HOUSING"].includes(type);
+    case "sharedAccommodation": return appliesToProperty("sharedLiving",data)&&["RENT","LEASE"].includes(String(data.listingIntent))&&data.offeringScope==="Bed or room";
     case "upcomingProject": return data.listingKind === "Project" && data.constructionStatus === "NEW_LAUNCH";
     case "basement": return data.propertyCategory !== "PLOT_LAND" && data.hasBasement === "Yes";
     case "openParking": return ["OPEN_PARKING", "OPEN_AND_COVERED"].includes(String(data.parking));
@@ -280,19 +305,21 @@ export function appliesToProperty(
     case "rera":
       return data.reraApplicable === "YES" && data.countryCode === "IN";
     case "residential":
-      return data.propertyCategory === "RESIDENTIAL";
+      return propertyFamily(data) === "residential";
     case "commercial":
-      return data.propertyCategory === "COMMERCIAL";
+      return propertyFamily(data) === "commercial";
+    case "business": return ["commercial","industrial"].includes(propertyFamily(data));
+    case "seating": return ["OFFICE","BUSINESS_CENTER","CO_WORKING","RESTAURANT_SPACE","HOTEL"].includes(type);
     case "building":
-      return data.propertyCategory !== "PLOT_LAND";
+      return propertyFamily(data) !== "land";
     case "land":
-      return data.propertyCategory === "PLOT_LAND";
+      return propertyFamily(data) === "land";
     case "office":
       return ["OFFICE", "BUSINESS_CENTER", "CO_WORKING"].includes(type);
     case "shop":
       return ["SHOP", "SHOWROOM"].includes(type);
     case "industrial":
-      return ["WAREHOUSE", "INDUSTRIAL", "FACTORY", "INDUSTRIAL_SHED"].includes(
+      return ["WAREHOUSE", "GODOWN", "INDUSTRIAL", "FACTORY", "INDUSTRIAL_SHED", "MANUFACTURING_UNIT", "LOGISTICS_FACILITY", "OTHER_INDUSTRIAL_PROPERTY"].includes(
         type,
       );
     case "house":

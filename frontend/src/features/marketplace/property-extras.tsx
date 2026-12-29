@@ -24,6 +24,13 @@ const amenityIcons = {
   PET_FRIENDLY: PawPrint, PET_AREA: PawPrint, OTHER: Package,
 } satisfies Record<keyof typeof propertyAmenities, typeof Package>;
 const catalogs = {furnishings: propertyFurnishingItems, delivery: instantDeliveryProviders, amenities: propertyAmenities};
+
+export function AmenityIcon({code,name}:{code?:string;name?:string}){
+  const key=(code??"").toUpperCase().replace(/[\s-]+/g,"_");
+  const matching=Object.entries(propertyAmenities).find(([,label])=>label.toLowerCase()===name?.toLowerCase())?.[0];
+  const Icon=amenityIcons[(key in amenityIcons?key:matching) as keyof typeof amenityIcons]??Package;
+  return <Icon size={18} aria-hidden="true" style={{flex:"none"}}/>;
+}
 type OptionType = keyof typeof catalogs;
 
 function Options({type, values, other, options = Object.entries(catalogs[type]), onChange, counts}: {

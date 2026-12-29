@@ -1,5 +1,5 @@
-import {LoadingRows} from "@/components/ui/loading-skeleton";
+import {PageContentSkeleton} from "@/components/ui/page-skeleton";
 
 export default function LoadingPage() {
-  return <main className="market-width" aria-busy="true"><LoadingRows label="Loading page content" count={6}/></main>;
+  return <PageContentSkeleton/>;
 }

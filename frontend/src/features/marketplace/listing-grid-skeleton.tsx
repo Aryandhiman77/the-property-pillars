@@ -2,24 +2,12 @@
 
 import {useTranslations} from "next-intl";
 import type {DirectoryKey} from "@/config/marketplace";
-import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
-import styles from "./directory.module.css";
-import {SkilledWorkerCardSkeleton} from "./worker-card";
+import {ContentCardSkeletons,type CardSkeletonKind,type SkeletonLayout} from "@/components/ui/content-skeleton";
+import {useListingSearch} from "./use-listing-search";
 
-export function ListingGridSkeleton({kind, count = 6, row = false}: {kind: DirectoryKey; count?: number; row?: boolean}) {
+export function ListingGridSkeleton({kind, count = 6, row,layout}: {kind: DirectoryKey; count?: number; row?: boolean;layout?:SkeletonLayout}) {
   const t = useTranslations("Site");
-  const hasPhoto = kind !== "jobs" && kind !== "workers";
-  if(kind==="workers")return <SkeletonStatus label={t("loadingListings")} className={row?styles.resultsList:styles.grid}>{Array.from({length:count},(_,index)=><SkilledWorkerCardSkeleton key={index}/>)}</SkeletonStatus>;
-  return <SkeletonStatus label={t("loadingListings")} className={row ? styles.resultsList : styles.grid}>
-    {Array.from({length: count}, (_, index) => <div className={`${styles.skeletonCard} ${row ? styles.rowCard : ""}`} key={index} aria-hidden="true">
-      {hasPhoto && <Skeleton className={styles.skeletonPhoto} />}
-      <div className={styles.skeletonBody}>
-        <Skeleton className={styles.skeletonTag} />
-        <Skeleton className={styles.skeletonTitle} />
-        <Skeleton className={styles.skeletonShort} />
-        <Skeleton />
-        <Skeleton className={styles.skeletonShort} />
-      </div>
-    </div>)}
-  </SkeletonStatus>;
+  const query=useListingSearch();
+  const kinds:Record<DirectoryKey,CardSkeletonKind>={properties:"property",dealers:"dealer",materials:"material",professionals:"professional",workers:"worker",jobs:"job",projects:"project"};
+  return <ContentCardSkeletons kind={kinds[kind]} count={count} label={t("loadingListings")} layout={layout||(row===undefined?(query.get("view")==="list"?"list":query.get("view")==="grid"?"grid":"auto"):row?"list":"grid")}/>;
 }

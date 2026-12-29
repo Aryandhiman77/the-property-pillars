@@ -17,4 +17,5 @@ const labels:Record<AppLocale,readonly string[]>={
  ja:['不動産','不動産業者','建設業者','作業員','専門家','求職者','建築資材','住宅ローン','プロジェクト','売買物件','賃貸物件'],
  ar:['العقارات','الوسطاء','المطورون','العمال','المهنيون','الباحثون عن عمل','مواد البناء','قروض الإسكان','المشروعات','عقارات للبيع','عقارات للإيجار'],
 };
-export const marketplaceTabLabels=(locale:AppLocale)=>labels[locale];
+const findJobsLabels:Record<AppLocale,string>={en:"Find Jobs",hi:"नौकरियाँ खोजें",pa:"ਨੌਕਰੀਆਂ ਲੱਭੋ",gu:"નોકરીઓ શોધો",mr:"नोकऱ्या शोधा",bn:"চাকরি খুঁজুন",ta:"வேலைகளைத் தேடுங்கள்",te:"ఉద్యోగాలు వెతకండి",kn:"ಉದ್ಯೋಗಗಳನ್ನು ಹುಡುಕಿ",es:"Buscar empleo",fr:"Trouver un emploi",de:"Jobs finden",pt:"Encontrar emprego",zh:"查找工作",ja:"仕事を探す",ar:"ابحث عن وظائف"};
+export const marketplaceTabLabels=(locale:AppLocale)=>labels[locale].map((label,index)=>index===5?findJobsLabels[locale]:label);

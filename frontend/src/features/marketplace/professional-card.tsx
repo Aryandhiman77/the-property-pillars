@@ -7,6 +7,7 @@ import { localePrefix } from "@the-property-pillar/contracts";
 import { imageSource } from "@/lib/image-source";
 import type { Listing } from "./directory";
 import { PropertyContact } from "./property-contact";
+import {CatalogueLabel} from "./catalogue-label";
 import css from "./professional-card.module.css";
 
 const text = (value: unknown) =>
@@ -91,7 +92,7 @@ export const ProfessionalCard = memo(function ProfessionalCard({
                 : "gold"
           }
         >
-          {category}
+          <CatalogueLabel kind="PROFESSIONAL_CATEGORY" value={category}/>
         </span>
       </div>
       <header className={css.identity}>
@@ -117,7 +118,7 @@ export const ProfessionalCard = memo(function ProfessionalCard({
               {years > 0 ? "+" : ""} {years === 1 ? "Yr" : "Yrs"} Exp
             </span>
           )}
-          {rera && <span>RERA Registered ({rera})</span>}
+          {rera && <span>RERA number provided ({rera})</span>}
         </p>
       )}
       <p className={css.about}>{about}</p>

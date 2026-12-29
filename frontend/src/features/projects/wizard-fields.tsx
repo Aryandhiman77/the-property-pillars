@@ -1,6 +1,6 @@
 "use client";
 import { useId, type ReactNode } from "react";
-import type { MasterKind } from "@the-property-pillar/contracts";
+import {projectDevelopmentLabel,type MasterKind} from "@the-property-pillar/contracts";
 import {
   MaterialInput,
   MaterialSelect,
@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/material-fields";
 import { MasterSelect, type Option } from "@/features/profiles/controls";
 import { FieldHelp } from "@/components/ui/field-help";
+import {projectFieldHelp} from "@/features/marketplace/form-field-guidance";
 import {
   LocationCurrency,
   useLocationCurrency,
@@ -40,7 +41,7 @@ export function WizardField({
   change,
   errors = {},
   required,
-  help,
+  help = projectFieldHelp[name],
   placeholder,
   type = "text",
   options,
@@ -96,7 +97,7 @@ export function WizardField({
           <option value="">Choose {label.toLowerCase()}</option>
           {options.map((o) => (
             <option key={o} value={o}>
-              {o.replaceAll("_", " ")}
+              {name==="category"?projectDevelopmentLabel(o):o.replaceAll("_", " ")}
             </option>
           ))}
         </MaterialSelect>
@@ -110,7 +111,7 @@ export function WizardField({
         />
       ) : type==="number"&&["startingPrice","maximumPrice","price","premium","discount"].includes(name) ? (
         <PriceAmountInput {...attr} label={label} value={values[name]} currency={str(values.currency)||"INR"} placeholder="e.g. 1.5"
-          onChange={value=>change(name,value===""?null:Number(value))} hint/>
+          onChange={value=>change(name,value===""?null:Number(value))} onCurrencyChange={value=>change("currency",value)} hint/>
       ) : (
         <MaterialInput
           {...attr}
@@ -139,6 +140,14 @@ export function WizardField({
       )}
     </div>
   );
+}
+export function ProjectAreaField({values,change,errors={},known,remember}:Pick<FieldProps,"values"|"change"|"errors"|"known"|"remember">){
+  const id=useId();
+  return <div className={styles.field} data-field="projectArea"><label htmlFor={id}>Total project area <small>(optional)</small> <FieldHelp label="Total project area">Enter the total site area and select the unit used for that measurement.</FieldHelp></label>
+    <div className={styles.areaControl}><MaterialInput id={id} type="number" min={0} step="any" value={str(values.projectArea)} placeholder="e.g. 5" aria-invalid={!!errors.projectArea} aria-describedby={errors.projectArea||errors.areaUnitId?id+"-error":undefined} onChange={event=>change("projectArea",event.target.value===""?null:Number(event.target.value))}/>
+      <MasterSelect kind="AREA_UNIT" label="Project area unit" errorId={errors.areaUnitId?id+"-error":undefined} value={values.areaUnitId} selected={known} onChange={(value,option)=>{if(option)remember?.(option);change("areaUnitId",value);}}/></div>
+    {(errors.projectArea||errors.areaUnitId)&&<small id={id+"-error"} role="alert" className={styles.error}>{errors.projectArea||errors.areaUnitId}</small>}
+  </div>;
 }
 export function MoreDetails({
   children,

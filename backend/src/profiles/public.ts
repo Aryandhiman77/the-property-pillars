@@ -1,4 +1,5 @@
 import { prisma } from "../database/prisma.js";
+import {businessSpecialisationLabels} from "@the-property-pillar/contracts";
 import type { UserRole } from "@prisma/client";
 import {advertiserRatings} from '../workspace/advertiser-ratings.js';
 const publicRoles: Record<string, UserRole> = {
@@ -94,7 +95,7 @@ export async function publicBusinessProfiles(
           yearsExperience: true,
         },
       },
-      workerProfile: { select: { yearsExperience: true,whatsapp:true,latitude:true,longitude:true,localityText:true,travel:true,availability:true,availableFrom:true } },
+      workerProfile: { select: { yearsExperience: true,whatsapp:true,latitude:true,longitude:true,localityText:true,travel:true,availability:true,availabilityPreference:true,availableFrom:true } },
       vendorProfile: {
         select: { businessName: true, about: true, website: true },
       },
@@ -107,7 +108,7 @@ export async function publicBusinessProfiles(
     result.set(r.userId, {
       hasPhone:Boolean(r.user.phone),
       verified:r.verification==='VERIFIED',
-      ...(r.workerProfile?{workerAvailability:{travel:r.workerProfile.travel===true,busy:activeWorkers.has(r.userId),availability:activeWorkers.has(r.userId)?'Busy':'Available Now',availableFrom:null,rating:ratings.get(r.userId)?.rating??null,reviewCount:ratings.get(r.userId)?.reviewCount??0}}:{}),
+      ...(r.workerProfile?{workerAvailability:{travel:r.workerProfile.travel===true,busy:activeWorkers.has(r.userId)||r.workerProfile.availabilityPreference==='Busy',availability:activeWorkers.has(r.userId)?'Busy':r.workerProfile.availabilityPreference||'Available Now',availableFrom:null,rating:ratings.get(r.userId)?.rating??null,reviewCount:ratings.get(r.userId)?.reviewCount??0}}:{}),
       whatsapp:r.dealerProfile?.whatsapp||r.builderProfile?.whatsapp||null,
       name:
         r.dealerProfile?.agencyName ??
@@ -121,10 +122,8 @@ export async function publicBusinessProfiles(
         r.professionalProfile?.about ??
         (r.vendorProfile ? r.user.aboutMe ?? r.vendorProfile.about : undefined) ??
         (r.workerProfile?r.user.aboutMe:undefined)??null,
-      specializations:
-        r.dealerProfile?.specializations ??
-        r.builderProfile?.specializations ??
-        [],
+      specializations: role === "DEALER" || role === "BUILDER"
+        ? businessSpecialisationLabels(role,r.dealerProfile?.specializations ?? r.builderProfile?.specializations ?? []) : [],
       yearsExperience:
         r.dealerProfile?.yearsExperience ??
         r.professionalProfile?.yearsExperience ??

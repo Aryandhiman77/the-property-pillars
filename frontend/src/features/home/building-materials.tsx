@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {ArrowRight} from "lucide-react";
 import {useTranslations} from "next-intl";
-import {useSiteLocation} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {scopedLocationHref} from "@/features/location/discovery-location";
 import styles from "./building-materials.module.css";
 
@@ -23,7 +23,7 @@ export function BuildingMaterials({locale}: {locale: string}) {
         </div>
       </div>
       <div className={styles.photo}>
-        <Image src="/images/daylight/building-materials-still-life.webp" alt="" fill sizes="(max-width: 680px) 100vw, (max-width: 1200px) 52vw, 680px"/>
+        <Image src="/images/daylight/building-materials-still-life.webp" alt="" fill sizes="(max-width: 680px) 100vw, 75vw"/>
       </div>
     </div>
   </section>;

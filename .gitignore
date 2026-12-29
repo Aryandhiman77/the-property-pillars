@@ -42,7 +42,7 @@ uploads/
 !/backend/src/uploads/
 !/frontend/src/app/api/v1/uploads/
 
-# Local database backups (Prisma migrations and runtime catalogs are source files)
+# Private source and database backups (never include these in Git pushes)
 /backups/
 *.dump
 *.sql.gz

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import {propertyListingDefaults} from "@/config/marketplace";
-import {LoadingRows} from "@/components/ui/loading-skeleton";
+import {FormContentSkeleton} from "@/components/ui/content-skeleton";
 import { useEffect, useState } from "react";
 import { WorkspaceForm, type WorkspaceMutation } from "./workspace-form";
 import type { ComponentProps } from "react";
@@ -53,7 +53,7 @@ export function LocalListingForm({
     };
   }, [storageKey, sourceKey, props.publicTask?.initial]);
   if (!loaded || !props.publicTask)
-    return <LoadingRows label="Opening listing form" count={4} />;
+    return <FormContentSkeleton/>;
   function clear() {
     setLoaded({ files: [] });
     setRevision((n) => n + 1);

@@ -4,7 +4,6 @@ import {countryName} from "@/config/listing-geography";
 import {apiRequest} from "@/lib/api/client";
 import {useSiteLocation} from "@/features/location/site-location";
 import {usePincodeLookup} from "@/features/address/use-pincode-lookup";
-import {AddressSearch} from "@/features/profiles/editor";
 import type {Option} from "@/features/profiles/controls";
 import {MapPinInput} from "@/features/marketplace/property-map";
 import {WizardField} from "./wizard-fields";
@@ -39,8 +38,9 @@ export function ProjectLocation({values, errors, known, change, remember, apply}
   function install(selection:Selection, postal=false) {
     countryEdited.current=true;
     selection.items.forEach(remember);
-    const patch:Data={countryId:null,stateId:null,cityId:null,localityId:null};
+    const patch:Data={countryId:null,stateId:null,cityId:null,localityId:null,localityName:null};
     for(const option of selection.items)if(option.kind)patch[option.kind.toLowerCase()+"Id"]=option.id;
+    patch.localityName=selection.items.find(option=>option.kind==="LOCALITY")?.name??null;
     if(!postal)patch.address=selection.address;
     if(selection.postalCode)patch.postalCode=selection.postalCode;
     if(!postal&&selection.latitude!=null&&selection.longitude!=null){patch.latitude=selection.latitude;patch.longitude=selection.longitude;}
@@ -61,24 +61,23 @@ export function ProjectLocation({values, errors, known, change, remember, apply}
       generation.current++;setMessage("");setResolving(false);
       const next=code==="IN"?String(value).replace(/\D/g,"").slice(0,6):String(value);
       countryEdited.current=true;
-      if(code==="IN"&&next!==str(values.postalCode))apply({postalCode:next,stateId:null,cityId:null,localityId:null,latitude:null,longitude:null,mapSourceUrl:""});
+      if(code==="IN"&&next!==str(values.postalCode))apply({postalCode:next,stateId:null,cityId:null,localityId:null,localityName:null,latitude:null,longitude:null,mapSourceUrl:""});
       else change(key,next);
       setPin(next);return;
     }
     change(key,value);
+    if(["countryId","stateId","cityId"].includes(key))apply({localityName:null});
   }};
   return <>
-    <h2>Location</h2>
-    <AddressSearch context="project" onSelect={selection=>{generation.current++;setPin("");setMessage("");setResolving(false);install(selection);}}/>
     <div className={styles.grid}>
       <WizardField {...field} name="countryId" label="Country" required master="COUNTRY"/>
       <WizardField {...field} name="postalCode" label={code==="IN"?"PIN code":"Postal / ZIP code"} placeholder={code==="IN"?"e.g. 134003":"Enter postal / ZIP code"} help="For an Indian PIN code, enter all six digits to fill the country, state, city and locality automatically. Check the result and add your complete site address."/>
       {(lookup.status!=="idle"||message||resolving)&&<p className={styles.hint+" "+styles.wide} role="status">{resolving?"Filling location fields…":message||lookup.message}</p>}
       <WizardField {...field} name="stateId" label="State or region" required master="STATE" parent={str(values.countryId)} disabled={!values.countryId}/>
       <WizardField {...field} name="cityId" label="City" required master="CITY" parent={str(values.stateId)} disabled={!values.stateId}/>
-      <WizardField {...field} name="localityId" label="Locality" master="LOCALITY" parent={str(values.cityId)} disabled={!values.cityId}/>
+      <WizardField {...field} name="localityName" label="Locality" placeholder="Enter sector, neighbourhood or area" help="Type the sector, neighbourhood or area of this project directly." values={{...values,localityName:values.localityName??(values.localityId?(known.find(option=>option.id===values.localityId)?.name??(values.locality as Option|undefined)?.name):"")??""}} change={(_key,value)=>apply({localityName:value,localityId:null})}/>
       <WizardField {...field} name="address" label="Complete project address" placeholder="Building, street, sector and site address"/>
-      <div className={styles.wide}><MapPinInput value={typeof values.latitude==="number"&&typeof values.longitude==="number"?{latitude:values.latitude,longitude:values.longitude,sourceUrl:str(values.mapSourceUrl)||undefined}:null}
+      <div className={styles.wide}><MapPinInput label="Project location" compact value={typeof values.latitude==="number"&&typeof values.longitude==="number"?{latitude:values.latitude,longitude:values.longitude,sourceUrl:str(values.mapSourceUrl)||undefined}:null}
         onChange={pin=>apply({latitude:pin?.latitude??null,longitude:pin?.longitude??null,mapSourceUrl:pin?.sourceUrl??""})}/></div>
     </div>
   </>;

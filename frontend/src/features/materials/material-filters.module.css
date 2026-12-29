@@ -1,4 +1,5 @@
 .filters {padding:12px 14px;color:var(--market-ink,#172f3c);font-size:12px;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden}
+.filters>label{display:grid;gap:6px;margin-block:10px 14px;font-weight:650}.filters select{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:10px 8px;border:1px solid var(--market-line,#dbe4e4);border-radius:8px;background:var(--market-paper,#fff);color:inherit;font:inherit}.filters fieldset:disabled{opacity:.55}
 .keyword {display:grid;gap:6px;font-weight:650;margin-bottom:10px}
 .search {display:flex;align-items:center;gap:7px;min-width:0;padding:8px 9px;border:1px solid var(--market-line,#dbe4e4);border-radius:8px;background:var(--market-paper,#fff);color:var(--market-muted,#60717a)}
 .search input {width:100%;min-width:0;padding:0;border:0;outline:0;background:transparent;color:var(--market-ink,#172f3c);font:400 12px/1.4 var(--body-font,Arial,sans-serif)}

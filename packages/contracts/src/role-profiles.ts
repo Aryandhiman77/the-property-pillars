@@ -1,3 +1,6 @@
+import {businessSpecialisationValues} from "./business-specialisations.js";
+import {workerPrimaryRateTypes,workerRateBases,workerAvailabilityChoices} from "./worker-trades.js";
+
 export type ProfileRole =
   | "BUYER"
   | "OWNER"
@@ -72,6 +75,7 @@ export type ProfileField = {
   fields?: ProfileField[];
   use?: "IMAGE" | "PORTFOLIO" | "DOCUMENT" | "RESUME";
   otherFor?: string;
+  legacyProfessionalCredential?: boolean;
 };
 export type ProfileSection = { title: string; fields: ProfileField[] };
 type SelectedProfileOption = {id:string;name:string;code?:string};
@@ -80,6 +84,7 @@ export function profileOtherSelected(field:ProfileField,values:Record<string,unk
   return Array.isArray(ids)&&selected.some(option=>ids.includes(option.id)&&(/^(OTHER|OTHER_MATERIALS)$/.test(option.code??"")||/^other(?: materials)?$/i.test(option.name)));
 }
 export function profileFieldVisible(field:ProfileField,values:Record<string,unknown>,selected:readonly SelectedProfileOption[]=[]) {
+  if(field.legacyProfessionalCredential)return values.reraRegistered===true||Boolean(String(values.reraNumber??"").trim());
   return !field.otherFor||profileOtherSelected(field,values,selected)||Boolean(String(values[field.key]??"").trim());
 }
 export function profileFieldRequired(field:ProfileField,values:Record<string,unknown>,selected:readonly SelectedProfileOption[]=[]) {
@@ -195,10 +200,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
     ]},
     {title: "Specializations", fields: [
       {key: "locationsServed", label: "Cities / areas served", kind: "locations", required: true},
-      {key: "specializations", label: "Specializations", kind: "many", required: true, options: [
-        "Residential Sale", "Residential Rent", "Commercial Sale", "Commercial Lease", "Plots/Land",
-        "Luxury", "New Projects", "Resale", "Industrial", "Investment",
-      ]},
+      {key: "specializations", label: "Specializations", kind: "many", required: true, options: businessSpecialisationValues("DEALER")},
     ]},
     {title: "Social media", fields: [
       {key: "facebookUrl", label: "Facebook", kind: "url"},
@@ -229,7 +231,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         },
         { key: "establishedYear", label: "Established year", kind: "year" },
         { key: "about", label: "About company", kind: "long" },
-        { key: "website", label: "Website", kind: "url" },
+        { key: "website", label: "Website", kind: "url" }, 
         {
           key: "completedProjects",
           label: "Completed projects",
@@ -326,16 +328,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           label: "Project specialization",
           kind: "many",
           required: true,
-          options: [
-            "Residential",
-            "Commercial",
-            "Mixed Use",
-            "Plotted Development",
-            "Industrial",
-            "Retail",
-            "Hospitality",
-            "Other",
-          ],
+          options: businessSpecialisationValues("BUILDER"),
         },
       ],
     },
@@ -478,7 +471,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         },
         {
           key: "category",
-          label: "Professional category",
+          label: "Primary service",
           kind: "master",
           required: true,
           master: "PROFESSIONAL_CATEGORY",
@@ -487,7 +480,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           key: "designation", label: "Designation", kind: "text",
           required: true,
         },
-        { key: "serviceFocus", label: "Service specialization", kind: "text", required: true },
+        { key: "serviceFocus", label: "Service details / specialisation", kind: "text" },
         { key: "about", label: "About the practice", kind: "long", required: true },
         { key: "logo", label: "Business logo", kind: "file", use: "IMAGE" },
         { key: "cover", label: "Cover photo", kind: "file", use: "IMAGE" },
@@ -518,8 +511,8 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           kind: "years",
           required: true,
         },
-        { key: "reraRegistered", label: "RERA registered", kind: "boolean" },
-        { key: "reraNumber", label: "RERA registration number", kind: "text" },
+        { key: "reraRegistered", label: "Historical RERA registration", kind: "boolean",legacyProfessionalCredential:true },
+        { key: "reraNumber", label: "Historical RERA registration number", kind: "text",legacyProfessionalCredential:true },
         {
           key: "projectsCompleted",
           label: "Projects completed",
@@ -854,7 +847,7 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
         {key:"workerAddress",label:"Worker address",kind:"text"},
         {
           key: "trade",
-          label: "Work purpose",
+          label: "Primary skill",
           kind: "master",
           required: true,
           master: "TRADE",
@@ -870,10 +863,25 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
           key: "rateType",
           label: "Rate type",
           kind: "select",
-          options: ["Hourly", "Daily", "Weekly", "Per Job", "Negotiable"],
+          options: [...workerPrimaryRateTypes],
         },
       ],
     },
+    {title:"Skills and services",fields:[
+      {key:"additionalTrades",label:"Additional skills",kind:"masters",master:"TRADE"},
+      {key:"yearsExperience",label:"Years of experience",kind:"years"},
+      {key:"workerType",label:"Individual or team",kind:"select",options:["Individual","Team"]},
+      {key:"teamSize",label:"Team size",kind:"integer"},
+      {key:"rates",label:"Additional rates",kind:"rows",fields:[
+        {key:"basis",label:"Rate basis",kind:"select",options:[...workerRateBases],required:true},
+        {key:"amount",label:"Amount",kind:"number",required:true},
+        {key:"currency",label:"Currency",kind:"currency",required:true},
+      ]},
+      {key:"availabilityPreference",label:"Availability",kind:"select",options:[...workerAvailabilityChoices]},
+      {key:"travel",label:"Willingness to travel",kind:"boolean"},
+      {key:"radius",label:"Service radius (km)",kind:"number"},
+      {key:"portfolio",label:"Work portfolio",kind:"file",use:"PORTFOLIO"},
+    ]},
   ],
 };
 

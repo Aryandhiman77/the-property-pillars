@@ -4,8 +4,9 @@ import {ListingGridSkeleton} from "@/features/marketplace/listing-grid-skeleton"
 import {ProjectResultsView} from "./project-results-view";
 import {ProjectLocationScope} from "./project-location-scope";
 import {LocationTitle} from "@/features/location/location-title";
+import {CityDiscoveryControl} from "@/features/location/city-discovery-control";
 import {MarketSearch} from "@/features/home/market-search";
-import {propertyTypeLabel} from "@the-property-pillar/contracts";
+import {propertyTypeLabel,projectDevelopmentLabel} from "@the-property-pillar/contracts";
 import design from "@/features/marketplace/listing-results.module.css";
 import directory from "@/features/marketplace/directory.module.css";
 
@@ -69,7 +70,7 @@ export async function ProjectsDirectory({
   query: Query;
 }) {
   const params = new URLSearchParams();
-  for (const key of [...Object.keys(filters), "page", "builderId", "country", "nearCity", "nearCounty", "nearState", "nearCountry"]) {
+  for (const key of [...Object.keys(filters), "page", "builderId", "country", "nearCity", "nearCounty", "nearState", "nearCountry","nearCityId","locationMode"]) {
     const value = query[key];
     if (typeof value === "string" && value.trim())
       params.set(key, value.trim());
@@ -101,7 +102,7 @@ export async function ProjectsDirectory({
   );
 }
 async function ProjectFilters({root,params}:{root:string;params:URLSearchParams}) {
-  const facets: Record<string,string[]> = await projectFetch("public/new-projects/facets");
+  const facets: Record<string,string[]> = await projectFetch("public/new-projects/facets?"+params);
   const options = {...facets, ...fixedOptions};
   const builderId = params.get("builderId");
   function field(key: keyof typeof filters) {
@@ -113,7 +114,7 @@ async function ProjectFilters({root,params}:{root:string;params:URLSearchParams}
             <option value="">Any</option>
             {[...new Set([...options[key], ...(params.get(key) ? [params.get(key)!] : [])])].map((v) => (
               <option key={v} value={v}>
-                {key === "verified" ? "Verified registration" : human(v)}
+                {key === "verified" ? "Verified registration" : key==="category"?projectDevelopmentLabel(v):human(v)}
               </option>
             ))}
           </MaterialSelect>
@@ -139,12 +140,14 @@ async function ProjectFilters({root,params}:{root:string;params:URLSearchParams}
           <Form id="project-search" action={root}>
             {builderId && <input type="hidden" name="builderId" value={builderId} />}
             {params.getAll("place").map(place=><input key={place} type="hidden" name="place" value={place}/>)}
+            {["nearCity","nearCounty","nearState","nearCountry","nearCityId","locationMode","country"].map(key=>params.get(key)&&<input key={key} type="hidden" name={key} value={params.get(key)!}/>)}
             <div className={design.filterScroll}>
+              <CityDiscoveryControl/>
               {([
-                ["Search", ["q","city","status","sort"]],
-                ["Project details", ["category","type","configuration","builder","verified"]],
-                ["Location & amenities", ["locality","amenity","possession"]],
+                ["Location", ["city","locality"]],
+                ["Project details", ["category","type","configuration","builder","status","possession"]],
                 ["Budget", ["currency","min","max"]],
+                ["Amenities & more", ["amenity","verified","q","sort"]],
               ] as const).map(([label,keys],index) => <details key={label} open={index === 0 || keys.some(key => params.has(key))}>
                 <summary>{label}</summary><div className={styles.filterControls}>{keys.map(field)}</div>
               </details>)}
@@ -163,6 +166,7 @@ async function BuilderProfile({builderId}: {builderId: string}) {
   } | null = builderId
     ? await projectFetch(
         "public/project-builders/" + encodeURIComponent(builderId),
+        true,
       )
     : null;
   return <>{profile && (
@@ -248,7 +252,7 @@ async function ProjectResults({params, locale}: {params: URLSearchParams; locale
             ))}
           </ProjectResultsView>
           {!result.total && (
-            <p>Try another location or broaden your filters.</p>
+            <div><p>No projects match this location and filters. Expand the search explicitly:</p><CityDiscoveryControl expand/></div>
           )}
           <nav className={styles.actions} aria-label="Project pages">
             {page > 1 && <Link href={pageLink(page - 1)}>Previous page</Link>}
@@ -363,7 +367,7 @@ export async function ProjectPage({
         <small>
           {[
             p.sponsored && "Sponsored project",
-            p.category,
+            p.category&&projectDevelopmentLabel(p.category),
             human(p.constructionStatus),
           ]
             .filter(Boolean)

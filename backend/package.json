@@ -31,7 +31,7 @@
     "dev": "node ../scripts/dev.mjs backend",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "cross-env NODE_ENV=test JWT_SECRET=test-only-jwt-secret-never-use-outside-automated-tests-2026 tsx --test --test-isolation=none tests/**/*.test.ts",
+    "test": "cross-env NODE_ENV=test JWT_SECRET=test-only-jwt-secret-never-use-outside-automated-tests-2026 tsx --conditions=development --import ./tests/test-environment.mjs --test --test-isolation=none tests/**/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",

@@ -51,11 +51,13 @@ test("optional registration verification and guest enquiries", {skip: process.en
   assert.match(issuedEmail.body.data.developmentCode, /^\d{6}$/);
   await member.post(prefix + "/account/email/verify").send({code: issuedEmail.body.data.developmentCode}).expect(200);
   assert.ok((await profile()).emailVerifiedAt);
-  await member.patch(prefix + "/account/profile").send({phone: replacement}).expect(200);
-  assert.equal((await profile()).phoneVerifiedAt, null);
-  await browser().post(prefix + "/auth/sign-in").send({email: phone, password}).expect(401);
+  const unverifiedChange=await member.patch(prefix + "/account/profile").send({phone: replacement}).expect(422);
+  assert.equal(unverifiedChange.body.error.code,"VERIFY_NEW_PHONE");
+  assert.equal((await profile()).phone,phone);
   await otp(member, {profile: true, phone: replacement});
+  assert.equal((await profile()).phone,replacement);
   assert.ok((await profile()).phoneVerifiedAt);
+  await browser().post(prefix + "/auth/sign-in").send({email: phone, password}).expect(401);
   for (const role of SELF_REGISTERABLE_ROLES.filter(role => role !== "BUYER")) {
     const account = browser();
     const address = randomUUID() + "@example.invalid";
@@ -82,11 +84,12 @@ test("optional registration verification and guest enquiries", {skip: process.en
   await guest.get(prefix + "/auth/session").expect(401);
   await guest.post(prefix + "/workspace/serviceInquiries").send({}).expect(401);
   const builder = await prisma.user.create({data: {tenantId: tenant.id, role: "BUILDER", fullName: "Test builder"}});
+  const builderProfile=await prisma.domainProfile.create({data:{userId:builder.id,role:"BUILDER",verification:"VERIFIED",builderProfile:{create:{brandName:"Test builder"}}}});
   const listing = {tenantId: tenant.id, ownerId: builder.id, title: "Rehearsal listing", status: "PUBLISHED", publicAt: new Date()};
   const property = await prisma.workspaceItem.create({data: {...listing, collection: "PROPERTIES"}});
   const project = await prisma.workspaceItem.create({data: {...listing, collection: "BUILDER_PROJECTS"}});
   await prisma.builderProject.create({data: {id: project.id, tenantId: tenant.id, reference: randomUUID(), slug: project.id,
-    name: listing.title, moderation: "APPROVED", publication: "PUBLISHED"}});
+    name: listing.title, builderProfileId:builderProfile.id, moderation: "APPROVED", publication: "PUBLISHED"}});
   try {
     for (const [target, scope, submittedPhone] of [
       ["/public/properties/" + property.id + "/enquiries", "property:" + property.id, "+12025550135"],
@@ -105,7 +108,7 @@ test("optional registration verification and guest enquiries", {skip: process.en
       assert.equal(stored.data.phone, submittedPhone);
       assert.equal(stored.data.visitorType, "DEALER");
     }
-  } finally {await prisma.builderProject.delete({where: {id: project.id}});}
+  } finally {await prisma.builderProject.delete({where: {id: project.id}});await prisma.domainProfile.delete({where:{id:builderProfile.id}});}
   for (const providerVerified of [undefined, false, true]) {
     const identity = {sub: randomUUID(), name: fullName, email: randomUUID() + "@example.invalid", email_verified: true as const,
       ...(providerVerified === undefined ? {} : {phone_number: providerVerified?"+12025550139":"+12025550138", phone_number_verified: providerVerified})};

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomInt,randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import request from 'supertest';
 import {roleSections} from '@the-property-pillar/contracts';
@@ -21,7 +21,7 @@ test('professional category admin, complete city paging, WhatsApp and map persis
  assert(['localhost','127.0.0.1'].includes(new URL(env.DATABASE_URL).hostname));
  const tenant=await prisma.tenant.create({data:{name:'Professional profile isolated check'}});
  try{
-  const phone='+919876540123';
+  const phone='+919'+randomInt(0,1_000_000_000).toString().padStart(9,'0');
   const user=await prisma.user.create({data:{tenantId:tenant.id,role:'PROFESSIONAL',fullName:'Professional fixture',email:randomUUID()+'@example.invalid',phone,passwordHash:'fixture'}});
   const admin=await prisma.user.create({data:{tenantId:tenant.id,role:'ADMIN',fullName:'Professional admin fixture',email:randomUUID()+'@example.invalid',passwordHash:'fixture'}});
   const issue=async(account:typeof user)=>env.SESSION_COOKIE_NAME+'='+(await sessionService.issue({userId:account.id,tenantId:tenant.id,role:account.role,passwordHash:'fixture'})).token;
@@ -50,6 +50,8 @@ test('professional category admin, complete city paging, WhatsApp and map persis
   assert.equal(profile.values.qualifications[0].type,degree.id);
   await request(app).post(path+'/masters').set('Origin',env.allowedOrigins[0]).set('Cookie',cookie).send({kind:'PROFESSIONAL_CATEGORY',code:'FIXTURE',name:'Fixture consultant'}).expect(403);
   const created=(await request(app).post(path+'/masters').set('Origin',env.allowedOrigins[0]).set('Cookie',adminCookie).send({kind:'PROFESSIONAL_CATEGORY',code:'FIXTURE',name:'Fixture consultant'}).expect(201)).body.data;
+  assert.equal(created.active,false);
+  await request(app).patch(path+'/masters/'+created.id).set('Origin',env.allowedOrigins[0]).set('Cookie',adminCookie).send({active:true}).expect(200);
   assert((await get({kind:'PROFESSIONAL_CATEGORY',q:'Fixture consultant'}).expect(200)).body.data.items.some((i:{id:string})=>i.id===created.id));
   await request(app).patch(path+'/masters/'+created.id).set('Origin',env.allowedOrigins[0]).set('Cookie',adminCookie).send({name:'Renamed consultant'}).expect(200);
   assert((await get({kind:'PROFESSIONAL_CATEGORY',q:'Renamed consultant'}).expect(200)).body.data.items.some((i:{id:string})=>i.id===created.id));
@@ -57,6 +59,7 @@ test('professional category admin, complete city paging, WhatsApp and map persis
   assert.equal((await get({kind:'PROFESSIONAL_CATEGORY',q:'Renamed consultant'}).expect(200)).body.data.items.length,0);
   await patch('Practice',{subcategory:'removed'}).expect(422);
  }finally{
+  await prisma.masterItemChange.deleteMany({where:{tenantId:tenant.id}});
   await prisma.domainProfile.deleteMany({where:{user:{tenantId:tenant.id}}});
   await prisma.productSpecificationDefinition.deleteMany({where:{tenantId:tenant.id}});
   await prisma.tenant.delete({where:{id:tenant.id}});

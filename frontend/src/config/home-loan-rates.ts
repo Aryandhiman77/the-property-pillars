@@ -1,21 +1,26 @@
 // A dated comparison of the products and borrower bands published by each lender.
 export const ratesReviewedOn = "2026-11-25";
 
-interface HomeLoanOffer {
+export interface LoanQuoteDates {
+  checkedOn?: string;
+  validThrough?: string;
+  confirmationRequired?: boolean;
+}
+
+export interface HomeLoanOffer extends LoanQuoteDates {
   name: string;
   logo: string;
   rate: string;
   terms: string;
   rateUrl: string;
   applyUrl: string;
-  fee: {details: string; source: string; label: string; estimate: (principal: number) => number; validThrough?: string};
+  fee: LoanQuoteDates & {details: string; source: string; label: string; estimate: (principal: number) => number};
   loanPageUrl?: string;
-  validThrough?: string;
 }
 
 export function lowestHomeLoanOffer(now: Date) {
   return homeLoanOffers
-    .filter(offer => !offerExpired(offer.validThrough, now))
+    .filter(offer => loanQuoteStatus(offer, now) === "checked")
     .map(offer => ({bank: offer.name, rate: Number.parseFloat(offer.rate)}))
     .filter(offer => Number.isFinite(offer.rate))
     .sort((a, b) => a.rate - b.rate)[0];
@@ -26,7 +31,27 @@ function bounded(amount: number, minimum: number, maximum: number) {
 }
 
 export function offerExpired(validThrough: string | undefined, now: Date) {
-  return Boolean(validThrough && now.getTime() >= Date.parse(validThrough + "T24:00:00+05:30"));
+  if (!Number.isFinite(now.getTime())) return true;
+  if (validThrough === undefined) return false;
+  const start = quoteDateStart(validThrough);
+  // A stated expiry includes the entire date in the lender's Indian time zone.
+  return !Number.isFinite(start) || now.getTime() >= start + 86_400_000;
+}
+
+function quoteDateStart(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return Number.NaN;
+  const utc = Date.parse(value + "T00:00:00Z");
+  if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 10) !== value) return Number.NaN;
+  return Date.parse(value + "T00:00:00+05:30");
+}
+
+// Editorial recheck policy, not a lender's offer-validity promise.
+export const quoteRecheckDays = 30;
+export function loanQuoteStatus(quote: LoanQuoteDates, now: Date): "checked" | "review" | "expired" {
+  if (offerExpired(quote.validThrough, now)) return "expired";
+  const checked = quoteDateStart(quote.checkedOn ?? "");
+  if (quote.confirmationRequired || !Number.isFinite(checked) || now.getTime() < checked || now.getTime() >= checked + quoteRecheckDays * 86_400_000) return "review";
+  return "checked";
 }
 
 export const homeLoanOffers: readonly HomeLoanOffer[] = [
@@ -54,13 +79,14 @@ export const homeLoanOffers: readonly HomeLoanOffer[] = [
   },
   {
     logo: "/images/banks/icici.webp",
-    name: "ICICI Bank", rate: "8.75–9.65%", terms: "Salaried borrowers · up to ₹35 lakh",
+    name: "ICICI Bank", rate: "9.25–10.15%", terms: "Standard repo-linked rate · salaried borrowers · up to ₹35 lakh · depends on credit score and borrower profile",
+    checkedOn: "2026-12-25",
     fee: {
-      details: "Published processing fee ceiling of 2% of the loan amount. The bank confirms your fee at application.",
+      details: "The rate page and FAQ quote 0.50% plus tax; the general fee table gives a ceiling of 2%. Confirm the applicable fee with ICICI before applying.",
       source: "https://www.icici.bank.in/personal-banking/loans/home-loan/service-charges",
-      label: "Up to", estimate: n => n * .02,
+      label: "Up to", estimate: n => n * .02, checkedOn: "2026-12-25", confirmationRequired: true,
     },
-    validThrough: "2026-11-30",
+    validThrough: "2026-12-31",
     rateUrl: "https://www.icici.bank.in/personal-banking/loans/home-loan/interest-rates",
     applyUrl: "https://buy.icici.bank.in/ucj/HomeLoan/personal?iup=UCJHL1000480&ius=IS83006US",
   },
@@ -79,17 +105,19 @@ export const homeLoanOffers: readonly HomeLoanOffer[] = [
   {
     logo: "/images/banks/axis.webp",
     name: "Axis Bank", rate: "8.35%+", terms: "Floating-rate home loans",
+    checkedOn: "2026-12-25",
     fee: {
       details: "Up to 1%, minimum ₹10,000. ₹5,000 collected upfront towards this fee.",
       source: "https://www.axis.bank.in/loans/home-loan/interest-rates-charges",
-      label: "Up to", estimate: n => Math.max(10000, n * .01),
+      label: "Up to", estimate: n => Math.max(10000, n * .01), checkedOn: "2026-12-25",
     },
     rateUrl: "https://www.axis.bank.in/interest-rates-and-charges",
     applyUrl: "https://application.axis.bank.in/webforms/onlineform/home-loan/web/homeLoan.aspx",
   },
   {
     logo: "/images/banks/bob.webp",
-    name: "Bank of Baroda", rate: "7.40–9.15%", terms: "Baroda Home Loan · floating rate",
+    name: "Bank of Baroda", rate: "7.40–9.15%", terms: "Floating rate · depends on loan limit and CIBIL score · additional 0.05% risk premium without credit insurance",
+    checkedOn: "2026-12-25",
     fee: {
       details: "Up to ₹50 lakh, 0.50% with a ₹15,000 cap. Above ₹50 lakh, 0.25% with a ₹25,000 cap. Minimum ₹8,500.",
       source: "https://bankofbaroda.bank.in/interest-rate-and-service-charges/service-charges",
@@ -146,6 +174,7 @@ export const homeLoanOffers: readonly HomeLoanOffer[] = [
   {
     logo: "/images/banks/rbl.webp",
     name: "RBL Bank", rate: "9.00%+", terms: "Starting rate for RBL housing loans",
+    checkedOn: "2026-12-25",
     fee: {
       details: "2% or ₹15,000, whichever is higher. Separate ₹5,000 application fee.",
       source: "https://webassets.rbl.bank.in/document/Service%20Charges/Charges20131130.pdf",
@@ -189,11 +218,12 @@ export const homeLoanOffers: readonly HomeLoanOffer[] = [
   },
   {
     logo: "/images/banks/idfc.webp",
-    name: "IDFC FIRST Bank", rate: "7.75%+", terms: "Starting rate in the bank’s home loan rate table",
+    name: "IDFC FIRST Bank", rate: "7.75%+", terms: "The rate table and FAQ show different starting rates. Confirm the applicable rate directly with the bank.",
+    checkedOn: "2026-12-25", confirmationRequired: true,
     fee: {
       details: "Up to 3% of the sanctioned loan amount.",
       source: "https://www.idfcfirst.bank.in/personal-banking/loans/home-loan/home-loan-interest-rates",
-      label: "Up to", estimate: n => n * .03,
+      label: "Up to", estimate: n => n * .03, checkedOn: "2026-12-25",
     },
     rateUrl: "https://www.idfcfirst.bank.in/personal-banking/loans/home-loan/home-loan-interest-rates",
     applyUrl: "https://www.idfcfirst.bank.in/personal-banking/loans/home-loan/application",

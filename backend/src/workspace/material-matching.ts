@@ -14,7 +14,7 @@ function fieldError(field: string, message: string): never {
 
 export function prepareMaterialData(key: CollectionKey, data: Record<string, unknown>) {
   if (key === "materialProducts") {
-    const category = materialOptionValue(materialCategories, data.category) ?? data.category;
+    const category = data.category;
     const unit = materialOptionValue(materialUnits, data.unit) ?? data.unit;
     if (!Array.isArray(data.deliveryCityIds) && !Array.isArray(data.deliveryCities)) return {...data, category, unit};
     const cities = Array.isArray(data.deliveryCityIds)
@@ -42,7 +42,7 @@ export function prepareMaterialData(key: CollectionKey, data: Record<string, unk
     if (matches.length === 1) city = matches[0];
   }
   const materialCategoryIds = [...new Set((Array.isArray(data.items) ? data.items : []).flatMap((item) => {
-    const category = materialOptionValue(materialCategories, item?.category);
+    const category = typeof item?.category==="string"?item.category:undefined;
     return category ? [category] : [];
   }))];
   return {

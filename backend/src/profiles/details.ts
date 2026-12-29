@@ -64,8 +64,8 @@ export async function saveDetail(
     case "BLUE_COLLAR_WORKER":
       return tx.workerProfile.upsert({
         where: { profileId },
-        create: { profileId, ...data, travel: true },
-        update: { ...data, travel: true },
+        create: { profileId, ...data },
+        update: data,
       });
   }
 }

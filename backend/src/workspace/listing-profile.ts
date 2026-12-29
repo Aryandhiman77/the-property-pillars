@@ -1,11 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import {
   normalizeContactPhone,
+  businessSpecialisationLabels,
 } from "@the-property-pillar/contracts";
 import { publicBusinessProfiles } from "../profiles/public.js";
 import { workspacePrisma } from "./db.js";
 import {reviewableAdvertiserRoles,successfulInquiryStatuses} from "./advertiser-ratings.js";
 import {publicDealerWhere} from "./dealer-visibility.js";
+import {publicBuilderWhere} from "./builder-visibility.js";
 
 type Contact = { phone?: string; whatsapp?: string };
 type ListingFields = {
@@ -104,6 +106,7 @@ export async function listingProfile(tenantId: string, ownerId: string) {
       status: "ACTIVE",
       NOT: [
         {role: "DEALER", domainProfiles: {some: {role: "DEALER", verification: {in: ["SUSPENDED", "REJECTED"]}}}},
+        {role: "BUILDER", domainProfiles: {some: {role: "BUILDER", verification: {in: ["SUSPENDED", "REJECTED"]}}}},
         {role: "DEALER", ownedItems: {some: {tenantId, collection: "DEALER_PROFILES", status: {in: ["SUSPENDED", "REJECTED", "ARCHIVED"]}}}},
       ],
       OR:[{ownedItems: {
@@ -113,7 +116,7 @@ export async function listingProfile(tenantId: string, ownerId: string) {
           status: "PUBLISHED",
           publicAt: { not: null },
         },
-      }},{role:{in:reviewableAdvertiserRoles},targetedItems:{some:{tenantId,collection:{in:["PROPERTY_INQUIRIES","SERVICE_INQUIRIES"]},status:{in:successfulInquiryStatuses}}}}, publicDealerWhere(tenantId)],
+      }},{role:{in:reviewableAdvertiserRoles},targetedItems:{some:{tenantId,collection:{in:["PROPERTY_INQUIRIES","SERVICE_INQUIRIES"]},status:{in:successfulInquiryStatuses}}}}, publicDealerWhere(tenantId), publicBuilderWhere(tenantId)],
     },
     select: {
       fullName: true,
@@ -140,7 +143,7 @@ export async function listingProfile(tenantId: string, ownerId: string) {
     ),
     sharedBusinessContact(tenantId, ownerId),
     workspacePrisma.domainProfile.findFirst({where:{userId:ownerId,role:owner.role,verification:{not:"SUSPENDED"},user:{tenantId}},select:{
-      googleMapsUrl:true,verification:true,
+      id:true,googleMapsUrl:true,verification:true,
       choices:{where:{field:{in:["country","state","city","countries","states","cities","citiesServed"]}},select:{field:true,master:{select:{name:true}}}},
       files:{where:{field:"cover",visibility:"PUBLIC"},orderBy:{createdAt:"desc"},take:1,select:{id:true}},
       dealerProfile:{select:{agencyName:true,about:true,whatsapp:true,website:true,localityText:true,postalCode:true,address:true,latitude:true,longitude:true,locationsServed:true,specializations:true,
@@ -206,7 +209,8 @@ export async function listingProfile(tenantId: string, ownerId: string) {
     cities: unique([...rows.map((r) => r.city),...served.filter(entry=>entry.kind!=="locality").map(entry=>entry.value),...(profileLinks?.choices.filter(c=>["cities","citiesServed"].includes(c.field)).map(c=>c.master.name)??[])]),
     localities: unique([...rows.map((r) => r.locality),...served.filter(entry=>entry.kind==="locality").map(entry=>entry.value)]),
     markets:unique(profileLinks?.choices.filter(c=>["countries","states"].includes(c.field)).map(c=>c.master.name)??[]),
-    specializations: details?.specializations??business?.specializations??[],
+    specializations: owner.role === "DEALER" || owner.role === "BUILDER" ? businessSpecialisationLabels(owner.role, details?.specializations??business?.specializations??[]) : details?.specializations??business?.specializations??[],
+    builderProfileId:builder?profileLinks?.id:undefined,
     establishedYear:details?.establishedYear,
     establishedMonth:dealer?.establishedMonth,
     yearsExperience:dealer?.yearsExperience??(details?.establishedYear?Math.max(0,new Date().getUTCFullYear()-details.establishedYear):undefined),

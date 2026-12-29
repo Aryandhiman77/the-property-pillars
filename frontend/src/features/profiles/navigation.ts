@@ -21,7 +21,6 @@ export const profileMenu: Record<ProfileRole, [string, string][]> = {
   ],
   BUILDER: [
     ["builderProjects", "Projects"],
-    ["project-inventory", "Unit inventory"],
     ["properties", "Property listings"],
     ["propertyInquiries", "My enquiries"],
     ["billing", "Plans & Billing"],
@@ -53,6 +52,7 @@ export const profileMenu: Record<ProfileRole, [string, string][]> = {
 };
 
 for (const [role, menu] of Object.entries(profileMenu)) {
+  if (!menu.some(([key]) => key === "savedProperties")) menu.splice(menu.findIndex(([key]) => key === "properties") + 1, 0, ["savedProperties", "Saved properties"]);
   if (!canApplyForJobs(role) || role === "WHITE_COLLAR_SEEKER") continue;
   menu.push(["jobApplications", "Applications"], ["saved-jobs", "Saved jobs"]);
   if(jobPosterRoles.some(poster=>poster===role))menu.push(["jobs", "My jobs"]);

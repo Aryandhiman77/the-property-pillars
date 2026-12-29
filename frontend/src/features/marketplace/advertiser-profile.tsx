@@ -3,11 +3,12 @@
 import {localePrefix} from "@the-property-pillar/contracts";
 import { useState } from "react";
 import Image from "next/image";
-import { BadgeCheck, Building2, MapPin,MessageCircle,Globe,Facebook,Instagram,Linkedin,Youtube,ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight,BadgeCheck, Building2, MapPin,MessageCircle,Globe,Facebook,Instagram,Linkedin,Youtube,ShieldCheck } from "lucide-react";
 import {useListingQuery} from "./use-listing-query";
 import {listingPage,updateListingSearch,useListingSearch} from "./use-listing-search";
 import { imageSource, safeHttpUrl } from "@/lib/image-source";
-import { LoadingRows } from "@/components/ui/loading-skeleton";
+import { ProfileContentSkeleton } from "@/components/ui/content-skeleton";
 import { CompactPropertyCard, ListingCard, type Listing } from "./directory";
 import {ListingActions} from "./listing-actions";
 import { ListingGridSkeleton } from "./listing-grid-skeleton";
@@ -20,6 +21,7 @@ import css from "./advertiser-profile.module.css";
 import {MaterialSupplierProfile} from "@/features/materials/supplier-profile";
 import {MarketplaceBreadcrumbs} from "./marketplace-shell";
 import {WorkerContactActions} from "@/features/skilled-services/worker-contact-actions";
+import {ProfessionalPublicServices} from "@/features/profiles/professional-services";
 
 export type Profile = {
   verified:boolean;
@@ -39,6 +41,7 @@ export type Profile = {
   completedProjects?:number|null;
   ongoingProjects?:number|null;
   companyRegistration?:string|null;
+  builderProfileId?:string;
   registration?:{number?:string|null;authority?:string|null;issued?:string|null;expires?:string|null};
   social?:{facebook?:string|null;instagram?:string|null;linkedin?:string|null;youtube?:string|null};
   website?: string;
@@ -51,8 +54,9 @@ export type Profile = {
   localities: string[];
   markets?:string[];
   specializations: string[];
+  professional?:{serviceDetails?:string|null;availability?:string|null;qualifications:string[];credentials:string[]};
   brands?:string[];
-  worker?:{rate:number|null;currency:string|null;rateType:string|null;availability:string|null;skillLevel:string|null;travel?:boolean;busy?:boolean};
+  worker?:{rate:number|null;currency:string|null;rateType:string|null;availability:string|null;skillLevel:string|null;travel?:boolean;busy?:boolean;workerType?:string|null;teamSize?:number|null;radius?:number|null;rates?:{basis:string;amount:number;currency:string}[];additionalSkills?:{id:string;name:string}[]};
   total: number;
   sale: number;
   rent: number;
@@ -122,7 +126,7 @@ export function AdvertiserProfile({
     ["Established",dateLabel(p.establishedMonth)||p.establishedYear],
     ["Experience",!p.worker&&typeof p.yearsExperience==="number"?`${p.yearsExperience} ${p.yearsExperience===1?"year":"years"}`:undefined],
     ["Completed projects",p.completedProjects],["Ongoing projects",p.ongoingProjects],
-    ...(p.worker?[["Rate",p.worker.rate!=null?new Intl.NumberFormat(locale,{style:'currency',currency:p.worker.currency||'INR'}).format(p.worker.rate)+(p.worker.rateType?' · '+p.worker.rateType:''):undefined],["Availability",p.worker.availability]]:[]),
+    ...(p.worker?[["Rate",p.worker.rate!=null&&p.worker.rate>0&&p.worker.currency?new Intl.NumberFormat(locale,{style:'currency',currency:p.worker.currency}).format(p.worker.rate)+(p.worker.rateType?' · '+p.worker.rateType:''):undefined],["Availability",p.worker.availability],["Works as",p.worker.workerType],["Team size",p.worker.teamSize],["Service radius",p.worker.radius?`${p.worker.radius} km`:undefined],["Willingness to travel",p.worker.travel===true?"Yes":"No"]]:[]),
     ["Company registration number",p.companyRegistration],
   ].filter(([,value])=>value!==undefined&&value!==null&&value!==""):[];
   function move(next: number) {
@@ -134,15 +138,15 @@ export function AdvertiserProfile({
   if(p?.role==="VENDOR")return <><MarketplaceBreadcrumbs locale={locale} homeIcon parents={[{title:"Construction materials",href:`${localePrefix(locale)}/materials`},{title:"Suppliers",href:`${localePrefix(locale)}/materials/suppliers`}]} current={p.name}/><MaterialSupplierProfile id={id} locale={locale} profile={p}/></>;
   return (
     <div className={css.page}>
-      <MarketplaceBreadcrumbs locale={locale} parent={p?.role==="BLUE_COLLAR_WORKER"?{title:"Skilled workers",href:`${localePrefix(locale)}/workers`}:{title:"Properties",href:`${localePrefix(locale)}/properties`}} current={p?.name??"Advertiser profile"}/>
+      <MarketplaceBreadcrumbs locale={locale} parent={p?.role==="BUILDER"?{title:"Builders",href:`${localePrefix(locale)}/builders`}:p?.role==="DEALER"?{title:"Property dealers",href:`${localePrefix(locale)}/dealers`}:p?.role==="BLUE_COLLAR_WORKER"?{title:"Skilled workers",href:`${localePrefix(locale)}/workers`}:{title:"Properties",href:`${localePrefix(locale)}/properties`}} current={p?.name??"Advertiser profile"}/>
       {profile.error ? (
         <section role="alert">
           <p>{profile.error}</p>
           <button onClick={profile.retry}>Retry profile</button>
         </section>
       ) : !p ? (
-        <section aria-label="Advertiser profile" className={css.hero}>
-          <LoadingRows label="Loading advertiser profile" count={3} />
+        <section aria-label="Advertiser profile">
+          <ProfileContentSkeleton/>
         </section>
       ) : (
         <>
@@ -209,6 +213,11 @@ export function AdvertiserProfile({
               {p.specializations.length > 0 && (
                 <><h3>Specializations</h3><ul className={css.areas}>{p.specializations.map(value=><li key={value}>{value}</li>)}</ul></>
               )}
+              {p.role==="PROFESSIONAL"&&p.contact.id&&<ProfessionalPublicServices listingId={p.contact.id} name={p.name} locale={locale}/>}
+              {p.worker&&<>{Boolean(p.worker.additionalSkills?.length)&&<><h3>Additional skills</h3><ul className={css.areas}>{p.worker.additionalSkills!.map(skill=><li key={skill.id}>{skill.name}</li>)}</ul></>}{Boolean(p.worker.rates?.length)&&<><h3>Service rates</h3><ul>{p.worker.rates!.map(rate=><li key={rate.basis}>{new Intl.NumberFormat(locale,{style:"currency",currency:rate.currency,maximumFractionDigits:2}).format(rate.amount)} / {rate.basis}</li>)}</ul></>}<p><Link href={`${localePrefix(locale)}/professionals`}>Browse professional services</Link></p></>}
+              {p.role==="PROFESSIONAL"&&<p><Link href={`${localePrefix(locale)}/workers`}>Find skilled workers for installation and repairs</Link></p>}
+              {p.professional&&<>{p.professional.serviceDetails&&<p>{p.professional.serviceDetails}</p>}{p.professional.availability&&<p>Availability: {p.professional.availability}</p>}{p.professional.qualifications.length>0&&<><h3>Qualifications</h3><ul>{p.professional.qualifications.map(value=><li key={value}>{value}</li>)}</ul></>}{p.professional.credentials.length>0&&<><h3>Relevant credentials</h3><ul>{p.professional.credentials.map(value=><li key={value}>{value}</li>)}</ul></>}</>}
+              {p.role === "BUILDER" && p.builderProfileId && <p><Link href={`${localePrefix(locale)}/projects?builderId=${encodeURIComponent(p.builderProfileId)}`}>View builder projects <ArrowUpRight size={15} aria-hidden="true"/></Link></p>}
               {Boolean(p.brands?.length)&&<><h3>Brands supplied</h3><ul className={css.areas}>{p.brands!.map(value=><li key={value}>{value}</li>)}</ul></>}
               {areas && areas.length > 0 && (
                 <>

@@ -8,14 +8,14 @@ import Image from "next/image";
 import {useLocale, useNow, useTranslations} from "next-intl";
 import {useEffect, useId, useRef, useState} from "react";
 import {scrollToLoanSection} from "./loan-navigation";
-import {homeLoanOffers, offerExpired, ratesReviewedOn} from "@/config/home-loan-rates";
+import {homeLoanOffers, loanQuoteStatus} from "@/config/home-loan-rates";
+import {LoanQuoteSource} from "./loan-quote-source";
 import styles from "./home-loan-marquee.module.css";
 
 export function HomeLoanMarquee() {
   const t = useTranslations("Site");
   const locale = useLocale();
   const now = useNow({updateInterval: 60_000});
-  const date = new Intl.DateTimeFormat(locale, {day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata"});
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const firstGroup = useRef<HTMLUListElement>(null);
@@ -79,7 +79,7 @@ export function HomeLoanMarquee() {
     <header className={styles.header}>
       <div>
         <h3 id={id}>{t("compareHomeLoanRates", {count: homeLoanOffers.length})}</h3>
-        <p>{t("bankRatesChecked", {date: date.format(new Date(ratesReviewedOn))})}</p>
+        <p>Indicative quotes. Check each bank’s source, conditions and dates.</p>
       </div>
       <Link className={styles.action} href={`${localePrefix(locale)}/finance-services#eligibility`} onClick={event=>{if(scrollToLoanSection("eligibility"))event.preventDefault();}}>{t("checkLoanEligibility")} <ArrowUpRight size={14} /></Link>
     </header>
@@ -97,7 +97,7 @@ export function HomeLoanMarquee() {
         {(reducedMotion ? [false] : [false, true]).map(copy =>
           <ul className={styles.group} key={String(copy)} ref={copy ? undefined : firstGroup} aria-hidden={copy || undefined}>
             {homeLoanOffers.map(bank => {
-              const expired = offerExpired(bank.validThrough, now);
+              const checked = loanQuoteStatus(bank, now) === "checked";
               return <li key={bank.name} className={styles.card}>
                 <a className={styles.apply} href={bank.loanPageUrl ?? bank.applyUrl} tabIndex={copy ? -1 : undefined}
                   aria-label={bank.name + " · " + t("applyWithBank")}
@@ -111,15 +111,13 @@ export function HomeLoanMarquee() {
                   }}
                   onPointerLeave={cancelOpen} onClick={cancelOpen} onContextMenu={cancelOpen}>
                   <span className={styles.name} lang="en"><Image src={bank.logo} alt={bank.name} width={120} height={30} unoptimized /></span>
-                  <strong className={styles.rate}>{expired ? t("checkBankRate") : <>{bank.rate} <small>p.a.</small></>}</strong>
+                  <strong className={styles.rate}>{checked ? <>{bank.rate} <small>p.a.</small></> : t("checkBankRate")}</strong>
                   <span className={styles.terms} lang="en">{bank.terms}</span>
                   <span className={styles.action}>{t("applyWithBank")} <ArrowUpRight aria-hidden="true" size={14} /></span>
                 </a>
                 <div className={styles.sources}>
-                  <a href={bank.rateUrl} target="_blank" rel="noopener noreferrer" tabIndex={copy ? -1 : undefined}
-                    aria-label={bank.name + " · " + t("bankRateSheet")}>{t("bankRateSheet")}</a>
+                  <LoanQuoteSource quote={bank} now={now} href={bank.rateUrl} label={t("bankRateSheet")} tabIndex={copy ? -1 : undefined} showMetadata={false} />
                   {bank.loanPageUrl && <a href={bank.applyUrl} tabIndex={copy ? -1 : undefined}>{t("bankApplicationPortal")}</a>}
-                  {bank.validThrough && <span>{t("bankRateUntil", {date: date.format(new Date(bank.validThrough))})}</span>}
                 </div>
               </li>;
             })}

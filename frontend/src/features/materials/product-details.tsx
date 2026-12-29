@@ -14,13 +14,17 @@ import {ReportProblem} from '@/features/marketplace/property-report';
 import {useMarketplaceAuth} from '@/features/auth/marketplace-session';
 import {cost} from '@/features/marketplace/listing-price';
 import type {Listing} from '@/features/marketplace/directory';
-import {ArticleCard} from '@/features/articles/article-cards';
-import type {ArticleCardData} from '@/features/articles/types';
+import {useCatalogue} from "@/features/marketplace/use-catalogue";
+import {catalogueMatches} from "@the-property-pillar/contracts";
+import {HomeRail} from '@/features/home/home-rail';
+import {MaterialArticles} from './material-articles';
+import {ContentCardSkeletons,SkeletonLines} from '@/components/ui/content-skeleton';
+import {SupplierCover} from './supplier-cover';
 import {MaterialProductCard} from './product-card';
 import css from './product-details.module.css';
 
 const text=(v:unknown)=>typeof v==='string'?v.trim():'';
-export type Supplier={id:string;name:string;logo:string|null;cover:string|null;location:string;verified:boolean;featured:boolean;rating:number|null;reviewCount:number;productCount:number;materialId:string;materialTitle:string;hasPhone:boolean};
+export type Supplier={id:string;name:string;logo:string|null;cover:string|null;coverFallback?:string|null;location:string;verified:boolean;featured:boolean;rating:number|null;reviewCount:number;productCount:number;materialId:string;materialTitle:string;hasPhone:boolean};
 type Discovery={supplier:Supplier;similar:Listing[];suppliers:Supplier[]};
 type Spec={name:string;unit?:string|null;value:unknown};
 
@@ -47,7 +51,7 @@ function ProductGallery({item}:{item:Listing}){
   </section>;
 }
 
-export function MaterialActions({item,locale,supplier,similar=[]}:{item:Listing;locale:string;supplier?:Supplier;similar?:Listing[]}){
+export function MaterialActions({item,locale,supplier,similar=[],bulk=false}:{item:Listing;locale:string;supplier?:Supplier;similar?:Listing[];bulk?:boolean}){
   const auth=useMarketplaceAuth(),dialog=useRef<HTMLDialogElement>(null),titleId=useId();
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[phone,setPhone]=useState(''),[error,setError]=useState('');
   useEffect(()=>{if(open)dialog.current?.showModal();},[open]);
@@ -56,14 +60,14 @@ export function MaterialActions({item,locale,supplier,similar=[]}:{item:Listing;
     try{const result=await apiRequest<{phone:string}>(`/public/contact-reveals/materials/${encodeURIComponent(item.id)}?locale=${encodeURIComponent(locale)}`,{method:'POST'});setPhone(result.phone);}
     catch(e){if(enquire&&e instanceof ApiClientError&&[401,403,404].includes(e.status)){setOpen(false);enquire();}else setError(e instanceof Error?e.message:'Supplier contact could not be loaded.');}finally{setBusy(false);}
   }
-  return <PropertyContact id={item.id} locale={locale} materialTitle={item.title} actionsClassName={css.actions} renderActions={({enquire,busy:enquiryBusy,canEnquire})=><>
-    {canEnquire&&<button type="button" className={css.primary} disabled={enquiryBusy} aria-haspopup="dialog" onClick={enquire}><MessageSquare size={17}/>Send enquiry</button>}
-    {supplier?.hasPhone&&canEnquire&&<button type="button" className={css.secondary} disabled={enquiryBusy||busy} aria-haspopup="dialog" onClick={()=>auth?.session?void reveal(enquire):enquire()}><Phone size={16}/>Call supplier</button>}
+  return <PropertyContact id={item.id} locale={locale} materialTitle={item.title} materialBulk={bulk} actionsClassName={css.actions} renderActions={({enquire,busy:enquiryBusy,canEnquire})=><>
+    {canEnquire&&<button type="button" className={css.primary} disabled={enquiryBusy} aria-haspopup="dialog" onClick={enquire}><MessageSquare size={17}/>{bulk?"Bulk enquiry":"Request quote"}</button>}
+    {supplier?.hasPhone&&canEnquire&&<button type="button" className={css.secondary} disabled={enquiryBusy||busy} aria-haspopup="dialog" onClick={()=>auth?.session?void reveal(enquire):enquire()}><Phone size={16}/>Contact supplier</button>}
     {open&&<dialog className={css.contactDialog} ref={dialog} aria-labelledby={titleId} onCancel={()=>setOpen(false)} onClick={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
       <header><div><small>Supplier contact</small><h2 id={titleId}>{supplier?.name||'Contact supplier'}</h2></div><button type="button" aria-label="Close supplier contact" onClick={()=>setOpen(false)}><X size={21}/></button></header>
       {busy?<p role="status"><LoaderCircle size={18}/>Loading contact…</p>:phone?<a className={css.phone} href={'tel:'+phone}><Phone size={20}/><bdi>{phone}</bdi></a>:<p role="alert">{error}<button type="button" onClick={()=>void reveal()}>Retry</button></p>}
       <button type="button" className={css.primary} onClick={()=>{setOpen(false);enquire();}}><MessageSquare size={16}/>Send enquiry</button>
-      {similar.length>0&&<section><h3>Similar construction materials</h3><div className={css.dialogProducts}>{similar.slice(0,3).map(product=><MaterialProductCard key={product.id} item={product} locale={locale}/>)}</div></section>}
+      {similar.length>0&&<section><h3>Similar construction materials</h3><HomeRail className={css.materialRail} label="Similar construction materials" stateKey={"contact-materials:"+item.id}>{similar.map(product=><MaterialProductCard key={product.id} item={product} locale={locale}/>)}</HomeRail></section>}
     </dialog>}
   </>}/>;
 }
@@ -72,10 +76,9 @@ function valueLabel(spec:Spec){
   return label+(spec.unit&&!label.toLowerCase().endsWith(spec.unit.toLowerCase())?' '+spec.unit:'');
 }
 function OtherSupplier({supplier,locale}:{supplier:Supplier;locale:string}){
-  const [failed,setFailed]=useState(false),cover=imageSource(supplier.cover);
   const href=`${localePrefix(locale)}/advertisers/${encodeURIComponent(supplier.id)}`;
   return <article className={css.supplierCard}>
-    <Link href={href} className={css.supplierCover} tabIndex={-1} aria-hidden="true"><Image src={cover&&!failed?cover:'/images/profile-cover-placeholder.svg'} fill sizes="(max-width:700px) 92vw,320px" alt="" unoptimized onError={()=>setFailed(true)}/>{supplier.featured&&<span className={css.featured}><Star size={12} fill="currentColor"/>Featured</span>}</Link>
+    <Link href={href} className={css.supplierCover} tabIndex={-1} aria-hidden="true"><SupplierCover cover={supplier.cover} fallback={supplier.coverFallback}/>{supplier.featured&&<span className={css.featured}><Star size={12} fill="currentColor"/>Featured</span>}</Link>
     <div className={css.supplierBody}><div className={css.supplierIdentity}><SupplierAvatar supplier={supplier}/><h3><Link href={href}>{supplier.name}</Link>{supplier.verified&&<BadgeCheck size={16} className={css.verified} aria-label="Verified supplier"/>}</h3></div>
       {supplier.location&&<p className={css.location}><MapPin size={15}/>{supplier.location}</p>}<SupplierRating supplier={supplier}/><p className={css.catalogueCount}>{supplier.productCount} published {supplier.productCount===1?'material':'materials'}</p>
       <Link className={css.secondary} href={href}>View supplier<ArrowUpRight size={15}/></Link>
@@ -83,11 +86,11 @@ function OtherSupplier({supplier,locale}:{supplier:Supplier;locale:string}){
   </article>;
 }
 export function MaterialProductDetails({item,locale}:{item:Listing;locale:string}){
-  const [discovery,setDiscovery]=useState<Discovery>(),[failure,setFailure]=useState(''),[attempt,retry]=useState(0),[articles,setArticles]=useState<ArticleCardData[]>(),[articleError,setArticleError]=useState(false);
-  useEffect(()=>{const abort=new AbortController();setFailure('');apiRequest<Discovery>(`/public/materials/${encodeURIComponent(item.id)}/discovery`,{signal:abort.signal}).then(setDiscovery).catch(e=>{if(!abort.signal.aborted)setFailure(e.message);});return()=>abort.abort();},[item.id,attempt]);
-  useEffect(()=>{const abort=new AbortController();setArticleError(false);const query=new URLSearchParams({locale,limit:'4',topic:'HELP_GUIDES'});void apiRequest<{items:ArticleCardData[]}>('/public/articles?'+query,{signal:abort.signal}).then(async result=>{if(result.items.length)return result;query.delete('topic');return apiRequest<{items:ArticleCardData[]}>('/public/articles?'+query,{signal:abort.signal});}).then(result=>{if(!abort.signal.aborted)setArticles(result.items);}).catch(()=>{if(!abort.signal.aborted)setArticleError(true);});return()=>abort.abort();},[locale]);
+  const [discovery,setDiscovery]=useState<Discovery>(),[failure,setFailure]=useState(''),[attempt,retry]=useState(0);
+  useEffect(()=>{const abort=new AbortController();setDiscovery(undefined);setFailure('');apiRequest<Discovery>(`/public/materials/${encodeURIComponent(item.id)}/discovery`,{signal:abort.signal}).then(result=>{if(!abort.signal.aborted)setDiscovery(result);}).catch(e=>{if(!abort.signal.aborted)setFailure(e.message);});return()=>abort.abort();},[item.id,attempt]);
   const d=item.data,supplier=discovery?.supplier,advertiserId=supplier?.id||text(d.advertiserId),brand=text(d.brand);
-  const category=text(d.categoryLabel)||materialCategories.find(c=>c.value===materialOptionValue(materialCategories,d.category))?.label||'Construction material';
+  const catalogue=useCatalogue("MATERIAL_CATEGORY");
+  const category=catalogue.items?.find(entry=>catalogueMatches(entry,text(d.category)))?.label||text(d.categoryLabel)||materialCategories.find(c=>c.value===materialOptionValue(materialCategories,d.category))?.label||'Construction material';
   const unit=text(d.unitLabel)||materialUnits.find(u=>u.value===materialOptionValue(materialUnits,d.unit))?.label||text(d.unit);
   const price=cost(item,locale)||'Price on request',summary=text(d.summary),rich=text(d.descriptionHtml);
   const specs:Spec[]=Array.isArray(d.technicalSpecs)?d.technicalSpecs.filter((s):s is Spec=>Boolean(s&&typeof s==='object'&&typeof s.name==='string')):[];
@@ -100,13 +103,14 @@ export function MaterialProductDetails({item,locale}:{item:Listing;locale:string
         <h1>{item.title}</h1>{summary&&<p className={css.summary}>{summary}</p>}
         {supplier&&<a className={css.reviewLink} href="#material-reviews"><SupplierRating supplier={supplier}/></a>}
         <section className={css.pricePanel} aria-label="Selling price"><small>Selling price</small><div><strong>{price}</strong>{price!=='Price on request'&&unit&&<span>/ {unit}</span>}</div>{typeof d.minimumOrderQuantity==='number'&&<p>Minimum order: {d.minimumOrderQuantity.toLocaleString(locale)}{unit?' '+unit:''}</p>}</section>
+        {(typeof d.priceIncludesTax==='boolean'||text(d.availabilityStatus)||item.status==='OUT_OF_STOCK')&&<p>{typeof d.priceIncludesTax==='boolean'?(d.priceIncludesTax?'Tax included. ':'Tax added separately. '):''}{item.status==='OUT_OF_STOCK'?'Out of stock':text(d.availabilityStatus).toLowerCase().replaceAll('_',' ')}</p>}
         <MaterialActions item={item} locale={locale} supplier={supplier} similar={discovery?.similar}/>
         <div className={css.highlights}>{d.deliveryAvailable===true&&<span><Truck size={20}/><span>Delivery<br/><strong>Available</strong></span></span>}<span><MessageSquare size={20}/><span>Bulk requirements<br/><strong>Enquire with supplier</strong></span></span></div>
         <div className={css.tools}><Link href={`${localePrefix(locale)}/materials?mCategory=${encodeURIComponent(text(d.category))}`}>{category}<ArrowRight size={13}/></Link><ReportProblem target="materials" id={item.id} title={item.title}/></div>
       </div>
       <aside className={css.supplierSidebar} aria-label="Supplier information">
-        <section className={css.supplierPanel}><h2>Supplier</h2>{supplier?<><div className={css.supplierIdentity}><SupplierAvatar supplier={supplier}/><h3>{supplier.name}{supplier.verified&&<BadgeCheck className={css.verified} size={16} aria-label="Verified supplier"/>}</h3></div>{supplier.location&&<p className={css.location}><MapPin size={15}/>{supplier.location}</p>}<SupplierRating supplier={supplier}/><Link className={css.secondary} href={`${localePrefix(locale)}/advertisers/${encodeURIComponent(supplier.id)}`}>View supplier profile<ArrowRight size={15}/></Link></>:<p role="status">{failure?'Supplier details could not be loaded.':'Loading supplier…'}</p>}</section>
-        <section className={css.bulkPanel}><h2>Have a large requirement?</h2><p>Share your project requirements and request a quote from this supplier.</p><MaterialActions item={item} locale={locale} supplier={supplier} similar={discovery?.similar}/></section>
+        <section className={css.supplierPanel}><h2>Supplier</h2>{supplier?<><div className={css.supplierIdentity}><SupplierAvatar supplier={supplier}/><h3>{supplier.name}{supplier.verified&&<BadgeCheck className={css.verified} size={16} aria-label="Verified supplier"/>}</h3></div>{supplier.location&&<p className={css.location}><MapPin size={15}/>{supplier.location}</p>}<SupplierRating supplier={supplier}/><Link className={css.secondary} href={`${localePrefix(locale)}/advertisers/${encodeURIComponent(supplier.id)}`}>View supplier profile<ArrowRight size={15}/></Link></>:failure?<p role="alert">Supplier details could not be loaded.</p>:<div role="status" aria-label="Loading supplier"><SkeletonLines count={5}/></div>}</section>
+        <section className={css.bulkPanel}><h2>Have a large requirement?</h2><p>Include quantity, selling unit, delivery city and required date so this supplier can quote for your project.</p><MaterialActions item={item} locale={locale} supplier={supplier} similar={discovery?.similar} bulk/></section>
       </aside>
     </div>
     <div className={css.information}>
@@ -116,10 +120,11 @@ export function MaterialProductDetails({item,locale}:{item:Listing;locale:string
       <section className={css.panel} id="material-specifications"><h2>Key specifications</h2><dl className={css.specs}>{[...specs,...facts.filter(f=>!specs.some(s=>s.name.toLowerCase()===f.name.toLowerCase()))].map((spec,i)=><div key={spec.name+i}><dt>{spec.name}</dt><dd>{valueLabel(spec)}</dd></div>)}</dl></section>
     </div>
     {advertiserId&&<div id="material-reviews" className={css.reviews}><AdvertiserReviews id={advertiserId} locale={locale}/></div>}
+    {supplier&&Boolean(discovery?.suppliers.length)&&<details className={css.comparison}><summary>Compare suppliers</summary><p>Compare public supplier information. Request quotes to confirm prices, tax and delivery for the same quantity and selling unit.</p><div role="region" aria-label="Supplier comparison" tabIndex={0}><table><caption>Suppliers with materials in this category</caption><thead><tr><th scope="col">Supplier</th><th scope="col">Location</th><th scope="col">Verification</th><th scope="col">Reviews</th><th scope="col">Published materials</th></tr></thead><tbody>{[supplier,...discovery!.suppliers].map(row=><tr key={row.id}><th scope="row"><Link href={`${localePrefix(locale)}/advertisers/${encodeURIComponent(row.id)}`}>{row.name}</Link></th><td>{row.location||'Not provided'}</td><td>{row.verified?'Verified':'Not verified'}</td><td>{row.reviewCount&&row.rating!=null?`${row.rating} / 5 (${row.reviewCount})`:'No reviews yet'}</td><td>{row.productCount}</td></tr>)}</tbody></table></div></details>}
     <section className={css.section} id="similar-materials"><header><div><span className={css.eyebrow}>For your next project</span><h2>Similar construction materials</h2></div><Link href={`${localePrefix(locale)}/materials?mCategory=${encodeURIComponent(text(d.category))}`}>Browse materials<ArrowRight size={16}/></Link></header>
-      {discovery?.similar.length?<div className={css.products}>{discovery.similar.map(product=><MaterialProductCard key={product.id} item={product} locale={locale}/>)}</div>:<p className={css.empty} role="status">{failure?'Similar materials could not be loaded.':discovery?'No other materials in this category yet.':'Finding similar materials…'}{failure&&<button type="button" onClick={()=>retry(n=>n+1)}>Retry</button>}</p>}
+      {discovery?.similar.length?<HomeRail className={css.materialRail} label="Similar construction materials" stateKey={"similar-materials:"+item.id}>{discovery.similar.map(product=><MaterialProductCard key={product.id} item={product} locale={locale}/>)}</HomeRail>:!discovery&&!failure?<ContentCardSkeletons kind="material" count={3} layout="rail" label="Loading similar materials"/>:<p className={css.empty} role="status">{failure?'Similar materials could not be loaded.':discovery?'No other materials in this category yet.':'Finding similar materials…'}{failure&&<button type="button" onClick={()=>retry(n=>n+1)}>Retry</button>}</p>}
     </section>
-    <section className={css.section} id="other-suppliers"><header><div><span className={css.eyebrow}>Explore your options</span><h2>Other suppliers</h2></div><Link href={`${localePrefix(locale)}/materials`}>Explore catalogue<ArrowRight size={16}/></Link></header>{discovery?.suppliers.length?<div className={css.suppliers}>{discovery.suppliers.map(s=><OtherSupplier key={s.id} supplier={s} locale={locale}/>)}</div>:<p className={css.empty} role="status">{failure?'Suppliers could not be loaded.':discovery?'More suppliers will appear here when matching materials are published.':'Finding suppliers…'}</p>}</section>
-    <section className={css.section} id="material-articles"><header><div><span className={css.eyebrow}>Ideas &amp; advice</span><h2>Articles &amp; guides</h2></div><Link href={`${localePrefix(locale)}/articles`}>View all articles<ArrowRight size={16}/></Link></header>{articles?.length?<div className={css.articles}>{articles.map(article=><ArticleCard key={article.id} article={article} locale={locale} compact/>)}</div>:<p className={css.empty} role="status">{articleError?'Articles could not be loaded.':articles?'New guides will appear here when they are published.':'Loading articles…'} <Link href={`${localePrefix(locale)}/articles`}>Browse articles</Link></p>}</section>
+    <section className={css.section} id="other-suppliers"><header><div><span className={css.eyebrow}>Explore your options</span><h2>Other suppliers</h2></div><Link href={`${localePrefix(locale)}/materials`}>Explore catalogue<ArrowRight size={16}/></Link></header>{discovery?.suppliers.length?<div className={css.suppliers}>{discovery.suppliers.map(s=><OtherSupplier key={s.id} supplier={s} locale={locale}/>)}</div>:!discovery&&!failure?<ContentCardSkeletons kind="supplier" count={4} columns={4} label="Loading suppliers"/>:<p className={css.empty} role="status">{failure?'Suppliers could not be loaded.':discovery?'More suppliers will appear here when matching materials are published.':'Finding suppliers…'}</p>}</section>
+    <MaterialArticles locale={locale} variant="material"/>
   </article>;
 }

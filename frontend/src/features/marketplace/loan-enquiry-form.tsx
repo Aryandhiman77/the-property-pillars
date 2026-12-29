@@ -42,7 +42,7 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
   const t = useTranslations("Site");
   const locale = useLocale();
   const id = useId();
-  const initialValue = (name: string) => String(initial.data?.[name] ?? (name === "fullName" ? contactDefaults?.fullName : name === "phone" ? contactDefaults?.phone : name === "email" ? contactDefaults?.email : "") ?? "");
+  const initialValue = (name: string) => String(initial.data?.[name] ?? (name === "loanType" ? "HOME_LOAN" : name === "fullName" ? contactDefaults?.fullName : name === "phone" ? contactDefaults?.phone : name === "email" ? contactDefaults?.email : "") ?? "");
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -83,6 +83,7 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
     const name = data.fullName.trim();
     const city = data.city.trim();
     const phone = normalizeContactPhone(data.phone);
+    if (!loanTypeOptions.some(option => option.value === data.loanType)) invalid.loanType = "Only home loan enquiries are currently supported.";
     if (name.length < 2) invalid.fullName = "Enter your full name.";
     if (!city) invalid.city = "Enter the city where the property is located.";
     if (!phone) invalid.phone = "Enter a phone number with 7 to 15 digits, including the country code if needed.";
@@ -160,6 +161,7 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
     </fieldset>
     <fieldset className={styles.loanGroup} disabled={saving}>
       <legend>{t("loanDetails")}</legend>
+      <p>Home loan enquiries only. This request is not a loan approval or an application to a bank.</p>
       <div className={styles.loanGrid}>
         {select("loanType", "Loan type", loanTypeOptions)}
         {input("city", locale === "en" ? "Property city" : t("city"), {placeholder: "e.g. Ambala", required: true, maxLength: 120})}

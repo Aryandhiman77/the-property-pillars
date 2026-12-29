@@ -7,6 +7,7 @@ import {Check} from "lucide-react";
 import {homeLoanOffers} from "@/config/home-loan-rates";
 import styles from "./home-loan-guide.module.css";
 import {scrollToLoanSection} from "./loan-navigation";
+import {estimateLoanEligibility as estimate} from "./loan-schedule";
 
 const examples = {
   Home: {years: 20, rate: 8.5}, Car: {years: 5, rate: 9},
@@ -17,15 +18,6 @@ const bands = [
   {label: "750 and above — excellent", share: 55}, {label: "700–749", share: 50},
   {label: "Below 700 or no score", share: 40},
 ];
-
-function estimate(age: number, endAge: number, income: number, commitments: number, share: number, years: number, rate: number) {
-  const months = Math.max(0, Math.min(years, endAge - age)) * 12;
-  const payment = months ? Math.max(0, income * share / 100 - commitments) : 0;
-  const monthlyRate = rate / 1200;
-  const principal = monthlyRate ? payment * -Math.expm1(-months * Math.log1p(monthlyRate)) / monthlyRate : payment * months;
-  const total = payment * months;
-  return {months, payment, principal, total, interest: total - principal, rate, share, endAge};
-}
 
 export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:string}) {
   const [type, setType] = useState<LoanType>("Home");
@@ -49,6 +41,7 @@ export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:s
   return <section id={id} className={`${styles.panel} ${styles.eligibility}`} aria-labelledby={`${id}-title`}>
     <form className={styles.inputs} onSubmit={calculate} onChange={() => setChanged(true)}>
       <h2 id={`${id}-title`}>Check Your Loan Eligibility</h2>
+      <p className={styles.note}>Illustrative estimate, not a lender decision. Example rates, income limits and repayment ages are calculator assumptions; change the rate and tenure to model your own situation.</p>
       <div className={styles.pair}>
         <TextField variant="filled" label="Age" name="age" type="number" defaultValue="30" required
           slotProps={{...fieldSlots, htmlInput: {min: 18, max: 100}}} />
@@ -66,7 +59,7 @@ export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:s
       <TextField variant="filled" select label="Credit Score Band" name="share" defaultValue={55} slotProps={selectSlots}>
         {bands.map(b => <option key={b.share} value={b.share}>{b.label}</option>)}
       </TextField>
-      <fieldset className={styles.choice}><legend>Loan Type</legend>
+      <fieldset className={styles.choice}><legend>Calculator examples · not product offers</legend>
         <ToggleButtonGroup fullWidth exclusive aria-label="Loan type" value={type}
           onChange={(_, next: LoanType | null) => {
             if (!next) return;
@@ -113,7 +106,7 @@ export function LoanEligibility({locale,id="eligibility"}: {locale: string;id?:s
         </ul>
         <Button variant="outlined" href="#bank-offers">Check Bank Offers</Button>
       </div>
-      <p className={styles.note}>Estimate assumes repayment by age {result.endAge}. Each lender sets its own eligibility rules.</p>
+      <p className={styles.note}>Estimate assumes repayment by age {result.endAge} and a {result.share}% income limit for all EMIs. These are modelling assumptions, not bank eligibility criteria. Taxes and fees are excluded. Each lender assesses eligibility independently.</p>
     </aside>
   </section>;
 }

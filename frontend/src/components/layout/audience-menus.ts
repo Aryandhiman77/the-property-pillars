@@ -270,6 +270,7 @@ export function audienceMenus(
     link(t("projects"), "/projects"),
   ]);
   const services = group(t("services"), people, marketplace);
+  const more = group(marketplaceNavigationLabels(locale).more, column(t("services"), marketplaceServiceLinks(locale,t)), column(marketplaceNavigationLabels(locale).more, marketplaceMoreLinks(locale,t,articles)));
   const reading = group(articles, column(articles, [link(articles, "/articles")]));
   const marketInsights = group(
     insights,
@@ -293,6 +294,7 @@ export function audienceMenus(
       search(t("propertyPosterOwner"), { postedBy: "OWNER" }),
       search(t("searchReady"), { construction: "READY_TO_MOVE" }),
       link(t("projects"), "/projects"),
+      ...(rent ? [search(marketplaceNavigationLabels(locale).lease, {intent:"LEASE"})] : []),
     ]);
     const cities = column(
       t("cities"),
@@ -326,6 +328,7 @@ export function audienceMenus(
         marketInsights,
         reading,
         services,
+        more,
       ],
     };
   }
@@ -341,6 +344,7 @@ export function audienceMenus(
         marketInsights,
         reading,
         services,
+        more,
       ],
     },
     {
@@ -363,7 +367,10 @@ export function audienceMenus(
         group(research, resources, people),
         services,
         reading,
+        more,
       ],
     },
   ];
 }
+import {marketplaceMoreLinks,marketplaceServiceLinks} from "@/config/marketplace-navigation";
+import {marketplaceNavigationLabels} from "@/i18n/marketplace-navigation-labels";

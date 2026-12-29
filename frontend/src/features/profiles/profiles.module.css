@@ -17,7 +17,11 @@
 .fileDropzone span {font-size:12px;overflow-wrap:anywhere}
 .fileDropzone small {font-size:11px}
 .fileDropzone svg {color:var(--dashboard-brand-ink,#167b86);width:28px;height:28px}
-.fileField>a {color:var(--dashboard-brand-ink,#18475a)}
+.savedFileActions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:100%}
+.savedFileActions a {color:var(--dashboard-brand-ink,#18475a);overflow-wrap:anywhere}
+.fileField .savedFileActions button {display:inline-flex;align-items:center;gap:5px;padding:5px 9px;min-height:32px;background:transparent;color:var(--dashboard-danger-text,#9f3036);border:1px solid var(--dashboard-danger-line,#e8b7b3);border-radius:7px;cursor:pointer;font:inherit;font-size:13px}
+.fileField .savedFileActions button:hover {background:var(--dashboard-danger-bg,#fff0ef)}
+.fileField[data-cover] .savedFileActions {justify-self:end;padding-inline:8px}
 .panel .fileDropzone input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
 .field:has([role=combobox]),.field:has(.chips) {grid-column:1/-1}
 .panel .chips button {font-size:11px;line-height:1.35;min-height:26px;border-radius:99px;padding:3px 8px;min-width:0}

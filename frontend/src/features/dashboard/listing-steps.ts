@@ -1,4 +1,5 @@
-export const listingSections = [
+import {propertySpecificationFields} from "@the-property-pillar/contracts";
+const baseListingSections = [
   {
     step: 1,
     stage: 0,
@@ -84,6 +85,9 @@ export const listingSections = [
   { step: 17, stage: 2, label: "Listing cards", keys: [] },
   { step: 18, stage: 2, label: "Publication", keys: ["consentAccepted"] },
 ];
+// Keep the existing compact stages. Supported extra fields live in their optional details.
+const placedFields=new Set(baseListingSections.flatMap(section=>section.keys));
+export const listingSections=baseListingSections.map(section=>({...section,keys:[...section.keys,...Object.entries(propertySpecificationFields).filter(([key,definition])=>!placedFields.has(key)&&key!=="listingReference"&&(definition[0]==="Pricing"?9:definition[0]==="Location"?3:1)===section.step).map(([key])=>key)]}));
 export const stageStarts = [1, 10, 17] as const;
 export function listingSection(step: number) {
   // Older drafts store the original dashboard wizard's step number.

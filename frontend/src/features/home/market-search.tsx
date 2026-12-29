@@ -11,25 +11,21 @@ import {useMobileSearchLink} from "./mobile-search-link";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
 
-import {ArrowRight, ChevronDown, LocateFixed, Mic, Search, SlidersHorizontal, X} from "lucide-react";
-import {constructionStatuses, propertyTypeKey, propertyTypesByCategory} from "@the-property-pillar/contracts";
+import {ArrowRight, ChevronDown, LocateFixed, Mic, Search, SlidersHorizontal} from "lucide-react";
+import {constructionStatuses, propertyTypeKey,propertyBrowsingGroups,propertyBrowseShortcuts,residentialSearch,propertyFieldApplies,propertyComparisonContext,propertyPaymentFrequencies,propertySearchData} from "@the-property-pillar/contracts";
 import {useSiteLocation} from "@/features/location/site-location";
 import {countryName} from "@/config/listing-geography";
 import {apiRequest} from "@/lib/api/client";
 import {useTranslations} from "next-intl";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
+import {Suspense, useCallback, useEffect,useMemo, useId, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
 import type {ReactNode} from "react";
-import {directoryFilterOptions, marketplaceSearchScopes, type MarketplaceSearchScope} from "./search-scopes";
+import {useCatalogue} from "@/features/marketplace/use-catalogue";
+import {catalogueMatches} from "@the-property-pillar/contracts";
+import {directoryFilterOptions,displayOption, marketplaceSearchScopes, type MarketplaceSearchScope} from "./search-scopes";
 import styles from "./market-search.module.css";
 
-const typesForSegment = {
-  ALL: [] as string[],
-  RESIDENTIAL: [...propertyTypesByCategory.RESIDENTIAL, "Residential Plot", "Other"],
-  COMMERCIAL: [...propertyTypesByCategory.COMMERCIAL, "Commercial Plot", "Industrial Plot", "Other"],
-  PLOT_LAND: [...propertyTypesByCategory.PLOT_LAND, "Other"],
-};
-type Segment = keyof typeof typesForSegment;
+type Segment = string;
 type Suggestion = {kind: "state" | "city" | "locality" | "project" | "listing"; value: string; country: string; context: string; id: string | null};
 type Recognition = {
   lang: string;
@@ -73,7 +69,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
   const [directoryFilters, setDirectoryFilters] = useState<Record<string, string>>({});
   const [facets, setFacets] = useState<Record<string, string[]>>({});
   const [segment, setSegment] = useState<Segment>(advanced ? "ALL" : "RESIDENTIAL");
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(typesForSegment[segment]);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [typeOpen, setTypeOpen] = useState(false);
   const [country, setCountry] = useState("");
   const [term, setTerm] = useState("");
@@ -103,9 +99,27 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
   const matches = suggestions?.term === q && suggestions.country === country && suggestions.directory === currentScope.route ? suggestions.items.filter(item=>!advanced || item.kind!=="listing") : [];
   const typing = !selected && q.length > 0;
   const expanded = typing && focused && matches.length > 0;
-  const availableTypes = typesForSegment[segment];
+  const propertyCatalogue=useCatalogue("properties",{country:country||place?.countryCode,purpose:intent||undefined});
+  const scopeCatalogue=useCatalogue(scope,{country:country||place?.countryCode});
+  const typeSelectionMode=useRef<"all"|"custom">("all");
+  const typesForSegment=useMemo(()=>{
+    const rows=propertyCatalogue.items??[],types=rows.filter(row=>row.kind==="PROPERTY_TYPE"&&row.code!=="FLAT");
+    const map:Record<string,string[]>={ALL:types.map(row=>row.code)};
+    for(const group of propertyBrowsingGroups(rows))map[group.code]=group.types.map(row=>row.code);
+    for(const [root,codes] of Object.entries(propertyBrowseShortcuts))if(map[root])map[root]=[...new Set([...map[root]!,...codes.filter(code=>types.some(row=>row.code===code))])];
+    return map;
+  },[propertyCatalogue.items]);
+  const typeChoices=useRef(typesForSegment);typeChoices.current=typesForSegment;
+  const availableTypes = typesForSegment[segment]??[];
+  const showBedroomFilter=residentialSearch({browseGroup:segment==="ALL"?undefined:segment,types:selectedTypes.join(",")});
+  const propertyFilterData=propertySearchData({browseGroup:segment==="ALL"?undefined:segment,types:selectedTypes.join(",")});
+  const [paymentFrequency,setPaymentFrequency]=useState("Monthly"),[priceBasis,setPriceBasis]=useState("PROPERTY");
+  useEffect(()=>{
+    if(!propertyCatalogue.items)return;
+    setSelectedTypes(previous=>typeSelectionMode.current==="all"?typesForSegment[segment]??[]:previous.map(value=>propertyCatalogue.items?.find(row=>row.kind==="PROPERTY_TYPE"&&catalogueMatches(row,value))?.code??value));
+  },[typesForSegment,segment,propertyCatalogue.items]);
   const {country:currencyCountry,currency:currencyCode}=useLocationCurrency(country || places[0]?.country);
-  const scopeFilters = directoryFilterOptions(scope, facets).filter(filter=>!advanced || !propertySearch || ["parking","furnishing","rera"].includes(filter.key));
+  const scopeFilters = directoryFilterOptions(scope, facets,scopeCatalogue.items,directoryFilters).filter(filter=>(!advanced || !propertySearch || ["parking","furnishing","rera"].includes(filter.key))&&(!propertySearch||propertyFieldApplies(filter.key,propertyFilterData)));
   const activeFilterCount = [hasBudget && (min || max), ...(propertySearch ? [bedrooms, construction, postedBy, featured, selectedTypes.length !== availableTypes.length] : []), scope!=="materials"&&scope!=="projects"&&country, ...Object.values(directoryFilters)].filter(Boolean).length;
 
   useEffect(()=>{
@@ -139,10 +153,12 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
     const changedSearch=restoredSearch.current!==searchKey;
     restoredSearch.current=searchKey;
     if (activeScope) setScope(activeScope);
-    const savedSegment = params.get("segment");
-    const nextSegment: Segment = savedSegment && savedSegment in typesForSegment ? savedSegment as Segment : "ALL";
+    const savedSegment = params.get("browseGroup")||params.get("segment");
+    setPaymentFrequency(params.get("priceFrequency")||"Monthly");setPriceBasis(params.get("priceBasis")||"PROPERTY");
+    const nextSegment: Segment = savedSegment || "ALL";
     setSegment(nextSegment);
-    setSelectedTypes(params.get("types") ? Object.values(typesForSegment).flat().filter(type => params.get("types")!.split(",").includes(propertyTypeKey(type))) : typesForSegment[nextSegment]);
+    typeSelectionMode.current=params.get("types")?"custom":"all";
+    setSelectedTypes(params.get("types")?params.get("types")!.split(","):typeChoices.current[nextSegment]??[]);
     setMin(params.get("minPrice") || "");
     setMax(params.get("maxPrice") || "");
     setBedrooms(params.get("bedrooms") || "");
@@ -195,7 +211,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
         .catch(() => {if (!controller.signal.aborted) {setSuggestions(null); setSuggestionFailure(q);}});
     }, 220);
     return () => {window.clearTimeout(timeout); controller.abort();};
-  }, [q, selected, focused, country, currentScope.route, advanced, scope]);
+  }, [q, selected, focused, country, currentScope.route, scope]);
 
   useEffect(() => {
     if (!locationRequested || status === "loading") return;
@@ -237,7 +253,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
 
   function chooseSegment(value: Segment, open = false) {
     setSegment(value);
-    setSelectedTypes(typesForSegment[value]);
+    typeSelectionMode.current="all";setSelectedTypes(typesForSegment[value]??[]);
     setTypeOpen(open);
   }
 
@@ -297,7 +313,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
   function searchParams() {
     const params = new URLSearchParams(currentScope.fixed);
     if (propertySearch && intent) params.set("intent", intent);
-    if (propertySearch && segment !== "ALL") params.set("segment", segment);
+    if (propertySearch && segment !== "ALL") params.set("browseGroup", segment);
     if (propertySearch && selectedTypes.length && selectedTypes.length !== availableTypes.length) {
       params.set("types", selectedTypes.map(propertyTypeKey).join(","));
     }
@@ -308,13 +324,15 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
     if (propertySearch && featured) params.set("featured", "1");
     if (country && scope !== "projects") params.set("country", country);
     if (hasBudget && (min || max)) params.set("currency", currencyCode);
-    for (const {kind, value, country: code, context} of places) {
-      params.append("place", JSON.stringify({kind, value, country: code || undefined, context: context || undefined}));
+    if(scope==="workers"&&(min||max||directoryFilters.rateBasis)){params.set("rateBasis",directoryFilters.rateBasis||"Daily");params.set("currency",currencyCode);}
+    for (const {kind, value, country: code, context,id} of places) {
+      params.append("place", JSON.stringify({kind, value,cityId:kind==="city"&&id?id:undefined,exact:true,country: code || undefined, context: context || undefined}));
     }
     const selectedFilters = {
-      ...directoryFilters, ...(hasBudget ? {minPrice: min, maxPrice: max} : {}), ...(propertySearch ? {bedrooms, construction, postedBy} : {}),
+      ...directoryFilters, ...(hasBudget ? {minPrice: min, maxPrice: max} : {}), ...(propertySearch ? {bedrooms:showBedroomFilter?bedrooms:"", construction:propertyFieldApplies("constructionStatus",propertyFilterData)?construction:"", postedBy} : {}),
     };
     for (const [key, value] of Object.entries(selectedFilters)) if (value) params.set(key, value);
+    if(propertySearch){if(["RENT","LEASE"].includes(intent)){params.set("priceFrequency",paymentFrequency);params.set("priceBasis",priceBasis);}const context=propertyComparisonContext(Object.fromEntries(params));if(context)for(const [key,value]of Object.entries(context))params.set(key,value);else{params.delete("priceFrequency");params.delete("priceBasis");}}
     return normalizeLocationSearchParams(params,scope).toString();
   }
   const queryString = searchParams();
@@ -335,7 +353,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
       for(const key of ["q","place","city","locality","state","projectName"])params.delete(key);
       if(["city","state","locality"].includes(picked.kind)){
         if(phrase?.keyword)params.set("q",phrase.keyword);
-        params.set("place",JSON.stringify({kind:picked.kind,value:picked.value,country:picked.country||undefined,context:picked.context||undefined}));
+        params.set("place",JSON.stringify({kind:picked.kind,value:picked.value,cityId:picked.kind==="city"?picked.id||undefined:undefined,exact:true,country:picked.country||undefined,context:picked.context||undefined}));
       }else params.set(propertySearch&&picked.kind==="project"?"projectName":"q",picked.value);
     }else if(q&&!phrase){
       const normal=(value:string)=>value.trim().toLocaleLowerCase();
@@ -354,7 +372,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
   }
   function onSubmit(event:FormEvent<HTMLFormElement>){event.preventDefault();void runSearch();}
 
-  const segmentLabel = {ALL: t("allSearchTypes"), RESIDENTIAL: t("searchResidential"), COMMERCIAL: t("searchCommercial"), PLOT_LAND: t("land")};
+  const segmentLabel:Record<string,string>={ALL:t("allSearchTypes"),...Object.fromEntries(propertyBrowsingGroups(propertyCatalogue.items??[]).map(group=>[group.code,group.label]))};
   const kindLabels = {state: t("searchState"), city: t("searchCity"), locality: t("searchLocality"), project: t("searchProject"), listing: t("listingTitle")};
   const scopeLabels: Record<SearchTab, string> = {
     properties: t("properties"), materials: t("materials"), professionals: t("professionals"), dealers: t("dealers"),
@@ -409,7 +427,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
         <MuiButton type="button" aria-pressed={intent === "SALE"} onClick={() => setIntent("SALE")}>{t("buy")}</MuiButton>
         <MuiButton type="button" aria-pressed={intent === "RENT"} onClick={() => setIntent("RENT")}>{t("rent")}</MuiButton>
         {headerSearch && <MuiButton type="button" aria-expanded={typeOpen} aria-controls={panelId} onClick={() => setTypeOpen(!typeOpen)}>
-          {segmentLabel[segment]} <ChevronDown size={15} aria-hidden="true" />
+          {segmentLabel[segment]??displayOption(segment)} <ChevronDown size={15} aria-hidden="true" />
         </MuiButton>}
       </div>}
       {typeOpen && propertySearch && <div className={styles.typePanel} id={panelId}>
@@ -421,7 +439,7 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
         </div>
         <div className={styles.typeGrid}>
           {availableTypes.map((label) => <label key={label}><MaterialInput type="checkbox" checked={selectedTypes.includes(label)}
-            onChange={(event) => setSelectedTypes(event.target.checked ? [...selectedTypes, label] : selectedTypes.filter((type) => type !== label))} />{label}</label>)}
+            onChange={(event) => {typeSelectionMode.current="custom";setSelectedTypes(event.target.checked ? [...selectedTypes, label] : selectedTypes.filter((type) => type !== label));}} />{propertyCatalogue.items?.find(row=>row.kind==="PROPERTY_TYPE"&&row.code===label)?.label??displayOption(label)}</label>)}
         </div>
       </div>}
       <div className={styles.filters}>
@@ -432,25 +450,25 @@ function SearchForm({locale, children, compact = false, advanced = false,simple=
         </label>}
         {advanced && propertySearch && <MuiButton className={styles.typeChip} data-active={segment!=="ALL"} type="button" aria-expanded={typeOpen} aria-controls={panelId} onClick={()=>setTypeOpen(!typeOpen)}>Property type <ChevronDown size={13}/></MuiButton>}
         {hasBudget && <details name={panelId} ref={budgetPanel} className={styles.budget}>
-          <summary data-active={Boolean(min || max)}>{t("searchBudget")} <ChevronDown size={15} aria-hidden="true" /></summary>
+          <summary data-active={Boolean(min || max)}>{scope==="workers"?"Service rate":t("searchBudget")} <ChevronDown size={15} aria-hidden="true" /></summary>
           <div className={styles.budgetPanel}>
-            <label>{t("searchMinBudget")}<PriceAmountInput label="Minimum budget" value={min} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMin(value);setBudgetError(false);}}/></label>
-            <label>{t("searchMaxBudget")}<PriceAmountInput label="Maximum budget" value={max} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMax(value);setBudgetError(false);}}/></label>
+            {scope==="workers"?<><label>Minimum service rate ({currencyCode})<MaterialInput aria-label="Minimum service rate" type="number" min={0} value={min} aria-invalid={budgetError} onChange={event=>{setMin(event.target.value);setBudgetError(false);}}/></label><label>Maximum service rate ({currencyCode})<MaterialInput aria-label="Maximum service rate" type="number" min={0} value={max} aria-invalid={budgetError} onChange={event=>{setMax(event.target.value);setBudgetError(false);}}/></label></>:<><label>{t("searchMinBudget")}<PriceAmountInput label="Minimum budget" value={min} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMin(value);setBudgetError(false);}}/></label><label>{t("searchMaxBudget")}<PriceAmountInput label="Maximum budget" value={max} currency={currencyCode} aria-invalid={budgetError} onChange={value=>{setMax(value);setBudgetError(false);}}/></label></>}
             {budgetError && <p className={styles.budgetError} id={`${panelId}-budget`} role="alert">{t("searchBudgetError")}</p>}
           </div>
         </details>}
-        {propertySearch && <><label className={styles.filterSelect} data-filter="bedrooms" data-active={Boolean(bedrooms)}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
+        {propertySearch && <>{showBedroomFilter&&<label className={styles.filterSelect} data-filter="bedrooms" data-active={Boolean(bedrooms)}><MaterialSelect aria-label={t("searchBedrooms")} value={bedrooms} onChange={(event) => setBedrooms(event.target.value)}>
           <option value="">{t("searchBedrooms")}</option>{["0", "1", "2", "3", "4", "5+"].map((value) => <option key={value} value={value}>{value} · {t("searchBedrooms")}</option>)}
-        </MaterialSelect></label>
-        <label className={styles.filterSelect} data-filter="construction" data-active={Boolean(construction)}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
+        </MaterialSelect></label>}
+        {propertyFieldApplies("constructionStatus",propertyFilterData)&&<label className={styles.filterSelect} data-filter="construction" data-active={Boolean(construction)}><MaterialSelect aria-label={t("searchConstruction")} value={construction} onChange={(event) => setConstruction(event.target.value)}>
           <option value="">{t("searchConstruction")}</option>{constructionStatuses.map((value, index) => <option key={value} value={value}>{t((["searchReady", "searchUnderConstruction", "searchNewLaunch"] as const)[index])}</option>)}
-        </MaterialSelect></label>
+        </MaterialSelect></label>}
+        {["RENT","LEASE"].includes(intent)&&<><label>Budget payment frequency<MaterialSelect aria-label="Budget payment frequency" value={paymentFrequency} onChange={e=>setPaymentFrequency(e.target.value)}>{propertyPaymentFrequencies.map(value=><option key={value}>{value}</option>)}</MaterialSelect></label><label>Budget price basis<MaterialSelect aria-label="Budget price basis" value={priceBasis} onChange={e=>setPriceBasis(e.target.value)}><option value="PROPERTY">Entire property</option><option value="BED">Per bed</option><option value="ROOM">Per room</option></MaterialSelect></label></>}
         <label className={styles.filterSelect} data-filter="postedBy" data-active={Boolean(postedBy)}><MaterialSelect aria-label={t("listedBy")} value={postedBy} onChange={(event) => setPostedBy(event.target.value)}>
           <option value="">{t("listedBy")}</option><option value="OWNER">{t("propertyPosterOwner")}</option><option value="DEALER">{t("propertyPosterDealer")}</option><option value="BUILDER">{t("propertyPosterBuilder")}</option>
         </MaterialSelect></label>
         <label className={styles.filterCheck} data-active={featured}><MaterialInput type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />{advanced?"Featured":t("featuredProperties")}</label></>}
         {scopeFilters.map(({key, label, options}) => <label className={styles.filterSelect} key={key} data-filter={key} data-active={Boolean(directoryFilters[key])}>
-          <MaterialSelect aria-label={label} value={directoryFilters[key] ?? ""} onChange={(event) => setDirectoryFilters((current) => ({...current, [key]: event.target.value}))}>
+          <MaterialSelect aria-label={label} value={directoryFilters[key] ?? ""} onChange={(event) => setDirectoryFilters((current) => ({...current, ...(key==="professionalGroup"?{serviceType:""}:key==="tradeGroup"?{trade:""}:{}),[key]: event.target.value}))}>
             <option value="">{label}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </MaterialSelect></label>)}
         {scope !== "materials" && scope !== "projects" && <label className={`${styles.filterSelect} ${styles.country} ${advanced?styles.advancedCountry:""}`} data-active={Boolean(selected?.country || country)}><MaterialSelect aria-label={t("country")} value={selected?.country || country} onChange={(event) => {setCountry(event.target.value); setSelected(null); setActive(-1);}}>

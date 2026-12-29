@@ -1,5 +1,6 @@
 "use client";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {RailControls} from "@/components/ui/rail-controls";
 import {
   listingNavigationEvent,
   railPosition,
@@ -11,14 +12,17 @@ export function HomeRail({
   className = "",
   label,
   stateKey = label,
+  alwaysShowControls = false,
 }: {
   children: ReactNode;
   className?: string;
   label: string;
   stateKey?: string;
   headerControls?: boolean;
+  alwaysShowControls?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
   useLayoutEffect(() => {
     const rail = ref.current;
     if (!rail) return;
@@ -44,8 +48,9 @@ export function HomeRail({
     };
   }, [children, stateKey]);
   return (
-    <div className={styles.railFrame}>
+    <div className={styles.railFrame} data-slider-frame>
       <div
+        id={id}
         className={`${styles.rail} ${className}`}
         ref={ref}
         tabIndex={0}
@@ -55,6 +60,7 @@ export function HomeRail({
       >
         {children}
       </div>
+      <RailControls track={ref} controlsId={id} label={label} alwaysVisible={alwaysShowControls}/>
     </div>
   );
 }

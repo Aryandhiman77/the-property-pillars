@@ -47,6 +47,19 @@ export function getDeliveryCity(id: unknown) {
 export function getDeliveryCityCentre(id: string) {
   return (index ??= loadIndex()).centres.get(id);
 }
+/** Explicit nearby discovery uses real catalogue centres, never a nationwide fallback. */
+export function nearbyDeliveryCities(id:string,radiusKm=25) {
+  const data=(index ??= loadIndex()),origin=data.centres.get(id),city=data.byId.get(id);
+  if(!origin||!city)return [];
+  const radians=(n:number)=>n*Math.PI/180;
+  return [...data.centres].flatMap(([key,point])=>{
+    const candidate=data.byId.get(key)!;
+    if(candidate.countryCode!==city.countryCode||Math.abs(point.latitude-origin.latitude)>radiusKm/110)return [];
+    const a=Math.sin(radians(point.latitude-origin.latitude)/2)**2+Math.cos(radians(origin.latitude))*Math.cos(radians(point.latitude))*Math.sin(radians(point.longitude-origin.longitude)/2)**2;
+    const distance=6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)));
+    return distance<=radiusKm?[{city:candidate,distance}]:[];
+  }).sort((a,b)=>a.distance-b.distance).slice(0,80).map(row=>row.city);
+}
 export function nearestDeliveryCity(latitude: number, longitude: number, maxKm = 35) {
   const data = (index ??= loadIndex());
   const radians = (value: number) => value * Math.PI / 180;

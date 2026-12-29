@@ -8,6 +8,9 @@ import {PageDiscovery} from "@/features/home/page-discovery";
 import {MarketplaceAccountLink} from "@/features/auth/marketplace-session";
 import styles from "./marketplace-footer.module.css";
 import {FooterPostingLink} from "./posting-action";
+import {marketplaceMainLinks} from "@/config/marketplace-navigation";
+import {marketplaceNavigationLabels} from "@/i18n/marketplace-navigation-labels";
+import type {AppLocale} from "@/i18n/config";
 
 function external(value: string | undefined) {
   return value && URL.canParse(value) && new URL(value).protocol === "https:" ? value : undefined;
@@ -16,10 +19,11 @@ export async function MarketplaceFooter({locale}: {locale: string}) {
   const t = await getTranslations("Site");
   const editorial = await getTranslations("Articles");
   const prefix = localePrefix(locale);
-  const quick = [
-    [t("listProperty"), "post-property"], [t("properties"), "properties"],
-    [t("buildingMaterials"), "materials"], [t("professionals"), "professionals"], [t("loanCalculator"), "finance-services"], [editorial("title"), "articles"], [t("jobs"), "jobs"],
-  ];
+  const quick = marketplaceMainLinks(locale as AppLocale,t,editorial("title"));
+  const stores = [
+    {store:"Google Play",icon:FaGooglePlay,url:external(process.env.NEXT_PUBLIC_GOOGLE_PLAY_URL)},
+    {store:"App Store",icon:FaApple,url:external(process.env.NEXT_PUBLIC_APP_STORE_URL)},
+  ].filter(item=>item.url);
   const networks = [
     {label:"Instagram", icon:FaInstagram, url:external(process.env.NEXT_PUBLIC_INSTAGRAM_URL)},
     {label:"Facebook", icon:FaFacebook, url:external(process.env.NEXT_PUBLIC_FACEBOOK_URL)},
@@ -33,8 +37,10 @@ export async function MarketplaceFooter({locale}: {locale: string}) {
   return <><PageDiscovery locale={locale}/>
     <footer className={styles.footer}><div className="market-width">
       <div className={styles.grid}>
-        <nav aria-label="Quick links"><h2>Quick links</h2>{quick.map(([label,path]) =>
-          path === "post-property" ? <FooterPostingLink key={path} locale={locale}/> : <Link key={path} href={prefix + "/" + path}>{label}</Link>)}</nav>
+        <nav aria-label="Quick links"><h2>Quick links</h2><FooterPostingLink locale={locale}/>
+          {quick.map(link=><Link key={link.href} href={link.href}>{link.label}</Link>)}
+          <Link href={prefix+"/finance-services#emi-calculator"}>{t("loanCalculator")}</Link>
+        </nav>
         <nav aria-label="Company"><h2>Company</h2>
           <Link href={prefix + "/info/about"}>About us</Link><Link href={prefix + "/info/contact"}>Contact us</Link>
           <MarketplaceAccountLink locale={locale} label={t("dashboard")} /></nav>
@@ -43,19 +49,12 @@ export async function MarketplaceFooter({locale}: {locale: string}) {
             <Link key={slug} href={prefix + "/info/" + slug}>{label}</Link>)}</nav>
         <nav aria-label="Industry directory"><h2>{partners.length ? "Our partners" : "Industry directory"}</h2>
           {partners.map(partner => <a key={partner.url} href={partner.url}>{partner.label}</a>)}
-          <Link href={prefix + "/dealers"}>{t("dealers")}</Link><Link href={prefix + "/projects"}>Builder projects</Link>
           <Link href={prefix + "/dealers/register"}>{t("registerDealer")}</Link>
-          <Link href={prefix + "/materials/add-product"}>Register as a material vendor</Link>
-          <Link href={prefix + "/workers"}>{t("workers")}</Link>
+          <Link href={prefix + "/materials/add-product"}>{marketplaceNavigationLabels(locale as AppLocale).sellMaterials}</Link>
         </nav>
         <div className={styles.brand}><Link href={prefix||"/"} aria-label="The Property Pillar home"><BrandLogo /></Link>
-          <div className={styles.stores}>{[
-            {store:"Google Play",icon: FaGooglePlay,url:external(process.env.NEXT_PUBLIC_GOOGLE_PLAY_URL)},
-            {store:"App Store",icon: FaApple,url:external(process.env.NEXT_PUBLIC_APP_STORE_URL)},
-          ].map(({store,icon:Icon,url}) => {
-            const badge = <><Icon aria-hidden="true"/><span><small>{url ? "Download on" : t("mobileAppUnavailable")}</small>{store}</span></>;
-            return url ? <a key={store} href={url}>{badge}</a> : <span key={store}>{badge}</span>;
-          })}</div>
+          {stores.length>0&&<div className={styles.stores}>{stores.map(({store,icon:Icon,url}) =>
+            <a key={store} href={url}><Icon aria-hidden="true"/><span><small>Download on</small>{store}</span></a>)}</div>}
           <div className={styles.social}>{networks.map(({label,icon:Icon,url}) => url && <a key={label} href={url} aria-label={label}><Icon aria-hidden="true"/></a>)}</div>
         </div>
       </div>

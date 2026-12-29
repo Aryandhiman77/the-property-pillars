@@ -1,6 +1,7 @@
 import type {UserRole} from "@prisma/client";
 import {propertyListingSource} from "@the-property-pillar/contracts";
 import {workspacePrisma} from "./db.js";
+import {publicProjectWhere} from "../projects/public-visibility.js";
 
 type PropertyPoster = {profileId?: string; name: string; role: UserRole; logoUrl?: string; aboutMe?: string; agencyName?: string; dealer?: string; project?: string};
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -16,7 +17,7 @@ export async function publicPropertyPosters(tenantId: string, ownerIds: string[]
   const profiles = dealers.length || builders.length ? await workspacePrisma.workspaceItem.findMany({
     where: {tenantId, publicAt: {not: null}, OR: [
       {ownerId: {in: dealers}, collection: "DEALER_PROFILES", status: "VERIFIED"},
-      {ownerId: {in: builders}, collection: "BUILDER_PROJECTS", status: "PUBLISHED"},
+      {ownerId: {in: builders}, collection: "BUILDER_PROJECTS", status: "PUBLISHED",builderProject:{is:publicProjectWhere(tenantId)}},
     ]}, orderBy: {publicAt: "desc"}, distinct: ["ownerId"], select: {id: true, ownerId: true, data: true, description: includeBio},
   }) : [];
   const now = new Date();

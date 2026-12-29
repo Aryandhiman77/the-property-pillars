@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {randomUUID} from 'node:crypto';
+import {randomInt,randomUUID} from 'node:crypto';
 import {rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import sharp from 'sharp';
@@ -21,7 +21,7 @@ test('supplier categories, related cards and admin images use scoped public data
  const previousPublicTenant=env.PUBLIC_TENANT_ID;let imageName:string|undefined;
  try{
   await ensureCatalog(tenant.id);env.PUBLIC_TENANT_ID=tenant.id;
-  const user=async(role:'ADMIN'|'VENDOR'|'BUYER',name:string,tenantId=tenant.id)=>prisma.user.create({data:{tenantId,role,fullName:name,email:randomUUID()+'@example.invalid',phone:name==='Fixture material supplier'?'+19995551234':null,passwordHash:'fixture'}});
+  const user=async(role:'ADMIN'|'VENDOR'|'BUYER',name:string,tenantId=tenant.id)=>prisma.user.create({data:{tenantId,role,fullName:name,email:randomUUID()+'@example.invalid',phone:name==='Fixture material supplier'?'+1202'+randomInt(0,10_000_000).toString().padStart(7,'0'):null,passwordHash:'fixture'}});
   const admin=await user('ADMIN','Fixture category administrator'),seller=await user('VENDOR','Fixture material supplier'),peer=await user('VENDOR','Fixture peer supplier'),suspended=await user('VENDOR','Suspended supplier'),buyer=await user('BUYER','Fixture buyer'),otherAdmin=await user('ADMIN','Foreign administrator',foreign.id);
   const cookie=async(u:typeof admin)=>env.SESSION_COOKIE_NAME+'='+(await sessionService.issue({userId:u.id,tenantId:u.tenantId,role:u.role,passwordHash:'fixture'})).token;
   const adminCookie=await cookie(admin),vendorCookie=await cookie(seller),foreignCookie=await cookie(otherAdmin);
@@ -42,14 +42,17 @@ test('supplier categories, related cards and admin images use scoped public data
   const order=await prisma.workspaceItem.create({data:{tenantId:tenant.id,ownerId:buyer.id,targetUserId:seller.id,collection:'SERVICE_INQUIRIES',status:'ACCEPTED',title:'Completed material enquiry',data:{internalNotes:'PRIVATE_NOTE_NEVER_PUBLIC'}}});
   await prisma.advertiserReview.create({data:{tenantId:tenant.id,advertiserId:seller.id,reviewerId:buyer.id,inquiryId:order.id,stars:4,title:'Fixture review',body:'Fixture completed enquiry review.'}});
   const categories=await publicMaterialCategories(tenant.id);assert.equal(categories.find(c=>c.id===category.id)?.count,3);assert.equal(categories.find(c=>c.id===category.id)?.imageUrl,imageUrl);assert(categories.some(c=>c.count===0));
-  const supplier=await materialSupplierDetails(tenant.id,seller.id);assert(supplier);assert.equal(supplier.categories[0].count,1);assert.equal(supplier.rating,4);assert.equal(supplier.reviewCount,1);assert.equal(supplier.completedOrders,1);assert.equal(supplier.delivery,true);assert.deepEqual(supplier.similar.map(s=>s.id),[peer.id]);assert.equal(supplier.similar[0].productCount,2);assert.equal(supplier.similar[0].verified,false);assert.doesNotMatch(JSON.stringify(supplier),/19995551234|PRIVATE_NOTE_NEVER_PUBLIC|passwordHash/);
+  const supplier=await materialSupplierDetails(tenant.id,seller.id);assert(supplier);assert.equal(supplier.categories[0].count,1);assert.equal(supplier.rating,4);assert.equal(supplier.reviewCount,1);assert.equal(supplier.completedOrders,1);assert.equal(supplier.delivery,true);assert.deepEqual(supplier.similar.map(s=>s.id),[peer.id]);assert.equal(supplier.similar[0].productCount,2);assert.equal(supplier.similar[0].verified,false);assert.doesNotMatch(JSON.stringify(supplier),/PRIVATE_NOTE_NEVER_PUBLIC|passwordHash/);assert(seller.phone);assert(!JSON.stringify(supplier).includes(seller.phone));
   const directory=await publicMaterialSuppliers(tenant.id,'',1);assert.equal(directory.total,2);assert.equal((await publicMaterialSuppliers(tenant.id,'Fixture peer',1)).total,1);assert.equal(await materialSupplierDetails(tenant.id,suspended.id),null);
   await prisma.$transaction(tx=>applyCategoryImport(tx,tenant.id,'name,code\nRenamed fixture material,FIXTURE_BUILDING_MATERIAL\n'));assert.equal((await prisma.masterItem.findUniqueOrThrow({where:{id:category.id}})).imageUrl,imageUrl);
-  await request(app).patch('/api/v1/profiles/masters/'+category.id).set('Cookie',adminCookie).send({active:false}).expect(200);assert(!(await publicMaterialCategories(tenant.id)).some(c=>c.id===category.id));await request(app).get(imageUrl).expect(404);
+  await request(app).patch('/api/v1/profiles/masters/'+category.id).set('Cookie',adminCookie).send({active:false}).expect(409);
+  const dependencyReview=(await request(app).get('/api/v1/profiles/masters/'+category.id+'/review').set('Cookie',adminCookie).expect(200)).body.data;
+  assert(dependencyReview.dependencies.references.length>0);
+  await request(app).patch('/api/v1/profiles/masters/'+category.id).set('Cookie',adminCookie).send({active:false,acknowledgeDependencies:true}).expect(200);assert(!(await publicMaterialCategories(tenant.id)).some(c=>c.id===category.id));await request(app).get(imageUrl).expect(404);
   await request(app).patch('/api/v1/profiles/masters/'+category.id).set('Cookie',adminCookie).send({active:true,imageUrl:null}).expect(200);assert.equal((await prisma.masterItem.findUniqueOrThrow({where:{id:category.id}})).imageUrl,null);
  }finally{
   env.PUBLIC_TENANT_ID=previousPublicTenant;
-  const testIds=[tenant.id,foreign.id];await prisma.advertiserReview.deleteMany({where:{tenantId:{in:testIds}}});await prisma.workspaceItem.deleteMany({where:{tenantId:{in:testIds}}});await prisma.domainProfile.deleteMany({where:{user:{tenantId:{in:testIds}}}});await prisma.productSpecificationDefinition.deleteMany({where:{tenantId:{in:testIds}}});await prisma.tenant.deleteMany({where:{id:{in:testIds}}});
+  const testIds=[tenant.id,foreign.id];await prisma.masterItemChange.deleteMany({where:{tenantId:{in:testIds}}});await prisma.advertiserReview.deleteMany({where:{tenantId:{in:testIds}}});await prisma.workspaceItem.deleteMany({where:{tenantId:{in:testIds}}});await prisma.domainProfile.deleteMany({where:{user:{tenantId:{in:testIds}}}});await prisma.productSpecificationDefinition.deleteMany({where:{tenantId:{in:testIds}}});await prisma.tenant.deleteMany({where:{id:{in:testIds}}});
   if(imageName&&/^[a-f0-9]{64}\.webp$/.test(imageName))await Promise.all([rm(join(uploadDirectory,imageName),{force:true}),rm(join(uploadDirectory,imageName+'.json'),{force:true})]);
  }
 });

@@ -25,7 +25,7 @@ test("worker discovery and unified contact privacy, idempotency and lifecycle",{
   const input=(source="HIRE")=>({workerId:worker.id,source,idempotencyKey:randomUUID(),request:{mode:"NORMAL",workType:"Repair wooden door",description:"Repair the hinges and fit a replacement wooden door.",contactName:"Discovery fixture customer",contactPhone:"+12025550120",city:"Chandigarh",locality:"Sector 17",destinationAddress:"Private customer destination 12",destinationConfirmed:true,shareAddressConsent:true,destinationSource:"MANUAL"}});
   let serviceId="";
   await t.test("discovery filters, real service area distance and no private GPS/phone",async()=>{
-   const response=await request(app).get("/api/v1/public/workers/search").query({trade:"Carpenter",nearCity:"Chandigarh",nearCountry:"IN",radius:5,rating:0,experience:3,travel:1,sort:"price-low"}).expect(200);
+   const response=await request(app).get("/api/v1/public/workers/search").query({trade:"Carpenter",nearCity:"Chandigarh",nearCountry:"IN",radius:5,rating:0,experience:3,travel:1,sort:"price-low",currency:"INR",rateBasis:"Hourly"}).expect(200);
    const result=response.body.data;assert.equal(result.total,1);assert.equal(result.items[0].id,listing.id);assert.equal(result.items[0].data.approximateDistanceKm,0);
    const json=JSON.stringify(result);assert.doesNotMatch(json,/30\.7333156|76\.7794179|Private permanent|12025550122|googleMapsUrl|workerAddress/);
    assert.equal(result.items[0].data.hasPhone,true);assert.ok(result.items[0].data.contactPhoneMasked.includes("*"));

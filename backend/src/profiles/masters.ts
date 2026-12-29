@@ -1,9 +1,13 @@
+import {catalogueMetadataInput,readCatalogueMetadata,isCatalogueKind} from "./catalogue-metadata.js";
+import {masterDependencies,recordMasterChange,updateMasterEntry} from "./master-maintenance.js";
+import {projectCatalogueRow,assertCatalogueAliases,catalogueRows} from "./catalogue.js";
 import { createHash } from "node:crypto";
 import { seedSpecifications } from "../materials/specifications.js";
+import {recruitmentCategories} from "@the-property-pillar/contracts";
 import {canAttachImage} from "../uploads/images.js";
 import {supplyBrands} from "./vendor-supplies.js";
-import {assertDistinctMaterialCategory,reconcileMaterialCategories} from "../materials/category-maintenance.js";
-import {isMaterialCategoryImage,materialCategoryImage} from "@the-property-pillar/contracts";
+import {assertDistinctMaterialCategory} from "../materials/category-maintenance.js";
+import {isMaterialCategoryImage,materialCategoryImage,recommendedProfessionalServices,recommendedWorkerTrades} from "@the-property-pillar/contracts";
 import { all } from "country-codes-list";
 import { Prisma } from "@prisma/client";
 import { Router, type Router as ExpressRouter } from "express";
@@ -221,17 +225,88 @@ const defaults: Partial<Record<MasterKind, string[]>> = {
   BRAND: [...supplyBrands],
   AREA_UNIT: [...AREA_UNITS],
 };
+// New rows use parent-qualified codes. Existing options, including retired options, keep their IDs.
+const materialProductTypes: Record<string, readonly string[]> = {
+  CEMENT: ["OPC cement", "PPC cement", "Portland slag cement", "White cement"],
+  SAND: ["River sand", "Manufactured sand", "Plastering sand"],
+  AGGREGATE: ["Crushed stone", "Gravel", "Recycled concrete aggregate"],
+  READY_MIX_CONCRETE: ["Standard ready-mix concrete", "Self-compacting concrete", "Fibre-reinforced concrete"],
+  PRECAST_PRODUCTS: ["Precast slabs", "Precast panels", "Concrete pipes"],
+  FLY_ASH: ["Fly ash", "Ground granulated blast-furnace slag", "Silica fume"],
+  LIME: ["Quicklime", "Hydrated lime"],
+  PLASTERS_MORTARS: ["Ready-mix plaster", "Masonry mortar", "Block jointing mortar"],
+  BRICKS: ["Clay bricks", "Fly ash bricks"],
+  BLOCKS: ["AAC blocks", "Concrete blocks"],
+  BRICKS_BLOCKS: ["Clay bricks", "Fly ash bricks", "AAC blocks", "Concrete blocks"],
+  PAVERS_KERBSTONES: ["Interlocking pavers", "Permeable pavers", "Kerbstones"],
+  TMT_STEEL: ["TMT bars", "TMT coils"],
+  STRUCTURAL_STEEL: ["Beams", "Channels", "Angles"],
+  STEEL_PIPES: ["Seamless pipes", "Welded pipes", "Hollow structural sections"],
+  METAL_SHEETS: ["Metal sheets", "Metal plates", "Metal coils"],
+  BITUMEN: ["Paving bitumen", "Bitumen emulsion", "Modified bitumen"],
+  GEOTEXTILES: ["Woven geotextiles", "Nonwoven geotextiles", "Geogrids"],
+  FENCING_GATES_RAILINGS: ["Chain-link fencing", "Gates", "Railings"],
+  PAINT: ["Interior paint", "Exterior paint", "Primer"],
+  PAINTS: ["Interior Paint", "Exterior Paint", "Primer", "Wood Coating"],
+  WALL_PUTTY: ["Wall putty", "Cement primer", "Acrylic primer"],
+  ADHESIVES: ["Tile adhesive", "Joint sealant", "Tile grout"],
+  WATERPROOFING: ["Waterproof membranes", "Cementitious coatings", "Liquid membranes"],
+  CONSTRUCTION_CHEMICALS: ["Concrete admixtures", "Curing compounds", "Repair mortar"],
+  TILES: ["Floor Tiles", "Wall Tiles", "Outdoor Tiles", "Parking Tiles"],
+  MARBLE: ["Marble slabs", "Marble tiles"],
+  GRANITE: ["Granite slabs", "Granite tiles"],
+  NATURAL_STONE: ["Sandstone", "Limestone", "Slate"],
+  WOOD_VINYL_FLOORING: ["Engineered wood flooring", "Laminate flooring", "Vinyl flooring"],
+  TIMBER: ["Sawn timber", "Engineered timber"],
+  PLYWOOD_BOARDS: ["Plywood", "MDF boards", "Particle boards"],
+  LAMINATES_VENEERS: ["Decorative laminates", "Wood veneers"],
+  DOORS: ["Flush doors", "Panel doors"],
+  WINDOWS: ["Casement windows", "Sliding windows"],
+  DOORS_WINDOWS: ["Doors", "Windows", "Door frames", "Window frames"],
+  GLASS: ["Toughened glass", "Laminated glass", "Insulated glass units"],
+  CLADDING_PANELS: ["Composite cladding", "Wall panels"],
+  FALSE_CEILINGS: ["Ceiling tiles", "Suspension grids"],
+  GYPSUM_DRYWALL: ["Gypsum boards", "Drywall framing"],
+  ROOFING: ["Roof sheets", "Roof tiles", "Roof shingles"],
+  INSULATION: ["Mineral wool", "Acoustic panels", "Rigid foam boards"],
+  PLUMBING: ["Pipes", "Fittings", "Valves", "Pumps"],
+  PUMPS: ["Submersible pumps", "Booster pumps"],
+  WATER_TANKS: ["Overhead tanks", "Underground tanks"],
+  SANITARYWARE: ["Wash basins", "Water closets", "Urinals"],
+  KITCHEN_ESSENTIALS: ["Kitchen sinks", "Sink mixers", "Sink fittings"],
+  ELECTRICAL: ["Wires", "Switches", "Distribution boards"],
+  ELECTRICALS: ["Wires", "Switches", "Lighting", "Distribution Boards"],
+  LIGHTING: ["Indoor luminaires", "Outdoor luminaires", "Emergency lighting"],
+  SOLAR_PRODUCTS: ["Solar panels", "Solar inverters", "Solar water heaters"],
+  HVAC_VENTILATION: ["Ducting", "Air diffusers", "Ventilation fans"],
+  HARDWARE: ["Door handles", "Hinges", "Locks"],
+  TOOLS_FASTENERS: ["Hand tools", "Power tools", "Fasteners"],
+  SAFETY_EQUIPMENT: ["Safety helmets", "Safety harnesses", "Safety nets"],
+  FABRICATION_MATERIALS: ["Welding consumables", "Fabrication sections"],
+};
+
+async function addMaterialProductTypes(tx: Prisma.TransactionClient, tenantId: string) {
+  const parents = await tx.masterItem.findMany({where:{tenantId, kind:"MATERIAL_CATEGORY"}, select:{id:true, code:true}});
+  const existing = await tx.masterItem.findMany({where:{tenantId, kind:"MATERIAL_SUBCATEGORY"}, select:{parentId:true, name:true}});
+  const names = new Set(existing.map(row => row.parentId + ":" + masterCode(row.name)));
+  const additions = parents.flatMap(parent => (materialProductTypes[parent.code] ?? []).flatMap(name => {
+    const code = masterCode(name);
+    return names.has(parent.id + ":" + code) ? [] : [masterSeed(tenantId, "MATERIAL_SUBCATEGORY", parent.code + "_" + code, name, parent.id)];
+  }));
+  if (additions.length) await tx.masterItem.createMany({data:additions, skipDuplicates:true});
+}
+
 export async function ensureCatalog(tenantId: string) {
-  if (
-    (
-      await prisma.tenant.findUniqueOrThrow({
-        where: { id: tenantId },
-        select: { masterCatalogVersion: true },
-      })
-    ).masterCatalogVersion >= 10
-  )
+  const {masterCatalogVersion} = await prisma.tenant.findUniqueOrThrow({where:{id:tenantId}, select:{masterCatalogVersion:true}});
+  if (masterCatalogVersion >= 11) return;
+  if (masterCatalogVersion === 10) {
+    await prisma.$transaction(async tx => {
+      const claim = await tx.tenant.updateMany({where:{id:tenantId, masterCatalogVersion:10}, data:{masterCatalogVersion:11}});
+      if (claim.count) await addMaterialProductTypes(tx, tenantId);
+    });
     return;
-  const rows: ReturnType<typeof masterSeed>[] = [];
+  }
+  const rows: (ReturnType<typeof masterSeed>&{active?:boolean})[] = [];
   function add(
     kind: MasterKind,
     name: string,
@@ -247,6 +322,9 @@ export async function ensureCatalog(tenantId: string) {
     add("COUNTRY", regions.of(countryCode) ?? countryCode, countryCode);
   for (const [kind, values] of Object.entries(defaults))
     for (const name of values) add(kind as MasterKind, name);
+  for(const service of recommendedProfessionalServices)if(!rows.some(row=>row.kind==="PROFESSIONAL_CATEGORY"&&row.code===service.code))rows.push({...masterSeed(tenantId,"PROFESSIONAL_CATEGORY",service.code,service.name),active:false});
+  for(const trade of recommendedWorkerTrades)if(!rows.some(row=>row.kind==="TRADE"&&row.code===trade.code))rows.push(masterSeed(tenantId,"TRADE",trade.code,trade.name));
+  for(const category of recruitmentCategories)if(!rows.some(row=>row.kind==="JOB_CATEGORY"&&row.code===category.code))rows.push(masterSeed(tenantId,"JOB_CATEGORY",category.code,category.name));
   for (const [category, types] of Object.entries(propertyTypesByCategory)) {
     const parent = add(
       "PROPERTY_CATEGORY",
@@ -290,13 +368,13 @@ export async function ensureCatalog(tenantId: string) {
   await prisma.$transaction(async (tx) => {
     const claim = await tx.tenant.updateMany({
       where: { id: tenantId, masterCatalogVersion: {lt:10} },
-      data: { masterCatalogVersion: 10 },
+      data: { masterCatalogVersion: 11 },
     });
     if (claim.count) {
       await tx.masterItem.createMany({ data: rows, skipDuplicates: true });
       await tx.masterItem.updateMany({where:{tenantId,kind:"PROPERTY_TYPE",code:{in:["APARTMENT","FLAT"]}},data:{name:"Apartment / Flat"}});
       await seedSpecifications(tx, tenantId);
-      await reconcileMaterialCategories(tx,tenantId);
+      await addMaterialProductTypes(tx, tenantId);
     }
   },{timeout:60_000,maxWait:10_000});
 }
@@ -401,6 +479,8 @@ async function preparePlaces(
 const create = z
   .object({
     kind: z.enum(masterKinds),
+    active:z.boolean().optional(),
+    catalogue:catalogueMetadataInput.optional(),
     name: z.string().trim().min(1).max(120),
     code: z
       .string()
@@ -414,6 +494,9 @@ const create = z
   .strict();
 const edit = z
   .object({
+    expectedUpdatedAt:z.string().datetime().optional(),
+    acknowledgeDependencies:z.boolean().optional(),
+    catalogue:catalogueMetadataInput.optional(),
     name: create.shape.name.optional(),
     sortOrder: create.shape.sortOrder.optional(),
     active: z.boolean().optional(),
@@ -433,6 +516,7 @@ mastersRouter.get(
       q,
       all: include,
       cursor,
+      status,
     } = parseInput(
       z.object({
         kind: z.enum(masterKinds),
@@ -445,6 +529,7 @@ mastersRouter.get(
         q: z.string().trim().max(120).default(""),
         all: z.literal("1").optional(),
         cursor: z.string().max(100).optional(),
+        status:z.enum(["ACTIVE","INACTIVE"]).optional(),
       }),
       req.query,
     );
@@ -453,19 +538,24 @@ mastersRouter.get(
       for (const id of new Set(parentIds.slice(0, 100)))
         await preparePlaces(tenantId, kind, id, q);
     } else await preparePlaces(tenantId, kind, parentId, q);
+    if(isCatalogueKind(kind)){
+      let entries=await catalogueRows(tenantId,[kind],{includeInactive:Boolean(include&&req.session!.role==="ADMIN"),parentIds:parentIds??(parentId?[parentId]:undefined)});
+      if(status)entries=entries.filter(row=>row.active===(status==="ACTIVE"));
+      if(!(include&&req.session!.role==="ADMIN")&&kind==="PROPERTY_TYPE")entries=entries.filter(row=>row.code!=="FLAT");
+      const term=q.toLocaleLowerCase("en");if(term)entries=entries.filter(row=>[row.name,row.code,...row.aliases].some(value=>value.toLocaleLowerCase("en").includes(term)));
+      const start=cursor?entries.findIndex(row=>row.id===cursor)+1:0;
+      sendSuccess(res,{items:entries.slice(start,start+50),next:entries.length>start+50?entries[start+49]!.id:null});return;
+    }
     const data = await prisma.masterItem.findMany({
       where: {
         tenantId,
         kind,
-        ...(kind === "PROPERTY_TYPE" && !(include && req.session!.role === "ADMIN") ? {NOT: {code: "FLAT"}} : {}),
         parentId: parentIds ? { in: parentIds } : parentId,
         ...(include && req.session!.role === "ADMIN"
           ? {}
           : activeMasters(kind)),
-        ...(kind === "MATERIAL_CATEGORY" ? {OR: [
-          {name: {contains: q, mode: "insensitive"}},
-          {code: {in: searchMaterialCategories(q).map(entry => entry.value)}},
-        ]} : {name: {contains: q, mode: "insensitive"}}),
+        ...(include&&req.session!.role==="ADMIN"&&status?{active:status==="ACTIVE"}:{}),
+        OR:[{name:{contains:q,mode:"insensitive"}},{code:{contains:q,mode:"insensitive"}}],
       },
       select: {
         id: true,
@@ -477,7 +567,7 @@ mastersRouter.get(
         sortOrder: true,
         latitude: true,
         longitude: true,
-        imageUrl:true,
+        imageUrl:true,catalogue:true,createdAt:true,updatedAt:true,
         parent: { select: { name: true } },
       },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
@@ -485,11 +575,20 @@ mastersRouter.get(
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     sendSuccess(res, {
-      items: data.slice(0, 50),
+      items: data.slice(0, 50).map(row=>({...row,...projectCatalogueRow(row)})),
       next: data.length > 50 ? data[49]!.id : null,
     });
   }),
 );
+mastersRouter.get("/:id/review",requireRole("ADMIN"),asyncHandler(async(req,res)=>{
+  const entry=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId}});
+  if(!entry)throw new ApiError(404,"NOT_FOUND","Master entry not found.");
+  const {cursor}=parseInput(z.object({cursor:z.string().max(100).optional()}),req.query);
+  const history=await prisma.masterItemChange.findMany({where:{tenantId:entry.tenantId,masterId:entry.id},
+    orderBy:[{createdAt:"desc"},{id:"desc"}],take:21,...(cursor?{cursor:{id:cursor},skip:1}:{}),
+    select:{id:true,action:true,before:true,after:true,createdAt:true,actor:{select:{fullName:true}}}});
+  sendSuccess(res,{dependencies:await masterDependencies(entry),history:history.slice(0,20),next:history.length>20?history[19]!.id:null,updatedAt:entry.updatedAt});
+}));
 mastersRouter.post(
   "/",
   requireRole("ADMIN"),
@@ -497,6 +596,8 @@ mastersRouter.post(
     const tenantId = req.session!.tenantId;
     await ensureCatalog(tenantId);
     const body = parseInput(create, req.body);
+    if(body.catalogue&&!isCatalogueKind(body.kind))throw new ApiError(422,"INVALID_CATALOGUE_KIND","This dictionary is an attribute, not a category.");
+    await assertCatalogueAliases(tenantId,body.kind,body.code,body.name,body.catalogue??{},body.parentId);
     if(body.kind==="MATERIAL_CATEGORY")await assertDistinctMaterialCategory(prisma,tenantId,body.code,body.name);
     if(body.imageUrl&&(body.kind!=="MATERIAL_CATEGORY"||!isMaterialCategoryImage(body.imageUrl)&&!await canAttachImage(body.imageUrl,req.session!,"materialCategories:imageUrl")))throw new ApiError(422,"CATEGORY_IMAGE_INVALID","Upload an image using this category form.",{imageUrl:["Upload a category image using this form."]});
     if(body.kind==="MATERIAL_CATEGORY"&&body.code.length>100)throw new ApiError(422,"INVALID_CODE","Material category codes must be at most 100 characters.",{code:["Use at most 100 characters."]});
@@ -520,8 +621,11 @@ mastersRouter.post(
         "Choose an active parent of the correct type.",
         { parentId: ["Choose a valid parent."] },
       );
-    const row = await prisma.masterItem
-      .create({ data: { ...body, tenantId } })
+    const row = await prisma.$transaction(async tx=>{
+      const created=await tx.masterItem.create({ data: { ...body, active:body.active??!["PROFESSIONAL_CATEGORY","PROFESSIONAL_SUBCATEGORY"].includes(body.kind),tenantId,catalogue:(body.catalogue??{}) as Prisma.InputJsonValue } });
+      await recordMasterChange(tx,req.session!.userId,null,created);
+      return created;
+    })
       .catch((e) => {
         if (
           e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -542,7 +646,17 @@ mastersRouter.patch(
   "/:id",
   requireRole("ADMIN"),
   asyncHandler(async (req, res) => {
-    const data = parseInput(edit, req.body);
+    const {expectedUpdatedAt,acknowledgeDependencies,...data} = parseInput(edit, req.body);
+    const entry=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId}});
+    if(!entry)throw new ApiError(404,"NOT_FOUND","Master entry not found.");
+    if(data.catalogue&&!isCatalogueKind(entry.kind))throw new ApiError(422,"INVALID_CATALOGUE_KIND","This dictionary is an attribute, not a category.");
+    if(isCatalogueKind(entry.kind)&&(data.name!==undefined||data.catalogue!==undefined)){
+      const metadata=data.catalogue??readCatalogueMetadata(entry.catalogue);
+      if(data.name&&data.name!==entry.name)metadata.aliases=[...new Set([...(metadata.aliases??[]),entry.name])];
+      const prior=readCatalogueMetadata(entry.catalogue);
+      if(data.name&&data.name!==entry.name||metadata.aliases?.some(alias=>!prior.aliases?.includes(alias)))await assertCatalogueAliases(entry.tenantId,entry.kind,entry.code,data.name??entry.name,metadata,entry.parentId,entry.id);
+      data.catalogue=metadata;
+    }
     if(data.imageUrl!==undefined){
       const previous=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId},select:{kind:true,imageUrl:true}});
       if(!previous)throw new ApiError(404,"NOT_FOUND","Master entry not found.");
@@ -552,12 +666,9 @@ mastersRouter.patch(
       const current=await prisma.masterItem.findFirst({where:{id:String(req.params.id),tenantId:req.session!.tenantId},select:{kind:true,code:true,name:true,active:true}});
       if(current?.kind==="MATERIAL_CATEGORY"&&(data.active??current.active))await assertDistinctMaterialCategory(prisma,req.session!.tenantId,current.code,data.name??current.name,String(req.params.id));
     }
-    const result = await prisma.masterItem.updateMany({
-      where: { id: String(req.params.id), tenantId: req.session!.tenantId },
-      data,
-    });
-    if (!result.count)
-      throw new ApiError(404, "NOT_FOUND", "Master entry not found.");
-    sendSuccess(res, { updated: true });
+    const after=await prisma.$transaction(tx=>updateMasterEntry(tx,entry,req.session!.userId,
+      {...data,...(data.catalogue?{catalogue:data.catalogue as Prisma.InputJsonValue}:{})},
+      {expectedUpdatedAt,acknowledgeDependencies}),{timeout:15000});
+    sendSuccess(res, { updated: true,updatedAt:after.updatedAt });
   }),
 );

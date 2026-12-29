@@ -1,47 +1,20 @@
 "use client";
 
 import {localePrefix} from "@the-property-pillar/contracts";
-import {FreeBadge} from "@/components/ui/free-badge";
 import MuiButton from "@mui/material/Button";
 
 import Image from "next/image";
 import Link from "next/link";
-import {useTranslations} from "next-intl";
-import {ArrowUpRight, ChevronLeft, ChevronRight, MapPin} from "lucide-react";
+import {ChevronLeft, ChevronRight, MapPin} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
-import {marketplaceArtwork, propertyListingHref} from "@/config/marketplace";
+import {marketplaceArtwork} from "@/config/marketplace";
 import {apiRequest} from "@/lib/api/client";
 import {imageSource} from "@/lib/image-source";
 import {Skeleton, SkeletonStatus} from "@/components/ui/loading-skeleton";
 import cityImages from "./city-images.json";
 import styles from "./property-home.module.css";
 
-const serviceLinks = [
-  {title: "Buy commercial property", description: "Find shops, offices and commercial space for sale.", route: "/properties?intent=SALE&segment=COMMERCIAL", image: "projects"},
-  {title: "Rent commercial property", description: "Browse offices, showrooms and warehouses to lease.", route: "/properties?intent=RENT&segment=COMMERCIAL", image: "dealers"},
-  {title: "Buy plots & land", description: "Explore residential, commercial and industrial plots.", route: "/properties?intent=SALE&segment=PLOT_LAND", image: "properties"},
-  {title: "Rent a home", description: "Find apartments, townhouses and independent homes.", route: "/properties?intent=RENT&segment=RESIDENTIAL", image: "architecture"},
-  {title: "Buy a home", description: "Browse apartments, villas and independent homes for sale.", route: "/properties?intent=SALE&segment=RESIDENTIAL", image: "properties"},
-  {title: "Post property", description: "Publish a property for sale or rent.", route: "", image: "professionals"},
-] as const;
-
-export function ExplorePropertyServices({locale}: {locale: string}) {
-  const t = useTranslations("Site");
-  return <section className={`market-width market-architecture-backdrop ${styles.services}`} aria-labelledby="market-services">
-    <div className={styles.serviceBanner}>
-      <Image alt="" src={marketplaceArtwork.interior} sizes="(max-width: 800px) calc(100vw - 32px), (max-width: 1120px) calc(100vw - 52px), (max-width: 1240px) calc(100vw - 80px), 1160px" fill />
-      <h2 id="market-services">{t("exploreProperties")}</h2>
-    </div>
-    <div className={styles.serviceGrid}>
-      {serviceLinks.map(({title, description, route, image}) => <Link key={title}
-        href={route ? localePrefix(locale) + route : propertyListingHref(locale)} className={styles.serviceCard}>
-        <Image alt="" width={104} height={82} src={image === "architecture" ? marketplaceArtwork.hero : marketplaceArtwork.banner(image)} />
-        <span><strong>{title} {!route && <FreeBadge />}</strong><span>{description}</span></span>
-        <ArrowUpRight size={15} aria-hidden="true" />
-      </Link>)}
-    </div>
-  </section>;
-}
+export {ExploreMarketplace as ExplorePropertyServices} from "./explore-marketplace";
 
 type City = {cityId: string | null; city: string; country: string; state: string; count: number; image: string | null};
 type CityImage = {image: string; city: string; source: string; author: string; license: string; licenseUrl: string | null};

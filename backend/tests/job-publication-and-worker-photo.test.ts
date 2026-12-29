@@ -3,6 +3,7 @@ import {randomBytes,randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {mkdir,unlink} from "node:fs/promises";
 import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 import {parseEnv} from "node:util";
 import {test} from "node:test";
 import request from "supertest";
@@ -16,7 +17,7 @@ test("employer publication, content review, worker photos and category reconcili
  const {app}=await import("../src/app.js"),{prisma:db}=await import("../src/database/prisma.js"),{sessionService}=await import("../src/services/session.service.js");
  const {USER_ROLES,jobPosterRoles,materialCategories,materialCategoryImage}=await import("@the-property-pillar/contracts");
  const {contentModerationProvider,ModerationUnavailable}=await import("../src/workspace/moderation-provider.js");
- const {reconcileMaterialCategories,assertDistinctMaterialCategory}=await import("../src/materials/category-maintenance.js");
+ const {reviewMaterialCategories,assertDistinctMaterialCategory}=await import("../src/materials/category-maintenance.js");
  const {uploadDirectory}=await import("../src/uploads/images.js");
  const tenant=await db.tenant.create({data:{name:"Isolated employer and photo checks"}}),previousTenant=env.PUBLIC_TENANT_ID,files:string[]=[];
  env.PUBLIC_TENANT_ID=tenant.id;
@@ -91,23 +92,23 @@ test("employer publication, content review, worker photos and category reconcili
    await db.workspaceItem.update({where:{id:listing.id},data:{status:"AVAILABLE",publicAt:new Date()}});
    await db.user.update({where:{id:worker.id},data:{status:"SUSPENDED"}});await request(app).get(url).expect(404);
   });
-  await t.test("category aliases merge without losing product references and cannot be recreated",async()=>{
+  await t.test("category similarity review preserves product references and category identities",async()=>{
    const canonical=await db.masterItem.create({data:{tenantId:tenant.id,kind:"MATERIAL_CATEGORY",code:"PAINTS",name:"Paints"}});
    const alias=await db.masterItem.create({data:{tenantId:tenant.id,kind:"MATERIAL_CATEGORY",code:"PAINT",name:"Paint"}});
    const child=await db.masterItem.create({data:{tenantId:tenant.id,kind:"MATERIAL_SUBCATEGORY",code:"MATT",name:"Matt",parentId:alias.id}});
    const workspace=await db.workspaceItem.create({data:{tenantId:tenant.id,ownerId:vendor.id,collection:"MATERIAL_PRODUCTS",title:"Paint fixture",status:"PUBLISHED",publicAt:new Date(),data:{category:"PAINT",categoryId:alias.id,categoryName:"Paint"}}});
    await db.materialProduct.create({data:{id:workspace.id,tenantId:tenant.id,categoryId:alias.id}});
-   await db.$transaction(async tx=>{await reconcileMaterialCategories(tx,tenant.id);});
-   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:alias.id}})).active,false);
-   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:canonical.id}})).imageUrl,materialCategoryImage("PAINTS"));
-   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:child.id}})).parentId,canonical.id);
-   assert.equal((await db.materialProduct.findUniqueOrThrow({where:{id:workspace.id}})).categoryId,canonical.id);
-   assert.deepEqual((await db.workspaceItem.findUniqueOrThrow({where:{id:workspace.id}})).data,{category:"PAINTS",categoryId:canonical.id,categoryName:"Paints"});
+   await db.$transaction(async tx=>{await reviewMaterialCategories(tx,tenant.id);});
+   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:alias.id}})).active,true);
+   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:canonical.id}})).imageUrl,null);
+   assert.equal((await db.masterItem.findUniqueOrThrow({where:{id:child.id}})).parentId,alias.id);
+   assert.equal((await db.materialProduct.findUniqueOrThrow({where:{id:workspace.id}})).categoryId,alias.id);
+   assert.deepEqual((await db.workspaceItem.findUniqueOrThrow({where:{id:workspace.id}})).data,{category:"PAINT",categoryId:alias.id,categoryName:"Paint"});
    await assert.rejects(db.$transaction(tx=>assertDistinctMaterialCategory(tx,tenant.id,"PAINT","Paint")),{code:"DUPLICATE_CATEGORY"});
-   await db.$transaction(async tx=>{assert.deepEqual(await reconcileMaterialCategories(tx,tenant.id),[{from:"PAINT",to:"PAINTS"}]);});
+   await db.$transaction(async tx=>{assert.deepEqual(await reviewMaterialCategories(tx,tenant.id),[{id:alias.id,code:"PAINT",candidate:"PAINTS",requiresProductReview:true}]);});
    assert.equal(await db.materialProduct.count({where:{tenantId:tenant.id}}),1);
    for(const category of materialCategories){
-    const file=join(process.cwd(),"..","frontend","public",materialCategoryImage(category.value));
+    const file=fileURLToPath(new URL("../../frontend/public"+materialCategoryImage(category.value),import.meta.url));
     const metadata=await sharp(file).metadata();assert.equal(metadata.format,"png");assert.equal(metadata.width,512);assert.equal(metadata.height,384);
    }
   });

@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import express from "express";
+import request from "supertest";
+import {prisma} from "../src/database/prisma.js";
+import {workspaceRouter} from "../src/workspace/router.js";
+import {projectsRouter} from "../src/projects/router.js";
+import type {AuthSessionContext} from "../src/types/auth.js";
+
+test("archived project restore enforces owner, tenant, revision timestamp and stays unpublished",async t=>{
+  function stub(target:any,key:string,value:any){const old=target[key];target[key]=value;t.after(()=>{target[key]=old;});}
+  const date=new Date("2026-12-29T08:00:00Z");
+  const archived={id:"project-a",title:"Green Heights",collection:"BUILDER_PROJECTS",tenantId:"tenant-a",ownerId:"builder-a",status:"ARCHIVED",updatedAt:date,data:{},parentId:null};
+  let race=false;const writes:any[]=[],projectWrites:any[]=[],events:any[]=[];let scope:any;
+  stub(prisma,"$transaction",(op:any)=>typeof op==="function"?op(prisma):Promise.all(op));
+  stub(prisma.workspaceItem,"findFirst",async({where}:any)=>where.id===archived.id&&where.tenantId===archived.tenantId&&(!where.ownerId||where.ownerId===archived.ownerId)?archived:null);
+  stub(prisma.workspaceItem,"updateMany",async(args:any)=>{writes.push(args);return {count:race?0:1};});
+  stub(prisma.workspaceItem,"findUniqueOrThrow",async()=>({...archived,status:"DRAFT"}));
+  stub(prisma.builderProject,"updateMany",async(args:any)=>{projectWrites.push(args);return {count:1};});
+  stub(prisma.workspaceEvent,"create",async(args:any)=>{events.push(args);return {};});
+  stub(prisma.workspaceItem,"count",async({where}:any)=>{scope=where;return 1;});
+  stub(prisma.workspaceItem,"findMany",async()=>[{...archived,createdAt:date,events:[{createdAt:date}]}]);
+  const app=express();app.use(express.json());app.use((req,_res,next)=>{req.session={sessionId:"fixture",tenantId:req.get("x-tenant")||"tenant-a",userId:req.get("x-user")||"builder-a",role:req.get("x-role")||"BUILDER",name:"Fixture"} as AuthSessionContext;next();});app.use("/builder-projects",projectsRouter);app.use(workspaceRouter);
+  app.use((error:any,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status(error.statusCode||500).json({error:{message:error.message}});});
+  const path="/workspace/archived/project-a/restore",body={updatedAt:date.toISOString()};
+  await request(app).post(path).set("x-user","recipient").send(body).expect(404);
+  await request(app).post(path).set("x-tenant","other-tenant").send(body).expect(404);
+  await request(app).post(path).set("x-role","VENDOR").send(body).expect(404);
+  await request(app).post(path).send({updatedAt:"2026-12-28T08:00:00Z"}).expect(409);
+  assert.equal(writes.length,0);
+  race=true;await request(app).post(path).send(body).expect(409);assert.equal(events.length,0);assert.equal(projectWrites.length,0);race=false;
+  const result=await request(app).post(path).send(body).expect(200);
+  assert.equal(result.body.data.status,"DRAFT");assert.equal(writes.at(-1).data.publicAt,null);assert.equal(writes.at(-1).data.featuredAt,null);assert.equal(writes.at(-1).where.status,"ARCHIVED");
+  assert.deepEqual(projectWrites.at(-1).data,{moderation:"DRAFT",publication:"UNPUBLISHED",revision:{increment:1}});
+  assert.equal(events.at(-1).data.action,"RESTORED");
+  await request(app).post(path).set("x-role","ADMIN").set("x-user","admin-a").send(body).expect(200);
+  const list=await request(app).get("/workspace/archived?collection=builderProjects&search=Green&page=2").expect(200);
+  assert.deepEqual(scope.collection,{in:["BUILDER_PROJECTS"]});assert.equal(scope.title.contains,"Green");assert.equal(list.body.data.items[0].canRestore,true);assert.equal(list.body.data.items[0].ownerId,undefined);
+  const recipient=await request(app).get("/workspace/archived").set("x-user","recipient").expect(200);assert.equal(recipient.body.data.items[0].canRestore,false);
+  await request(app).get("/workspace/archived?collection=not-a-collection").expect(200);assert.deepEqual(scope.collection,{in:[]});
+  let projectScope:any;
+  stub(prisma.builderProject,"count",async({where}:any)=>{projectScope=where;return 0;});stub(prisma.builderProject,"findMany",async()=>[]);
+  await request(app).get("/builder-projects?publication=PUBLISHED&moderation=APPROVED").expect(200);
+  assert.equal(projectScope.publication,"PUBLISHED");assert.equal(projectScope.moderation,"APPROVED");assert.equal(projectScope.builderProfile.profile.userId,"builder-a");
+  await request(app).get("/builder-projects?publication=ARCHIVED").expect(422);
+});

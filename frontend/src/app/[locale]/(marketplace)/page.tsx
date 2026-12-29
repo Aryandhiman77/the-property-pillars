@@ -1,10 +1,8 @@
 import {localePrefix} from "@the-property-pillar/contracts";
 import Link from "next/link";
-import Image from "next/image";
-import {ArrowRight, ArrowUpRight} from "lucide-react";
+import {ArrowUpRight} from "lucide-react";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
-import {pillars} from "@/config/marketplace";
 import {FeaturedProperties, HomeProperties} from "@/features/marketplace/directory";
 import {loanRangeLabels} from "@/features/marketplace/loan-schedule";
 import {LoanCalculator} from "@/features/marketplace/loan-calculator";
@@ -18,17 +16,16 @@ import {HeroCarousel} from "@/features/home/hero-carousel";
 import {ExplorePropertyServices} from "@/features/home/property-home";
 import {RecommendedProperties} from "@/features/home/recommended-properties";
 import {FeaturedAccounts} from "@/features/marketplace/property-resources";
-import {BrowseByBudget, TopBuilders, PropertyCategories, TopHomeArticles} from "@/features/home/home-discovery-sections";
+import {BrowseByBudget, TopBuilders, TopHomeArticles} from "@/features/home/home-discovery-sections";
 import {isAppLocale} from "@/i18n/config";
 import {SkilledWorkerCarousel} from "@/features/skilled-services/worker-discovery";
 import {LocalMarketplace,LocalDirectory} from "@/features/home/local-marketplace";
-import {DiscoveryLink} from "@/features/location/discovery-link";
 
 export default async function HomePage({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
   if (!isAppLocale(locale)) notFound();
   setRequestLocale(locale);
-  const [t, pillarText] = await Promise.all([getTranslations("Site"), getTranslations("Pillars")]);
+  const t = await getTranslations("Site");
   const prefix = localePrefix(locale);
   return (
       <HomeMain>
@@ -37,41 +34,20 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         <div className="market-width market-search-area" data-motion="enter">
           <MarketSearch locale={locale}/>
         </div>
-      <div className="market-home-shortcuts"><MarketplaceShortcuts locale={locale} animate/></div>
+      <div className="market-home-shortcuts"><MarketplaceShortcuts locale={locale} animate controls/></div>
         <QuickExplore locale={locale}/>
         <FeaturedProperties locale={locale} />
         <RecommendedProperties locale={locale} homepage />
         <HomeProperties locale={locale} />
-        <div className="market-secondary-property-types"><PropertyCategories locale={locale} /></div>
         <FeaturedAccounts locale={locale} />
         <TopBuilders locale={locale} />
         <BrowseByBudget locale={locale} />
         <ExplorePropertyServices locale={locale} />
         <BuildingMaterials locale={locale} />
+        <MaterialCategorySection locale={locale} strip/>
         <LocalDirectory locale={locale} kind="materials" title="Construction materials near you"/>
-        <MaterialCategorySection locale={locale}/>
         <div className="market-width"><SkilledWorkerCarousel locale={locale}/></div>
         <LocalMarketplace locale={locale}/>
-        <section className="market-explore market-architecture-backdrop" aria-labelledby="market-pillars">
-          <div className="market-width">
-            <div className="market-section-heading" data-reveal-on-scroll>
-              <h2 id="market-pillars">{t("allMarketplace")}</h2>
-            </div>
-            <div className="market-pillar-grid">
-              {pillars.map(({route, titleKey, descriptionKey, actionKey}) => (
-                <DiscoveryLink className="market-pillar" data-pillar={route} data-reveal-on-scroll key={route} href={prefix + "/" + route}>
-                  <span className="market-pillar-media"><Image fill alt="" src={`/images/marketplace-cards/${route}.webp`}
-                    sizes="(max-width: 450px) 92vw, (max-width: 760px) 46vw, (max-width: 1250px) 29vw, 370px" /></span>
-                  <div className="market-pillar-copy">
-                    <h3>{pillarText(titleKey)}</h3>
-                    <p>{pillarText(descriptionKey)}</p>
-                    <span className="market-pillar-action">{pillarText(actionKey)} <ArrowRight size={15} aria-hidden="true" /></span>
-                  </div>
-                </DiscoveryLink>
-              ))}
-            </div>
-          </div>
-        </section>
         <section className="market-width market-finance market-architecture-backdrop" aria-labelledby="home-loan-calculator" data-reveal-on-scroll>
           <div className="market-section-heading market-finance-heading">
             <div>

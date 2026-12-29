@@ -3,12 +3,12 @@ import {createHash} from 'node:crypto';
 import {nearestDeliveryCity} from '../locations/delivery-cities.js';
 import {publicWorkerArea} from '../skilled-services/discovery.js';
 
-export const workerListingInclude={workerProfile:true,user:true,choices:{include:{master:true}}} satisfies Prisma.DomainProfileInclude;
+export const workerListingInclude={workerProfile:true,user:true,choices:{include:{master:true}},files:{where:{field:'portfolio',visibility:'PUBLIC'},orderBy:{id:'asc'}}} satisfies Prisma.DomainProfileInclude;
 type WorkerSource=Prisma.DomainProfileGetPayload<{include:typeof workerListingInclude}>;
 export function workerListingContent(profile:WorkerSource){
  const worker=profile.workerProfile;
- const fields={fullName:profile.user.fullName,aboutMe:profile.user.aboutMe??'',workerAddress:worker?.workerAddress??'',trade:profile.choices.find(choice=>choice.field==='trade')?.master.name??'',locality:worker?.localityText??'',skillLevel:worker?.skillLevel??''};
- const attachments=profile.user.profileLogoUrl?[{field:'logoUrl',url:profile.user.profileLogoUrl}]:[];
+ const fields={fullName:profile.user.fullName,aboutMe:profile.user.aboutMe??'',workerAddress:worker?.workerAddress??'',trade:profile.choices.find(choice=>choice.field==='trade')?.master.name??'',locality:worker?.localityText??'',skillLevel:worker?.skillLevel??'',...(profile.choices.some(choice=>choice.field==='additionalTrades')?{additionalSkills:profile.choices.filter(choice=>choice.field==='additionalTrades').map(choice=>choice.master.name).sort()}: {})};
+ const attachments=[...(profile.user.profileLogoUrl?[{field:'logoUrl',url:profile.user.profileLogoUrl}]:[]),...profile.files.map(file=>({field:'portfolio',url:'/api/v1/profiles/files/'+file.id}))];
  return {fields,attachments,hash:createHash('sha256').update(JSON.stringify({fields,attachments})).digest('hex')};
 }
 
@@ -34,10 +34,10 @@ export async function syncWorkerListing(tx:Prisma.TransactionClient,profileId:st
  }
  if(!trade||worker.latitude==null||worker.longitude==null)return;
  const nearby=nearestDeliveryCity(worker.latitude,worker.longitude);
- const busy=Boolean(await tx.skilledWorkerService.count({where:{tenantId:user.tenantId,workerId:user.id,status:{in:['ACCEPTED','EN_ROUTE','ARRIVED']}}}));
+ const busy=worker.availabilityPreference==='Busy'||Boolean(await tx.skilledWorkerService.count({where:{tenantId:user.tenantId,workerId:user.id,status:{in:['ACCEPTED','EN_ROUTE','ARRIVED']}}}));
  const status=busy?'BUSY':'AVAILABLE';
  const area=publicWorkerArea(sharedAddress?.city||nearby?.name||city?.name,sharedAddress?.countryCode||nearby?.countryCode||country?.code,sharedAddress?.state||nearby?.region||state?.name);
- const data:Prisma.JsonObject={...(existing?.data as Prisma.JsonObject??{}),trade:trade.name,city:sharedAddress?.city||nearby?.name||city?.name||'',county:sharedAddress?.county||'',state:sharedAddress?.state||nearby?.region||state?.name||'',countryCode:sharedAddress?.countryCode||nearby?.countryCode||country?.code||'',
+ const data:Prisma.JsonObject={...(existing?.data as Prisma.JsonObject??{}),trade:trade.name,tradeId:trade.id,additionalTradeIds:profile.choices.filter(choice=>choice.field==='additionalTrades').map(choice=>choice.masterId),city:sharedAddress?.city||nearby?.name||city?.name||'',county:sharedAddress?.county||'',state:sharedAddress?.state||nearby?.region||state?.name||'',countryCode:sharedAddress?.countryCode||nearby?.countryCode||country?.code||'',
   locality:worker.localityText??'',publicLatitude:area?.latitude??null,publicLongitude:area?.longitude??null,dailyRate:worker.rate,currency:worker.currency,rateType:worker.rateType??'',availableNow:status==='AVAILABLE',
   availableFrom:null,yearsExperience:worker.yearsExperience,skillLevel:worker.skillLevel,
   serviceAreas:worker.localityText?.split(',').map(value=>value.trim()).filter(Boolean)??[],
@@ -49,4 +49,12 @@ export async function syncWorkerListing(tx:Prisma.TransactionClient,profileId:st
   await tx.workspaceItem.update({where:{id:existing.id},data:content});
  }
  else await tx.workspaceItem.create({data:{id:'worker-profile-'+profile.id,tenantId:user.tenantId,ownerId:user.id,collection:'WORKER_PROFILES',...content}});
+}
+
+/** Only portfolio files included in the current content approval may be public. */
+export async function workerPublicPortfolio(tx:Prisma.TransactionClient,tenantId:string,userId:string){
+ const profile=await tx.domainProfile.findFirst({where:{userId,role:'BLUE_COLLAR_WORKER',verification:{not:'SUSPENDED'},user:{tenantId,role:'BLUE_COLLAR_WORKER',status:'ACTIVE'}},include:workerListingInclude});
+ if(!profile?.workerProfile?.listingContentHash||profile.workerProfile.listingContentHash!==workerListingContent(profile).hash)return [];
+ if(!await tx.workspaceItem.count({where:{tenantId,ownerId:userId,collection:'WORKER_PROFILES',status:{in:['AVAILABLE','BUSY']},publicAt:{not:null}}}))return [];
+ return profile.files.map(file=>({id:file.id,url:'/api/v1/profiles/files/'+file.id,title:'Work portfolio'}));
 }

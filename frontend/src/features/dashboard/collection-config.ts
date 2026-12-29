@@ -1,4 +1,5 @@
-import {inquiryStatuses, jobApplicantRoles, jobPosterRoles} from "@the-property-pillar/contracts";
+import {inquiryStatuses, jobApplicantRoles, jobPosterRoles, loanEnquiryOptions} from "@the-property-pillar/contracts";
+import {jobEmploymentChoices,jobWorkModeChoices} from "@the-property-pillar/contracts";
 import type {UserRole} from "@/features/auth/types";
 import {AREA_UNITS, constructionStatuses, materialAvailability, materialPricingTypes, propertyGalleryLimit, propertyTypeKey, propertyTypesByCategory} from "@the-property-pillar/contracts";
 import {listingCountries, listingCurrencies} from "@/config/listing-geography";
@@ -8,12 +9,7 @@ import type {CollectionDescriptor, FieldDescriptor, FieldOption} from "./types";
 
 const cities = ["Chandigarh", "Dubai", "London", "Mumbai", "Nairobi", "New York", "Singapore", "Sydney"].map((value) => ({label: value, value}));
 const currencies = listingCurrencies;
-export const loanTypeOptions = [
-  {value: "HOME_LOAN", label: "Home loan"},
-  {value: "PLOT_LOAN", label: "Plot loan"},
-  {value: "CONSTRUCTION_LOAN", label: "Construction loan"},
-  {value: "BALANCE_TRANSFER", label: "Balance transfer"},
-];
+export const loanTypeOptions = loanEnquiryOptions();
 const areaUnits = AREA_UNITS.map((value) => ({label: value, value}));
 const nonAdmin: UserRole[] = ["BUYER", "OWNER", "DEALER", "BUILDER", "VENDOR", "PROFESSIONAL", "WHITE_COLLAR_SEEKER", "BLUE_COLLAR_WORKER"];
 export function getPropertyTypeOptions(category: string, currentType: string): FieldOption[] {
@@ -84,7 +80,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
     ...listingAddressFields(),
     {key: "addressLine", label: "Private address", type: "text", wide: true},
     {key: "price", label: "Price", type: "number", max: 1e15}, {key: "currency", label: "Currency", type: "select", options: listingCurrencies}, {key: "areaValue", label: "Property area", placeholder: "e.g. 850", type: "number", max: 1e9},
-    {key: "bedrooms", label: "Bedrooms", type: "number", max: 100, step: 1, placeholder: "0 for a studio"}, {key: "bathrooms", label: "Washrooms", type: "number", max: 100, step: 1},
+    {key: "bedrooms", label: "Bedrooms", type: "number", max: 100, step: 1, placeholder: "Number of bedrooms"}, {key: "bathrooms", label: "Washrooms", type: "number", max: 100, step: 1},
     {key: "halls", label: "Halls", type: "number", max: 100, step: 1}, {key: "balconies", label: "Balconies", type: "number", max: 100, step: 1},
     {key: "floorNumber", label: "Property floor (0 for ground floor)", type: "number", step: 1, max: 250},
     {key: "totalFloors", label: "Total floors in building", type: "number", step: 1, max: 250},
@@ -119,7 +115,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
       {key: "consentAccepted", label: "I confirm I am authorised to publish this profile", type: "toggle"},
   ], ["DRAFT", "PENDING_VERIFICATION", "CHANGES_REQUESTED", "VERIFIED", "REJECTED", "SUSPENDED", "ARCHIVED"]),
 
-  savedProperties: make("savedProperties", "Saved properties", "saved property", "Homes and plots retained for comparison.", "Save property", ["BUYER", "OWNER","DEALER"], [
+  savedProperties: make("savedProperties", "Saved properties", "saved property", "Homes and plots retained for comparison.", "Save property", [...USER_ROLES], [
     {key: "propertyId", label: "Property ID", type: "text", required: true},
   ], ["ACTIVE", "ARCHIVED"]),
 
@@ -137,7 +133,9 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
   ], [...inquiryStatuses]),
 
   materialProducts: make("materialProducts", "Material products", "material product", "Discoverable construction material catalogue.", "Add product", ["VENDOR"], [
-    {key:"category",label:"Material category",type:"text"},{key:"subcategoryId",label:"Subcategory",type:"text"},{key:"unit",label:"Selling unit",type:"text"},
+    {key:"materialGroup",label:"Material group",type:"text"},{key:"category",label:"Material category",type:"text"},
+    {key:"categoryOther",label:"Specified category",type:"text"},{key:"subcategoryId",label:"Subcategory",type:"text"},
+    {key:"subcategoryOther",label:"Specified subcategory",type:"text"},{key:"unit",label:"Selling unit",type:"text"},
     {key:"brand",label:"Brand",type:"text",required:true,placeholder:"e.g. UltraTech, Tata, Havells"},{key:"variant",label:"Model or variant",type:"text",placeholder:"e.g. OPC 53, 12 mm, Matte finish"},
     {key:"summary",label:"Short description",type:"text",wide:true,placeholder:"A brief summary, e.g. High-strength cement for RCC work"},{key:"pricingType",label:"Pricing",type:"select",options:materialPricingTypes.map(value=>({value,label:({FIXED:"Fixed price",STARTING_FROM:"Starting price",RANGE:"Price range",ON_REQUEST:"Price on request"})[value]}))},
     {key:"indicativePrice",label:"Selling price",type:"number",required:true,placeholder:"e.g. 350"},{key:"maxPrice",label:"Maximum price",type:"number",required:true,placeholder:"e.g. 420"},{key:"deliveryAvailable",label:"Delivery available",type:"toggle"},{key:"deliveryRadiusKm",label:"Delivery radius (km)",type:"number",placeholder:"e.g. 25"},
@@ -166,7 +164,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
   ], ["DRAFT", "SUBMITTED", "VIEWED", "SHORTLISTED", "ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED", "SUPERSEDED"]),
 
   serviceProfiles: make("serviceProfiles", "Professional profile", "professional profile", "Verified professional capability and service areas.", "Add service profile", ["PROFESSIONAL"], [
-    {key: "serviceType", label: "Service type", type: "text"}, {key: "city", label: "Primary city", type: "text", options: cities}, {key: "serviceAreas", label: "Service areas", type: "list"},
+    {key: "serviceType", label: "Primary service", type: "select"}, {key: "city", label: "Primary city", type: "text", options: cities}, {key: "serviceAreas", label: "Service areas", type: "list"},
     {key: "yearsExperience", label: "Years of experience", type: "number"}, {key: "reraNumber", label: "RERA number", type: "text"}, {key: "phone", label: "Phone", type: "tel"}, {key: "whatsappPhone", label: "WhatsApp number", type: "tel"},
     {key: "portfolioUrls", label: "Portfolio photos", type: "images", maxFiles: 30, wide: true},
     {key: "videoUrl", label: "Portfolio video", type: "video", wide: true},
@@ -181,8 +179,9 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
   ], [...inquiryStatuses]),
 
   jobs: make("jobs", "Jobs", "job", "Real-estate and construction career opportunities.", "Post job", [...jobPosterRoles], [
-    {key: "employerName", label: "Employer name", type: "text", required:true}, {key: "employmentType", label: "Employment type", type: "select", options: ["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"].map((value) => ({label: value.replaceAll("_", " "), value}))},
-    {key: "workMode", label: "Work mode", type: "select", options: [{value: "ON_SITE", label: "On-site"}, {value: "HYBRID", label: "Hybrid"}, {value: "REMOTE", label: "Remote"}]},
+    {key: "category", label: "Job category", type: "select"},
+    {key: "employerName", label: "Employer name", type: "text", required:true}, {key: "employmentType", label: "Employment type", type: "select", options: jobEmploymentChoices},
+    {key: "workMode", label: "Work mode", type: "select", options: jobWorkModeChoices},
     ...listingAddressFields(),
     {key: "salaryMin", label: "Minimum salary", type: "number"}, {key: "salaryMax", label: "Maximum salary", type: "number"},
     {key: "currency", label: "Currency", type: "select", options: listingCurrencies}, {key: "experienceYears", label: "Experience needed", type: "number"}, {key: "skills", label: "Skills", type: "list"}, {key: "applicationDeadline", label: "Deadline", type: "date"},
@@ -201,7 +200,7 @@ export const collectionDescriptors: Record<string, CollectionDescriptor> = {
   ], ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "INTERVIEW_SCHEDULED", "OFFERED", "HIRED", "REJECTED", "WITHDRAWN"]),
 
   workerProfiles: make("workerProfiles", "Worker profile", "worker profile", "One-minute trade cards for direct local hiring.", "Create worker card", ["BLUE_COLLAR_WORKER"], [
-    {key: "trade", label: "Work purpose", type: "select", options: ["MASON", "PLUMBER", "ELECTRICIAN", "CARPENTER", "PAINTER", "WELDER", "HELPER"].map((value) => ({label: value, value}))}, {key: "city", label: "City", type: "text", options: cities},
+    {key: "trade", label: "Primary skill", type: "select"}, {key: "city", label: "City", type: "text", options: cities},
     {key: "dailyRate", label: "Daily rate", type: "number"}, {key: "currency", label: "Currency", type: "select", options: currencies}, {key: "phone", label: "Phone", type: "tel"}, {key: "whatsappPhone", label: "WhatsApp number", type: "tel"},
     {key: "yearsExperience", label: "Years of experience", type: "number"},
     {key: "publicContactConsent", label: "Show approved contact details publicly", type: "toggle"}, {key: "consentAccepted", label: "I agree to publish my worker profile", type: "toggle"},

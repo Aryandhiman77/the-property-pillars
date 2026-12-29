@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { listingCurrencyCodes, propertyTypeLabel } from "@the-property-pillar/contracts";
+import {optionalNumericQuery} from "../helpers/numeric-query.js";
+import { projectDevelopmentTypes,projectDevelopmentValue,listingCurrencyCodes, propertyTypeLabel } from "@the-property-pillar/contracts";
 import { sanitizePropertyHtml } from "../workspace/property-content.js";
 import { specSchema } from "../properties/domain.js";
 export const name = z.string().trim().min(1).max(160);
@@ -9,16 +10,7 @@ const count = z.number().int().min(0).max(1000000);
 const date = z.string().date();
 export const revision = z.number().int().nonnegative();
 export const currency = z.enum(listingCurrencyCodes as [string, ...string[]]);
-export const categories = [
-  "Residential",
-  "Commercial",
-  "Mixed use",
-  "Plotted development",
-  "Retail",
-  "Industrial",
-  "Hospitality",
-  "Other",
-] as const;
+export const categories = projectDevelopmentTypes;
 export const stages = [
   "PRE_LAUNCH",
   "NEW_LAUNCH",
@@ -35,11 +27,18 @@ export const availability = [
   "BLOCKED",
   "NOT_RELEASED",
 ] as const;
+export const inventoryQuery=z.object({
+  page:z.coerce.number().int().min(1).max(10000).default(1),search:name.optional(),
+  phaseId:name.optional(),towerId:name.optional(),configurationId:name.optional(),
+  availability:z.enum(availability).optional(),floor:optionalNumericQuery(z.coerce.number().int().min(-50).max(1000)),
+  minPrice:optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e15)),
+  maxPrice:optionalNumericQuery(z.coerce.number().finite().nonnegative().max(1e15)),currency:currency.optional(),
+}).refine(value=>value.minPrice===undefined||value.maxPrice===undefined||value.minPrice<=value.maxPrice,{path:["maxPrice"],message:"Maximum price must be at least the minimum price."});
 export const basic = z
   .object({
     name,
     legalName: name.nullable(),
-    category: z.enum(categories).nullable(),
+    category: z.preprocess(projectDevelopmentValue,z.enum(categories)).nullable(),
     projectType: name.transform(propertyTypeLabel).nullable(),
     shortDescription: text.nullable(),
     aboutHtml: z.string().max(20000).transform(sanitizePropertyHtml).nullable(),
@@ -49,6 +48,7 @@ export const basic = z
     stateId: name.nullable(),
     cityId: name.nullable(),
     localityId: name.nullable(),
+    localityName: name.nullable(),
     subLocality: name.nullable(),
     postalCode: name.nullable(),
     address: text.nullable(),
@@ -246,6 +246,8 @@ export const image = z
     url: z.string().max(500),
     category: z.enum([
       "Cover",
+      "Interior",
+      "Exterior",
       "Exterior render",
       "Actual site",
       "Construction progress",
@@ -262,7 +264,7 @@ export const image = z
       "Render",
       "Sample unit",
       "Construction progress",
-    ]),
+    ]).nullish(),
     caption: name.nullish(),
     alt: name.nullish(),
     sortOrder: count,

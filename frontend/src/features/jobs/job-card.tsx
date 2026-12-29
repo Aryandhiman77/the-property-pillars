@@ -8,21 +8,11 @@ import {useMarketplaceAuth} from "@/features/auth/marketplace-session";
 import {loginHref} from "@/features/auth/login-return";
 import {apiRequest} from "@/lib/api/client";
 import type {Listing} from "@/features/marketplace/directory";
-import {countryName} from "@/config/listing-geography";
+import {jobFacts} from "./job-facts";
+export {jobFacts,jobText} from "./job-facts";
 import toast from "react-hot-toast";
 import styles from "./jobs.module.css";
 
-export const jobText=(value:unknown)=>typeof value==="string"?value.trim():"";
-export function jobFacts(item:Listing,locale:string) {
-  const data=item.data,currency=/^[A-Z]{3}$/.test(jobText(data.currency))?jobText(data.currency):"INR";
-  const amount=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?new Intl.NumberFormat(locale==="en"&&currency==="INR"?"en-IN":locale,{style:"currency",currency,maximumFractionDigits:0}).format(value):"";
-  const employment:Record<string,string>={FULL_TIME:"Full-time",PART_TIME:"Part-time",CONTRACT:"Contract",INTERNSHIP:"Internship"};
-  const mode:Record<string,string>={ON_SITE:"On-site",REMOTE:"Remote",HYBRID:"Hybrid"};
-  return {employer:jobText(data.employerName),location:[...new Set([jobText(data.city),countryName(data.countryCode)].filter(Boolean))].join(", "),
-    salary:[...new Set([amount(data.salaryMin),amount(data.salaryMax)].filter(Boolean))].join(" – ")||"Not disclosed",
-    employment:employment[jobText(data.employmentType)]||jobText(data.jobType),mode:mode[jobText(data.workMode)]||"",
-    experience:typeof data.experienceYears==="number"?(data.experienceYears===0?"Fresher":`${data.experienceYears} ${data.experienceYears===1?"year":"years"}`):"Not specified"};
-}
 export function JobBookmark({id,locale}:{id:string;locale:string}) {
   const session=useMarketplaceAuth()?.session,router=useRouter(),pathname=usePathname();
   const [saved,setSaved]=useState(false),[busy,setBusy]=useState(false);

@@ -26,7 +26,7 @@ export function MaterialProductCard({item,locale,listView=false,draftMedia,manag
   const source=sources[current.index], loaded=Boolean(source&&current.loaded);
   const brand=text(data.brand), unit=text(data.unitLabel)||materialUnits.find(unit=>unit.value===materialOptionValue(materialUnits,data.unit))?.label||text(data.unit);
   const model=text(data.model)||text(data.variant), summary=text(data.summary)||text(item.description)||text(data.specification);
-  const minimum=typeof data.minimumOrderQuantity==="number"&&data.minimumOrderQuantity>0?new Intl.NumberFormat(locale==="en"?"en-IN":locale,{maximumFractionDigits:3}).format(data.minimumOrderQuantity):"";
+  const minimum=typeof data.minimumOrderQuantity==="number"&&Number.isFinite(data.minimumOrderQuantity)&&data.minimumOrderQuantity>0?new Intl.NumberFormat(locale==="en"?"en-IN":locale,{maximumFractionDigits:3}).format(data.minimumOrderQuantity):"";
   const orderUnit=data.minimumOrderQuantity!==1&&["Bag","Piece","Box","Pack","Set","Roll","Sheet","Pallet"].includes(unit)?unit==="Box"?"Boxes":unit+"s":unit;
   const stock=item.status==="OUT_OF_STOCK"?"OUT_OF_STOCK":text(data.availabilityStatus);
   const price=cost(item,locale)||"Price on request";
@@ -54,7 +54,7 @@ export function MaterialProductCard({item,locale,listView=false,draftMedia,manag
       {minimum&&<span className={styles.minimum}>Min. order: {minimum}{orderUnit?" "+orderUnit:""}</span>}
       {management?<button className={styles.action} type="button" aria-label={`${management.editable?"Edit":"View"} ${item.title}`} onClick={management.onOpen}>{management.editable&&<Pencil size={12} aria-hidden="true"/>}{management.editable?"Edit material":"View details"}</button>
         :draftMedia?<span className={styles.action}>Enquiry</span>:<PropertyContact id={item.id} locale={locale} materialTitle={item.title} actionsClassName={styles.actions}
-          renderActions={({enquire,busy,canEnquire})=>canEnquire?<button className={styles.action} type="button" disabled={busy} aria-haspopup="dialog" onClick={enquire}>Enquiry</button>:<Link className={styles.action} href={href}>View material</Link>}/>}
+          renderActions={({enquire,busy,canEnquire})=>canEnquire?<button className={styles.action} type="button" disabled={busy} aria-haspopup="dialog" onClick={enquire}>Request quote</button>:<Link className={styles.action} href={href}>View material</Link>}/>}
     </footer>
     {management&&<div className={styles.management}><span className={styles.status} data-status={item.status}>{item.status.toLowerCase().replaceAll("_"," ")}</span>
       {updated&&Number.isFinite(updated.getTime())&&<time dateTime={management.updatedAt}>Updated {new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(updated)}</time>}</div>}

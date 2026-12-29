@@ -15,6 +15,7 @@ import {
 } from "./free-work-pin-editor";
 import type { Values } from "./controls";
 import styles from "./profiles.module.css";
+import {workerPrimaryRateTypes} from "@the-property-pillar/contracts";
 
 export function WorkerRate({
   values,
@@ -71,7 +72,7 @@ export function WorkerRate({
           onChange={(event) => change("rateType", event.target.value || null)}
         >
           <option value="">Rate type</option>
-          {["Hourly", "Daily", "Weekly", "Per Job", "Negotiable"].map(
+          {workerPrimaryRateTypes.map(
             (type) => (
               <option key={type}>{type}</option>
             ),

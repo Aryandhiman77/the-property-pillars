@@ -1,4 +1,5 @@
 "use client";
+import {RecordListSkeleton} from "@/components/ui/content-skeleton";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
@@ -187,7 +188,7 @@ export function MyEnquiries({
             {error}
           </p>
         ) : !data ? (
-          <p className={styles.empty}>Loading enquiries…</p>
+          <RecordListSkeleton label="Loading enquiries"/>
         ) : data.items.length ? (
           <div className={styles.tableWrap}>
             <table

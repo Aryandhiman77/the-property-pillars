@@ -12,13 +12,20 @@ const list = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((
 function invalid(key: string, message: string): never {
   throw new ApiError(422,"INVALID_PRODUCT",message,{[key]:[message]});
 }
-export async function syncMaterialProduct(tx: Tx, row: WorkspaceItem, importing = false) {
+export async function syncMaterialProduct(tx: Tx, row: WorkspaceItem, importing = false, original?:WorkspaceItem) {
   const d = (row.data ?? {}) as Record<string,unknown>;
   const notes: string[] = [];
   const {id,tenantId,ownerId} = row;
   const existing = await tx.materialProduct.findUnique({where:{id}});
   async function resolve(kind: string, key: string, previous?: string | null, parentId?: string | null) {
     const value = str(d[key]);
+    // Preserve an established relationship on unrelated edits even when the
+    // historical JSON uses a free-text/retired label. Never infer a replacement
+    // from a broad alias, and still enforce a changed parent/category scope.
+    if(previous&&original&&str((original.data as Record<string,unknown>)[key])===value){
+      const retained=await tx.masterItem.findFirst({where:{id:previous,tenantId,kind,...(parentId!==undefined?{parentId}:{})},select:{id:true}});
+      if(retained)return retained.id;
+    }
     if (!value) return null;
     const found = await tx.masterItem.findFirst({where:{tenantId,kind,...(parentId !== undefined ? {parentId}:{}),OR:[{code:value},{id:value}]}});
     if (!found || (!importing && !found.active && found.id !== previous)) {

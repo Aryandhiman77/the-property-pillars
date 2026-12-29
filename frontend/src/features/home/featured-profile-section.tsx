@@ -6,7 +6,7 @@ import Link from "next/link";
 import {ArrowUpRight, BadgeCheck, Building2, DraftingCompass, House, MapPin, Star} from "lucide-react";
 import {useTranslations} from "next-intl";
 import {HomeRail} from "./home-rail";
-import {useSiteLocation} from "@/features/location/site-location";
+import {useDiscoveryLocation as useSiteLocation} from "@/features/location/use-discovery-location";
 import {scopedLocationHref} from "@/features/location/discovery-location";
 import {FeaturedDealerCard} from "./featured-dealer-card";
 import type {FeaturedCard} from "./featured-profile-types";

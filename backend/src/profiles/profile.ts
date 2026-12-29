@@ -14,6 +14,8 @@ import {isGoogleMapsLink} from "@the-property-pillar/contracts";
 import {mapLocationSchema,resolveMapLink} from "../workspace/map-location.js";
 import { ApiError } from "../utils/api-error.js";
 import { profileRelations, saveDetail } from "./details.js";
+import {catalogueRows} from "./catalogue.js";
+import {isCatalogueKind} from "./catalogue-metadata.js";
 import { activeMasters } from "./masters.js";
 import type { AuthSessionContext } from "../types/auth.js";
 
@@ -21,6 +23,8 @@ import { reconcileProfile } from "./legacy.js";
 import {syncWorkerListing} from "./worker-listing.js";
 import {nearestDeliveryCity} from "../locations/delivery-cities.js";
 import {syncWorkerAddress} from "./address-location.js";
+import {validateWorkerOptions} from "./worker-options.js";
+import {workerTravelChanged} from "../skilled-services/service.js";
 
 type Tx = Prisma.TransactionClient;
 export const roleOf = (role: string): ProfileRole => {
@@ -164,6 +168,7 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
   }
   // Older Worker profiles saved a canonical city or state without all its ancestors.
   if (role === "BLUE_COLLAR_WORKER") {
+    for(const field of ["country","state","city"])if(!values[field])values[field]=p.choices.find(choice=>choice.field===field)?.masterId??null;
     for (const [child, field, kind] of [["city", "state", "STATE"], ["state", "country", "COUNTRY"]] as const) {
       const parentId = selected.find(o => o.id === values[child])?.parentId;
       if (values[field] || !parentId) continue;
@@ -406,6 +411,7 @@ export async function saveSection(
     )
       return current;
     const merged = { ...current.values, ...parsed };
+    if(role==="BLUE_COLLAR_WORKER")validateWorkerOptions(merged,parsed);
     if(role==="VENDOR"&&section==="Supplies"){
       const ids=[...new Set([merged.categories,merged.brands].flatMap(value=>Array.isArray(value)?value.map(String):[]))];
       const selected=await tx.masterItem.findMany({where:{tenantId:session.tenantId,id:{in:ids}},select:{id:true,name:true,code:true}});
@@ -455,6 +461,13 @@ export async function saveSection(
           f.key,
           "Choose a value belonging to the selected parent.",
         );
+    }
+    const countryMaster=typeof merged.country==="string"?await tx.masterItem.findFirst({where:{tenantId:session.tenantId,id:merged.country,kind:"COUNTRY"},select:{code:true}}):null;
+    if(countryMaster)for(const f of all.filter(field=>field.master&&isCatalogueKind(field.master))){
+      const value=merged[f.key],ids=(Array.isArray(value)?value:value?[value]:[]).map(String);
+      if(!ids.length||merged.country===current.values.country&&JSON.stringify(value)===JSON.stringify(current.values[f.key]))continue;
+      const eligible=await catalogueRows(session.tenantId,[f.master!],{country:countryMaster.code,includeInactive:true},tx);
+      if(ids.some(id=>!eligible.some(row=>row.id===id)))throw invalid(f.key,"Choose a category supported in the selected country.");
     }
     async function choices(
       f: ProfileField,
@@ -540,6 +553,7 @@ export async function saveSection(
       if (f.key === "establishedMonth") detail.establishedYear = v ? Number(String(v).slice(0, 4)) : null;
     }
     await saveDetail(tx, role, id, detail);
+    if(role==="BLUE_COLLAR_WORKER"&&typeof detail.travel==="boolean"&&detail.travel!==current.values.travel)await workerTravelChanged(tx,id,detail.travel,session.userId);
     await bump(
       tx,
       current,
