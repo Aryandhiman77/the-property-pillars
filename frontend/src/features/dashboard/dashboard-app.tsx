@@ -13,6 +13,7 @@ import TableRow from "@mui/material/TableRow";
 
 import {ProjectMetrics} from "@/features/projects/project-metrics";
 import {MaterialProductCard} from "@/features/materials/product-card";
+import {builderProjectPostingHref, publicTaskHref} from "@/config/public-tasks";
 import {ProjectWorkbench} from "@/features/projects/workbench";
 import {ArchivedRecords} from "./archived-records";
 import {serviceRefreshEvent} from "@/features/skilled-services/realtime";
@@ -261,7 +262,12 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
   const [profileTarget, setProfileTarget] = useState<{group:string; label:string}>();
   const [accountVersion, setAccountVersion] = useState(0);
   const [openedProject, setOpenedProject]=useState<string>();
-  useEffect(()=>{if(initialView==="project-inventory"||initialView==="builderProjects")setOpenedProject(new URLSearchParams(window.location.search).get("project")||undefined);},[initialView]);
+  useEffect(() => {
+    if (initialView !== "builderProjects" && initialView !== "project-inventory") return;
+    const id = new URLSearchParams(window.location.search).get("project");
+    if (id && session.role === "BUILDER") router.replace(builderProjectPostingHref(locale, id));
+    else if (isAdmin) setOpenedProject(id || undefined);
+  }, [initialView, isAdmin, locale, router, session.role]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -404,8 +410,13 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
       : adminSection?.shortLabel ?? (activeView === "notifications" ? t("notifications") : activeCollection?.label ?? t("overview")));
   const configuredPrimary = collections.find((collection) => collection.key === config.primaryCollection);
   function canCreateInDashboard(collection: WorkspaceCollection) {
-    return !websiteSubmissions.has(collection.key) &&
+    return (collection.key === "properties" && !isAdmin || !websiteSubmissions.has(collection.key)) &&
       canCreateCollection(getCollectionDescriptor(collection.key, collection.label), session.role, collection.items);
+  }
+  function startRecord(collection: WorkspaceCollection) {
+    if (collection.key === "properties") router.push(publicTaskHref(locale, "post-property"));
+    else if (collection.key === "builderProjects" && !isAdmin) router.push(builderProjectPostingHref(locale));
+    else setFormState({collection});
   }
   const primaryCollection = configuredPrimary && canCreateInDashboard(configuredPrimary) ? configuredPrimary : null;
 
@@ -598,7 +609,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
                 ) : <Overview
                   collections={collections}
                   config={config}
-                  onCreate={() => {if(primaryCollection?.key==="builderProjects"){setOpenedProject(undefined);setActiveView("builderProjects")}else if(primaryCollection)setFormState({collection:primaryCollection})}}
+                  onCreate={() => {if (primaryCollection) startRecord(primaryCollection);}}
                   onOpenCollection={setActiveView}
                   primaryCollection={primaryCollection}
                   recentItems={recentItems}
@@ -613,7 +624,7 @@ function WorkspaceDashboard({locale, initialView, initialRecord, session, logout
                   locale={locale}
                   canCreate={activeView !== "visits" && canCreateInDashboard(activeCollection)}
                   collection={activeCollection}
-                  onCreate={() => setFormState({collection: activeCollection})}
+                  onCreate={() => startRecord(activeCollection)}
                   onEdit={(item) => openRecord(activeCollection, item)}
                   searchTerm={searchTerm}
                   setSearchTerm={setSearchTerm}
@@ -762,7 +773,7 @@ function CollectionView({locale, canCreate, collection, searchTerm, setSearchTer
   const descriptor = getCollectionDescriptor(collection.key, collection.label);
   const [statusFilter, setStatusFilter] = useState("");
   const statuses = [...new Set(collection.items.map(({status}) => status))].sort();
-  const createAction = <>{descriptor.createLabel} {collection.key === "properties" && <FreeBadge />}</>;
+  const createAction = <>{collection.key === "properties" ? "Add property" : descriptor.createLabel} {collection.key === "properties" && <FreeBadge />}</>;
   const filtersApplied = Boolean(searchTerm || statusFilter);
   const filteredItems = collection.items.filter((item) => (!statusFilter || item.status === statusFilter) &&
     `${item.title} ${item.description ?? ""} ${item.status}`.toLowerCase().includes(searchTerm.toLowerCase()));

@@ -36,6 +36,7 @@ export async function PublicTaskPage({locale, path, query}: {locale: AppLocale; 
   }
   const parent = task.directory ? {href: `${localePrefix(locale)}/${task.directory}`, title: t(isDirectory(task.directory) ? directories[task.directory].title : "finance")} : undefined;
   const listing = path === "post-property";
+  const projectListing = listing && query.kind === "project" && !query.draft;
   const materialListing = path === "materials/add-product";
   if (listing) Object.assign(data, propertyListingDefaults(query.category === "COMMERCIAL" ? "COMMERCIAL" : "RESIDENTIAL"));
   const intro = (listing || materialListing) && <header className={`${styles.listingHero} ${materialListing ? styles.materialHero : ""}`}>
@@ -48,6 +49,6 @@ export async function PublicTaskPage({locale, path, query}: {locale: AppLocale; 
   </header>;
   return <MarketplaceShell fullWidthIntro={intro}>
     {!listing && !materialListing && <MarketplaceBreadcrumbs locale={locale} parent={parent} current={t(task.title)} />}
-    {path === "jobs/apply" ? <JobApplication locale={locale} jobId={id}/> : path === "support/report" ? <ReportProblem autoOpen/> : <PublicTask locale={locale} path={path} initial={{title, data}} project={project} />}
+    {path === "jobs/apply" ? <JobApplication locale={locale} jobId={id}/> : path === "support/report" ? <ReportProblem autoOpen/> : <PublicTask key={projectListing ? `project-${id ?? "new"}` : path} initialProjectListing={projectListing} projectId={projectListing ? id : undefined} locale={locale} path={path} initial={{title, data}} project={project} />}
   </MarketplaceShell>;
 }

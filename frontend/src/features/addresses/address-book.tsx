@@ -21,7 +21,6 @@ import {
   type LocationAddressDraft,
   writeGuestLocationAddress,
   readGuestLocationAddress,
-  guestLocationAddressInitialized,
 } from "@/features/location/location-address";
 import type { AuthSession } from "@/features/auth/types";
 import { apiRequest } from "@/lib/api/client";
@@ -67,9 +66,7 @@ export function AddressBookProvider({
     [locationError, setLocationError] = useState(""),
     [loadedFor, setLoadedFor] = useState<AuthSession | null>(),
     [savingLocation, setSavingLocation] = useState(false),
-    [autoSaveEligible,setAutoSaveEligible]=useState(false),
-    [dismissedCandidate, setDismissedCandidate] =
-      useState<LocationAddressDraft | null>(null);
+    [autoSaveEligible,setAutoSaveEligible]=useState(false);
   const seedRequest = useRef<AbortController | null>(null);
   const owner = useRef(session),
     stateOwner = useRef(session),
@@ -80,12 +77,6 @@ export function AddressBookProvider({
   owner.current = session;
   const { place, status, selectPlace, addressCandidate, setAddressCandidate } =
     useSiteLocation();
-  const firstGuest=useRef<{raw:string;value:LocationAddressDraft}|null>(null);
-  const cachedGuest=readGuestLocationAddress();
-  if(cachedGuest){
-    const raw=JSON.stringify(cachedGuest);
-    if(firstGuest.current?.raw!==raw)firstGuest.current={raw,value:cachedGuest};
-  }else firstGuest.current=null;
   const placeRef = useRef(place);
   placeRef.current = place;
   useEffect(() => {
@@ -330,7 +321,6 @@ export function AddressBookProvider({
     window.dispatchEvent(new Event("tpp:shared-address-changed"));
     await refresh();
   };
-  const postalDraft=sessionState==="guest" ? firstGuest.current?.value??(!guestLocationAddressInitialized()?addressCandidate:null) : autoSaveEligible ? firstGuest.current?.value??addressCandidate : null;
   return (
     <Context.Provider
       value={{
@@ -350,119 +340,7 @@ export function AddressBookProvider({
       }}
     >
       {children}
-      {postalDraft &&
-        dismissedCandidate !== postalDraft &&
-        (sessionState === "guest" ||
-          (session && loadedFor === session)) &&
-        (!postalDraft.postalCode.trim() ||
-          !postalDraft.countryCode) && (
-          <LocationPostalSetup
-            draft={postalDraft}
-            onChange={next=>{if(sessionState==="guest"||firstGuest.current)writeGuestLocationAddress(next,true);setAddressCandidate(next);}}
-            onClose={() => setDismissedCandidate(postalDraft)}
-          />
-        )}
     </Context.Provider>
-  );
-}
-function LocationPostalSetup({
-  draft,
-  onChange,
-  onClose,
-}: {
-  draft: LocationAddressDraft;
-  onChange: (value: LocationAddressDraft) => void;
-  onClose: () => void;
-}) {
-  const { countryOptions } = useSiteLocation();
-  const [postal, setPostal] = useState(draft.postalCode),
-    [country, setCountry] = useState(draft.countryCode || "IN"),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      maxWidth="xs"
-      fullWidth
-      PaperProps={{ className: css.dialog }}
-      aria-labelledby="location-postal-title"
-    >
-      <form
-        className={css.dialogBody}
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (
-            !postal.trim() ||
-            (country === "IN" && !/^[1-9]\d{5}$/.test(postal.trim()))
-          ) {
-            setError("Enter a valid postal code to save this address.");
-            return;
-          }
-          setBusy(true);
-          let details = { city: draft.city, state: draft.state };
-          if (country === "IN")
-            try {
-              details = await apiRequest<{ city: string; state: string }>(
-                "/locations/pincode/" + postal.trim(),
-              );
-            } catch {
-              // The reverse-geocoded city/state remain usable when the postal
-              // provider is temporarily unavailable.
-              if(!draft.city){setError("Enter your city in My addresses after confirming this postal code.");}
-            }
-          onChange({
-            ...draft,
-            ...details,
-            countryCode: country,
-            postalCode: postal.trim(),
-          });
-        }}
-      >
-        <h2 id="location-postal-title">Save your location</h2>
-        <p>
-          Confirm your postal code. You can complete the street and landmark
-          when requesting a service.
-        </p>
-        <label className={css.field}>
-          Country
-          <select value={country} onChange={(e) => setCountry(e.target.value)}>
-            {countryOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={css.field}>
-          Postal code *
-          <input
-            name="postalCode"
-            required
-            maxLength={20}
-            value={postal}
-            onChange={(e) => {
-              setPostal(e.target.value);
-              setError("");
-            }}
-            aria-invalid={Boolean(error)}
-          />
-        </label>
-        {error && (
-          <p role="alert" className={css.error}>
-            {error}
-          </p>
-        )}
-        <div className={css.actions}>
-          <button type="button" className={css.secondary} onClick={onClose}>
-            Later
-          </button>
-          <button className={css.primary} disabled={busy}>
-            {busy ? "Saving…" : "Save location"}
-          </button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 export function useAddressBook() {

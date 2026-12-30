@@ -1,4 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
+import rateLimit from "express-rate-limit";
+import {reraInput,verifyRera} from "./rera-lookup.js";
 import { z } from "zod";
 import {jobApplicantRoles} from "@the-property-pillar/contracts";
 import { prisma } from "../database/prisma.js";
@@ -27,6 +29,10 @@ import {listWorkerProfile} from "./worker-publication.js";
 export const profilesRouter: ExpressRouter = Router();
 profilesRouter.use("/files", profileFiles);
 profilesRouter.use(requireSession);
+profilesRouter.post("/rera/verify",rateLimit({windowMs:60_000,limit:6,standardHeaders:"draft-8",legacyHeaders:false,keyGenerator:req=>req.session!.userId,
+  message:{error:{code:"RERA_RATE_LIMIT",message:"Please wait a minute before checking another registration."}}}),asyncHandler(async(req,res)=>{
+  sendSuccess(res,await verifyRera(parseInput(reraInput,req.body)));
+}));
 profilesRouter.use("/masters", mastersRouter);
 profilesRouter.use("/places", profileLocations);
 profilesRouter.get(
@@ -53,6 +59,7 @@ profilesRouter.patch(
         .object({
           revision: z.number().int().nonnegative(),
           section: z.string(),
+          applyCurrencyToRates:z.boolean().optional(),
           values: z.record(z.unknown()),
         })
         .strict(),
@@ -67,6 +74,7 @@ profilesRouter.patch(
         body.section,
         body.values,
         body.revision,
+        body.applyCurrencyToRates,
       ),
     );
   }),

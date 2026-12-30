@@ -260,6 +260,7 @@ export type VideoTour = {
   thumbnail?: string;
 };
 export function PropertyCharges({
+  currency,
   value,
   change,
   countryCode,
@@ -274,7 +275,8 @@ export function PropertyCharges({
     [frequency, setFrequency] = useState("One time"),
     [included, setIncluded] = useState(false),
     [error, setError] = useState("");
-  const {currency:selectedCurrency}=useLocationCurrency(countryCode);
+  const {currency:defaultCurrency}=useLocationCurrency(countryCode);
+  const selectedCurrency=currency||defaultCurrency;
   return (
     <section className={styles.charges}>
       <h3>Additional charges</h3>
@@ -294,7 +296,7 @@ export function PropertyCharges({
             step="any"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-          />} unit={<LocationCurrency countryCode={countryCode} label="Amount currency"/>} />
+          />} unit={<LocationCurrency countryCode={countryCode} value={selectedCurrency} label="Amount currency"/>} />
         <label>
           Frequency
           <MaterialSelect

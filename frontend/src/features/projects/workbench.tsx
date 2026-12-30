@@ -24,7 +24,7 @@ import {
   type Values,
 } from "./editor-fields";
 import styles from "./projects.module.css";
-import { ProjectWizard } from "./project-wizard";
+import {builderProjectPostingHref} from "@/config/public-tasks";
 import {recordDate, ProjectStatus} from "./project-card";
 import table from "@/features/dashboard/records-table.module.css";
 import {Building2, FolderSearch, Plus, Search} from "lucide-react";
@@ -142,9 +142,6 @@ export function ProjectWorkbench({
       });
     return () => c.abort();
   }, [admin, creating, builderQuery]);
-  if (!admin && !inventory && (creating || id))
-    return <ProjectWizard locale={locale} initialId={id || undefined}
-      onExit={() => { select(""); setCreating(false); reload(n => n + 1); }} />;
   if (id)
     return (
       <ProjectEditor
@@ -180,9 +177,13 @@ export function ProjectWorkbench({
         </h1>
         {list && <span className={workspace.count} aria-label={`${list.total} projects`}>{list.total}</span>}
         </div>
-        <MuiButton type="button" variant="contained" className={workspace.primary} startIcon={creating ? undefined : <Plus size={17}/>} onClick={() => setCreating((v) => !v)}>
+        {!admin && !inventory ? (
+          <MuiButton component={Link} href={builderProjectPostingHref(locale)} variant="contained" className={workspace.primary} startIcon={<Plus size={17}/>}>
+            Add builder project
+          </MuiButton>
+        ) : <MuiButton type="button" variant="contained" className={workspace.primary} startIcon={creating ? undefined : <Plus size={17}/>} onClick={() => setCreating((v) => !v)}>
           {creating ? "Cancel" : "Create project"}
-        </MuiButton>
+        </MuiButton>}
       </header>
       {creating && (
         <form
@@ -302,7 +303,9 @@ export function ProjectWorkbench({
       ) : (
         <div className={table.scroll} tabIndex={0} role="region" aria-label="Builder projects table"><table className={table.table} aria-label="Projects"><thead><tr><th>Project</th><th>Moderation</th><th>Publication</th><th>Construction</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
           {list?.items.map((r) => (
-            <tr key={r.id}><td><strong>{String(r.name??r.title??"Untitled project")}</strong><small>{String(r.cityName??"")}</small></td><td><ProjectStatus value={String(r.moderation??"DRAFT")}/></td><td><ProjectStatus value={String(r.publication??"UNPUBLISHED")}/></td><td>{String(r.constructionStatus??"—").replaceAll("_"," ")}</td><td><time>{recordDate(r.createdAt,locale)}</time></td><td><time>{recordDate(r.updatedAt,locale)}</time></td><td><div className={table.actions}><MuiButton type="button" onClick={()=>select(r.id)}>Open project</MuiButton><MuiButton type="button" color="error" disabled={Boolean(archiving)} onClick={async () => {
+            <tr key={r.id}><td><strong>{String(r.name??r.title??"Untitled project")}</strong><small>{String(r.cityName??"")}</small></td><td><ProjectStatus value={String(r.moderation??"DRAFT")}/></td><td><ProjectStatus value={String(r.publication??"UNPUBLISHED")}/></td><td>{String(r.constructionStatus??"—").replaceAll("_"," ")}</td><td><time>{recordDate(r.createdAt,locale)}</time></td><td><time>{recordDate(r.updatedAt,locale)}</time></td><td><div className={table.actions}>{admin || inventory
+              ? <MuiButton type="button" onClick={()=>select(r.id)}>Open project</MuiButton>
+              : <MuiButton component={Link} href={builderProjectPostingHref(locale, r.id)}>Open project</MuiButton>}<MuiButton type="button" color="error" disabled={Boolean(archiving)} onClick={async () => {
                 if (archiving) return;
                 setArchiving(r.id);
                 try {

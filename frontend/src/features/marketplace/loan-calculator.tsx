@@ -19,7 +19,6 @@ import {
 import { useNow, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import {
-  LocationCurrency,
   useLocationCurrency,
 } from "@/components/ui/location-currency";
 import { fieldAttributes } from "@/lib/form-validation";
@@ -249,12 +248,7 @@ export function LoanCalculator({
                     {t(homepage ? "loanDetails" : "loanCalculator")}
                   </Heading>
                 </div>
-                <label className={styles.currency}>
-                  {t("currency")}
-                  <span>
-                    <LocationCurrency name="currency" />
-                  </span>
-                </label>
+                <input type="hidden" name="currency" value={currency} />
               </div>
 
               {fieldNames.map((name) => {
@@ -303,9 +297,7 @@ export function LoanCalculator({
                           if (!issue) clearDraft(name);
                         }}
                       />
-                      <span className={styles.unit} aria-hidden="true">
-                        {isAmount ? currency : isRate ? "%" : t("years")}
-                      </span>
+                      {!isAmount && <span className={styles.unit} aria-hidden="true">{isRate ? "%" : t("years")}</span>}
                     </div>
                     {issue && (
                       <small

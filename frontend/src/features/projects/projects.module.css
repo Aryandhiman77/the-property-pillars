@@ -254,4 +254,13 @@
 }
 
 .directoryPage { min-width: 0; }
+.emptyProjects { background: var(--market-paper, white); border: 1px solid var(--market-line); border-radius: 16px; }
+.emptyProjects :is(h2,p) { margin: 0; }
+.emptyProjects h2 { color: var(--market-ink); font-size: clamp(1.25rem, 2vw, 1.6rem); }
+.emptyProjects p { color: var(--market-muted); }
+.emptyProjects > span { color: var(--market-accent-ink); background: var(--market-accent-soft); }
+.emptyActions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.emptyActions a { text-decoration: none; border-color: var(--market-accent-line); }
+.emptyActions a:first-child { background: var(--market-accent); color: var(--market-on-accent); }
+.emptyActions a:first-child:hover { background: var(--market-accent-hover); }
 .directoryPage summary { display:flex; justify-content:space-between; list-style:none; }

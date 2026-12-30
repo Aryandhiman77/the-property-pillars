@@ -20,6 +20,7 @@ export function ConfigurationCards({
   known,
   remember,
   showErrors,
+  onCurrencyChange,
   currency,
 }: {
   rows: RecordDraft[];
@@ -28,6 +29,7 @@ export function ConfigurationCards({
   remember: (o: Option) => void;
   showErrors: boolean;
   currency: string;
+  onCurrencyChange:(value:string)=>void;
 }) {
   const visible = rows.filter((r) => !r.removed);
   function change(
@@ -36,10 +38,11 @@ export function ConfigurationCards({
     value: unknown,
     option?: Option,
   ) {
+    if(key==="currency"){onCurrencyChange(String(value));return;}
     update(
       rows.map((r) => {
         if (r.clientId !== row.clientId) return r;
-        const next = { ...r, [key]: value };
+        const next:RecordDraft = { ...r, ...(["startingPrice","maximumPrice"].includes(key)&&!r.currency?{currency}:{}), [key]: value };
         if (key === "categoryId" && value !== r.categoryId) {
           next.typeId = null;
           next.type = undefined;
@@ -113,7 +116,7 @@ export function ConfigurationCards({
         const changeField = (key: string, value: unknown, option?: Option) =>
           change(row, key, value, option);
         const props = {
-          values: row,
+          values: {...row,currency:row.currency||currency},
           change: changeField,
           errors,
           known,

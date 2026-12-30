@@ -84,7 +84,7 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
     ...(worker&&!draft.phone.trim()?{phone:"Add your mobile number."}:{}),
     ...Object.fromEntries(Object.entries(errors).filter(([,message])=>Boolean(message))),
   };
-  const missingAddress=worker&&Boolean(step?.missingRequired?.includes("My addresses"));
+  const missingAddress=Boolean(step?.missingRequired?.includes("My addresses"));
   const reportAccountDirty=step?.accountDirtyChanged;
   useEffect(()=>{
     reportAccountDirty?.(accountDirty);
@@ -173,7 +173,7 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
             </div><div className={styles.accountMediaName}><strong>{draft.fullName||"Your name"}</strong><span>{profile.role.replaceAll("_"," ").toLowerCase()}</span><small>{step?.media?'Drop or tap the cover and account logo to upload.':'Drop or tap the account photo to upload.'}</small></div>
             </div>
           </div>
-          {profile.role==="BUYER"&&<><div className={styles.buyerCompletion}><strong>Required fields complete</strong><span>{step?.completion??0}%</span><progress max={100} value={step?.completion??0}/></div><nav className={styles.buyerTabs} aria-label="Profile sections">{[["Personal info","account-field-name"],["Preferences","buyer-preferences"],["Addresses","account-field-location"]].map(([title,target])=><button key={target} type="button" onClick={()=>document.getElementById(target)?.scrollIntoView({behavior:"smooth",block:"start"})}>{title}</button>)}</nav><h2>Personal info</h2></>}
+          {profile.role==="BUYER"&&<><div className={styles.buyerCompletion}><strong>Profile completion</strong><span>{step?.completion??0}%</span><progress max={100} value={step?.completion??0}/></div><nav className={styles.buyerTabs} aria-label="Profile sections">{[["Personal info","account-field-name"],["My addresses","account-field-location"]].map(([title,target])=><button key={target} type="button" onClick={()=>document.getElementById(target)?.scrollIntoView({behavior:"smooth",block:"start"})}>{title}</button>)}</nav><h2>Personal info</h2></>}
           {profile.role!=="BUYER"&&step?.media&&<small>Cover: 1200 × 400 px recommended · Account logo: square image.</small>}
           <FieldError id={`${id}-logoUrl`} message={errors.logoUrl} />
         </div>
@@ -194,14 +194,13 @@ function ProfileDetails({profile, onSaved, onSessionExpired}: Pick<ProfileProps,
           {profile.phoneVerifiedAt && draft.phone === profile.phone && <small>Verified mobile number</small>}
         </div>
         {step?.contactFields}
-        {profile.role!=="BUYER"&&step?.whatsapp&&<div className={styles.wideField}><WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone} error={errors.whatsapp} onChange={()=>setErrors(old=>({...old,whatsapp:""}))}/></div>}
-        <label className={`${styles.field} ${styles.wideField}`} id="account-field-aboutMe">
-          <span>{profile.role==="VENDOR"?"About business":"About me"}</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} placeholder={profile.role==="BUYER"?"Tell us what you are looking for":profile.role==="VENDOR"?"Describe your business, materials supplied and experience":"Introduce yourself, your experience and the services you offer"} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
+        {step?.whatsapp&&<div className={styles.wideField}><WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone} error={errors.whatsapp} onChange={()=>setErrors(old=>({...old,whatsapp:""}))}/></div>}
+        {profile.role!=="BUYER"&&<label className={`${styles.field} ${styles.wideField}`} id="account-field-aboutMe">
+          <span>{profile.role==="VENDOR"?"About business":"About me"}</span><MaterialTextarea {...inputState(errors, id, "aboutMe")} placeholder={profile.role==="VENDOR"?"Describe your business, materials supplied and experience":"Introduce yourself, your experience and the services you offer"} rows={4} maxLength={1000} value={draft.aboutMe} onChange={(event) => update("aboutMe", event.target.value)} />
           <FieldError id={`${id}-aboutMe`} message={errors.aboutMe} />
-        </label>
-        {profile.role==="BUYER"&&<div id="buyer-preferences" className={styles.wideField}><h2>Preferences</h2>{step?.whatsapp&&<WhatsappPreference phone={draft.phone} verified={Boolean(profile.phoneVerifiedAt)&&draft.phone===profile.phone}/>}</div>}
+        </label>}
         {step && <div className={styles.wideField}>{step.afterAbout}</div>}
-        <div className={`${styles.wideField} ${missingAddress?profileStyles.incompleteAddress:""}`} data-required-incomplete={missingAddress||undefined}><MyAddresses/>{missingAddress&&<small className={styles.fieldError}>Complete your address, postal code and map pin.</small>}</div>
+        <div className={`${styles.wideField} ${missingAddress?profileStyles.incompleteAddress:""}`} data-required-incomplete={missingAddress||undefined}><MyAddresses/>{missingAddress&&<small className={styles.fieldError}>{worker ? "Complete your address, postal code and map pin." : "Save an address to complete your profile."}</small>}</div>
         <div className={`${styles.wideField} ${styles.profileActions} ${step ? profileStyles.actions : ""}`}>
           <UploadProgress progress={media.progress} />
           <MuiButton variant="contained" className={step ? profileStyles.primary : styles.primaryButton} type="submit" disabled={saving || (!Object.keys(changes).length && !step?.dirty)}>

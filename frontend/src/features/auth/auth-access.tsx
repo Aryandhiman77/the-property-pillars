@@ -37,7 +37,7 @@ import {focusInvalidControl} from "@/lib/form-validation";
 import type {RegisterRole, RegistrationInput, SignInInput} from "./types";
 import type {AuthError} from "./use-session";
 import {PasswordRecovery} from "./password-recovery";
-import {MobileDialog, useMobilePrompt} from "./mobile-auth";
+import {MobileDialog} from "./mobile-auth";
 import {MobileCodeInput} from "./mobile-code-input";
 import {useResendTimer} from "./use-resend-timer";
 import {GoogleSignInButton} from "./google-sign-in";
@@ -85,7 +85,7 @@ function FieldError({id, message}: {id: string; message?: string}) {
 
 export function AuthAccess({roles, listingIntent, googleHref, providerMessage, accountBusy, error, onClearError, onRegistrationComplete, onSignIn, onRegister, onVerifyEmail, onResendVerification}: AuthAccessProps) {
   const t = useTranslations("Site");
-  const mobile = useMobilePrompt();
+  const [registrationMobile, setRegistrationMobile] = useState<string | null>(null);
   const [mobilePage, setMobilePage] = useState(false);
   const locale = useLocale();
   const [mode, setMode] = useState<AuthMode>("sign-in");
@@ -218,7 +218,7 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
         setShowConfirmPassword(false);
         if (cleanedMobile) {
           const phone = parsePhoneNumberFromString(cleanedMobile, mobileCountry as CountryCode)?.number;
-          await mobile.verify({mode: "profile", identity: {phone}});
+          setRegistrationMobile(phone ?? cleanedMobile);
         }
         setEmailCodeSent(false);
         showVerification("Your account is ready. You can verify your email now or skip this step.");
@@ -256,7 +256,8 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
 
         <div className={styles.accessCard} data-motion="enter">
           <MarketplaceBreadcrumbs locale={locale} current={t(recovering ? "forgotPassword" : isVerifying ? "verifyEmail" : isRegistering ? "registerTitle" : "signIn")} />
-          {mobilePage ? <>
+          {registrationMobile ? <MobileDialog page mode="profile" identity={{phone:registrationMobile}}
+            close={() => setRegistrationMobile(null)} /> : mobilePage ? <>
             <MobileDialog page mode="sign-in" roles={roles} requireEmail={listingIntent} close={result => result ? onRegistrationComplete() : setMobilePage(false)} />
             <MuiButton type="button" onClick={() => setMobilePage(false)}>Back to sign-in options</MuiButton>
           </> : recovering ? <PasswordRecovery email={email.includes("@") ? email : ""} onBack={(address, reset) => {
@@ -297,7 +298,6 @@ export function AuthAccess({roles, listingIntent, googleHref, providerMessage, a
 
           {notice && <p className={styles.notice} role="status"><CheckCircle2 size={17} aria-hidden="true" />{notice}</p>}
           {providerMessage && <p className={styles.notice} role="status">{providerMessage}</p>}
-          {mobile.dialog}
           {!isVerifying && <button className={styles.mobileButton} type="button" disabled={accountBusy} onClick={() => {onClearError(); setMobilePage(true);}}>
             <Smartphone size={18} aria-hidden="true" />Continue with mobile OTP
           </button>}

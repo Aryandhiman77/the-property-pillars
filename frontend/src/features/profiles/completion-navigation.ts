@@ -19,7 +19,7 @@ export function completionTarget(role: ProfileRole, group: string, label: string
   const steps = profileSteps(role);
   const step = steps.findIndex(item => item.title === group || item.section?.title === group);
   if (step < 0) return undefined;
-  const accountLabels: Record<string, string> = {"Full name": "fullName", "Mobile number": "phone", Email: "email", "Email address": "email", "Account photo": "logoUrl", "My addresses":"location"};
+  const accountLabels: Record<string, string> = {"Full name": "fullName", "Mobile number": "phone", "Verified mobile number": "phone", Email: "email", "Email address": "email", "Verified email address": "email", "Account photo": "logoUrl", "My addresses":"location"};
   const legacyWorkerKey = role === "BLUE_COLLAR_WORKER" && group === "Account" && label === "Work purpose" ? "trade" : undefined;
   const key = group === "Account" && accountLabels[label] || legacyWorkerKey || steps[step].section?.fields.find(field => field.label === label)?.key;
   return key ? {step, id: profileFieldId(key)} : undefined;

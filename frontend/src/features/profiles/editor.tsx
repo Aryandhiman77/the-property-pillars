@@ -253,7 +253,13 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
   const [confirmedLocationLink,setConfirmedLocationLink]=useState("");
   const [locationVersion,setLocationVersion]=useState(0);
   const [submitting, setSubmitting] = useState(false);
-  useEffect(()=>{if(p?.role==="BLUE_COLLAR_WORKER")window.dispatchEvent(new CustomEvent(profileCompletionEvent,{detail:{role:p.role,completion:p.completion}}));},[p?.role,p?.completion]);
+  const profileRole = p?.role;
+  const savedCompletion = p?.completion;
+  useEffect(() => {
+    if (profileRole && savedCompletion) window.dispatchEvent(new CustomEvent(profileCompletionEvent, {
+      detail: {role: profileRole, completion: savedCompletion},
+    }));
+  }, [profileRole, savedCompletion]);
   const [publicationError,setPublicationError]=useState("");
   const [accountDirty,setAccountDirty]=useState(false);
   const [error, setError] = useState(""),
@@ -287,27 +293,25 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
   }, [reload, initialSection, target?.group]);
   const initialFieldId = p && target ? completionTarget(p.role,target.group,target.label)?.id : undefined;
   useEffect(() => {
-    if (!accountVersion) return;
-    const controller = new AbortController();
-    apiRequest<Profile>("/profiles/me", {signal:controller.signal})
-      .then(({account,completion,revision}) => setP(old => old ? {...old,account,completion,revision} : old))
-      .catch(e => {if (!controller.signal.aborted) setError(e.message);});
-    return () => controller.abort();
-  }, [accountVersion]);
-  useEffect(()=>{
-    if(p?.role!=="BLUE_COLLAR_WORKER")return;
+    if (!profileRole) return;
     let request:AbortController|undefined;
-    const updateAddress=()=>{
+    const refresh=(addressChanged: boolean)=>{
       request?.abort();request=new AbortController();const current=request;
       void apiRequest<Profile>("/profiles/me",{signal:current.signal}).then(fresh=>{
         if(current.signal.aborted)return;
-        setP(old=>old&&old.revision<=fresh.revision?{...old,revision:fresh.revision,values:fresh.values,completion:fresh.completion,listing:fresh.listing}:old);
-        setConfirmedLocationLink(String(fresh.values.googleMapsUrl??""));
-      }).catch(()=>{});
+        const workerAddress = addressChanged && profileRole === "BLUE_COLLAR_WORKER";
+        setP(old=>old && old.role===fresh.role && old.revision<=fresh.revision ? {
+          ...old, revision:fresh.revision, account:fresh.account, completion:fresh.completion,
+          ...(workerAddress ? {values:fresh.values,listing:fresh.listing} : {}),
+        } : old);
+        if (workerAddress) setConfirmedLocationLink(String(fresh.values.googleMapsUrl??""));
+      }).catch(e=>{if (!current.signal.aborted) setError(e.message);});
     };
-    updateAddress();window.addEventListener("tpp:shared-address-changed",updateAddress);
+    if (accountVersion) refresh(false);
+    const updateAddress = () => refresh(true);
+    window.addEventListener("tpp:shared-address-changed",updateAddress);
     return ()=>{request?.abort();window.removeEventListener("tpp:shared-address-changed",updateAddress);};
-  },[p?.role]);
+  },[accountVersion, profileRole]);
   useEffect(() => {
     if (initialFieldId) setFocusTarget({id:initialFieldId});
   }, [initialFieldId]);
@@ -476,7 +480,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       }
     }
     if(Object.keys(savedChanges).length)fresh=await apiRequest<Profile>("/profiles/me/"+profile.role,{
-      method:"PATCH",body:{revision:fresh.revision,section:section.title,values:savedChanges},
+      method:"PATCH",body:{revision:fresh.revision,section:section.title,values:savedChanges,...(profile.role==="BLUE_COLLAR_WORKER"&&profile.values.currency&&savedChanges.currency?{applyCurrencyToRates:true}:{})},
     });
     setP(fresh);setChanges({});setError("");setErrors({});
     setConfirmedLocationLink(String(fresh.values.googleMapsUrl??""));
@@ -576,7 +580,7 @@ export function RoleEditor({ initialSection, target, accountVersion, account }: 
       <div id="profile-account" hidden={index !== 0}>
         <AccountStepContext.Provider value={roleAccount ? {
           role:p.role,completion:p.completion.percentage,
-          missingRequired:worker?p.completion.incompleteSections.flatMap(group=>group.missing):undefined,
+          missingRequired:p.completion.incompleteSections.flatMap(group=>group.missing),
           hideLocation:["VENDOR","PROFESSIONAL","BLUE_COLLAR_WORKER"].includes(p.role),
           canContinue:sections.length>1,
           contactFields:worker?section!.fields.filter(field=>field.key==="whatsapp").map(field=>renderField(field)):undefined,

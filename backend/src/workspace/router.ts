@@ -10,6 +10,7 @@ import {homeBrowseQuery,homePropertyCategoryCounts,homePropertyBudgetCounts} fro
 import {publicProjectWhere} from "../projects/public-visibility.js";
 import {professionalServiceGroups} from "@the-property-pillar/contracts";
 import {acceptWorkerInquiry} from "../skilled-services/service.js";
+import {requireVerifiedContact} from "../services/contact-verification.js";
 import {discoverWorkers,workerDiscoveryQuery} from "../skilled-services/discovery.js";
 import {publicDealerCardDetails, type DealerCardDetails} from "../profiles/dealer-cards.js";
 import {builderQuery,searchBuilders} from "./builder-directory.js";
@@ -701,6 +702,8 @@ router.post(
     if (!config.createRoles.includes(session.role)) throw new WorkspaceHttpError(403, "Role cannot create this resource");
 
     if (config.key === "properties" && session.role !== "ADMIN") await requireListingEmail(session.userId);
+    if (config.key === "properties" || config.key === "builderProjects")
+      await requireVerifiedContact(workspacePrisma, session.tenantId, session.userId, "list");
     if (["properties","dealerProfiles","workerProfiles"].includes(config.key)) await requireConfirmedListingRole(session.tenantId,session.userId);
     const body = createBodySchema.parse(req.body);
     const allowedSubmission = workspaceSubmissionStatuses[config.key as keyof typeof workspaceSubmissionStatuses];
@@ -891,6 +894,9 @@ router.patch(
     const requiresReview = (isOwner || isAdmin) && (config.key === "builderProjects" || (isOwner && config.key === "properties")) && updatesContent && !galleryOnly && !privacyOnlyPatch &&
       (!body.status || body.status === item.status) && ["PUBLISHED", "APPROVED"].includes(item.status);
     const nextStatus = requiresReview ? "PENDING_REVIEW" : body.status ?? item.status;
+    if ((config.key === "properties" || config.key === "builderProjects") &&
+        (requiresReview || nextStatus !== item.status) && ["PENDING_REVIEW","APPROVED","PUBLISHED"].includes(nextStatus))
+      await requireVerifiedContact(workspacePrisma, session.tenantId, item.ownerId, "list");
     const statusChanged = nextStatus !== item.status;
     if (body.reviewNote !== undefined && !isAdmin) {
       throw new WorkspaceHttpError(403, "Only an administrator can add a moderation note");

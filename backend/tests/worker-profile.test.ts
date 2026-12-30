@@ -21,13 +21,13 @@ test('worker profile retains compact required Account and optional skills withou
  assert.equal(account.fields.find(field=>field.key==='trade')?.label,'Primary skill');
  assert(!sections.flatMap(section=>section.fields).some(field=>['cover','languages','channels','useMobileForWhatsapp','country','state','city','localities','localityText','preferredLanguage','availability','availableFrom'].includes(field.key)));
  const values={sharedAddressPostalCode:'133001',workerAddress:'12, Example Street, Ambala',googleMapsUrl:'https://www.google.com/maps?q=30.336533203672225,76.86662660897655',latitude:30.336533203672225,longitude:76.86662660897655,trade:'fixture-trade',rate:1200,currency:'INR'};
- const user={fullName:'Fixture Worker',phone:'+19995550123',email:null};
- const full=completion('BLUE_COLLAR_WORKER',values,user);
+ const user={fullName:'Fixture Worker',phone:'+19995550123',email:'worker@example.invalid',emailVerifiedAt:new Date(),phoneVerifiedAt:new Date()};
+ const full=completion('BLUE_COLLAR_WORKER',values,user,[],true);
  assert.equal(full.percentage,100);assert.deepEqual(full.completedSections,['Account']);
- const missingPin=completion('BLUE_COLLAR_WORKER',{...values,latitude:null,longitude:null},user);
- assert.equal(missingPin.percentage,83);assert.deepEqual(missingPin.incompleteSections[0]!.missing,['My addresses']);
+ const missingPin=completion('BLUE_COLLAR_WORKER',{...values,latitude:null,longitude:null},user,[],true);
+ assert.equal(missingPin.percentage,86);assert.deepEqual(missingPin.incompleteSections[0]!.missing,['My addresses']);
  const missingAddress=completion('BLUE_COLLAR_WORKER',{...values,sharedAddressPostalCode:''},user);
- assert.equal(missingAddress.percentage,83);assert.deepEqual(missingAddress.incompleteSections[0]!.missing,['My addresses']);
+ assert.equal(missingAddress.percentage,86);assert.deepEqual(missingAddress.incompleteSections[0]!.missing,['My addresses']);
 });
 
 test('one saved worker pin and work details complete and publish without removed sections',{skip:process.env.RUN_WORKER_PROFILE_CHECK!=='1'},async t=>{
@@ -44,6 +44,7 @@ test('one saved worker pin and work details complete and publish without removed
   const user=await prisma.user.create({data:{tenantId:tenant.id,role:'BLUE_COLLAR_WORKER',fullName:'Fixture Electrician',email:randomUUID()+'@example.invalid',phone:'+19995550123',phoneVerifiedAt:new Date(),passwordHash:'fixture',aboutMe:'Fixture skilled worker services.'}}),admin=await prisma.user.create({data:{tenantId:tenant.id,role:'ADMIN',fullName:'Fixture worker reviewer',email:randomUUID()+'@example.invalid',passwordHash:'fixture'}});
   const cookie=async(u:typeof admin)=>env.SESSION_COOKIE_NAME+'='+(await sessionService.issue({userId:u.id,tenantId:tenant.id,role:u.role,passwordHash:'fixture'})).token;
   const workerCookie=await cookie(user),adminCookie=await cookie(admin);
+  await prisma.user.update({where:{id:user.id},data:{emailVerifiedAt:new Date()}});
   const initialReads=await Promise.all(Array.from({length:4},()=>request(app).get('/api/v1/profiles/me').set('Cookie',workerCookie).expect(200)));
   assert.equal(new Set(initialReads.map(response=>response.body.data.id)).size,1,'parallel first profile reads share the same profile');
   let profile=initialReads[0]!.body.data;
@@ -72,10 +73,9 @@ test('one saved worker pin and work details complete and publish without removed
   // Missing approximate geography must never expose the worker's saved pin.
   if(publicProfile.office?.coordinates)assert.notDeepEqual(publicProfile.office.coordinates,[30.336533203672225,76.86662660897655]);
   assert.doesNotMatch(JSON.stringify(publicProfile),/30\.336533203672225|76\.86662660897655/);assert.equal(publicProfile.worker?.rate,1250);assert.equal(publicProfile.worker?.travel,true);
-  // No delivery address is attached to this fixture, so no external message can be sent.
-  await prisma.user.update({where:{id:user.id},data:{email:null}});
   const buyer=await prisma.user.create({data:{tenantId:tenant.id,role:'BUYER',fullName:'Fixture work requester',phone:'+19995550999',phoneVerifiedAt:new Date(),passwordHash:'fixture'}});
   const buyerCookie=await cookie(buyer);
+  await prisma.user.update({where:{id:buyer.id},data:{email:'buyer@example.invalid',emailVerifiedAt:new Date()}});
   // Existing pre-migration normal enquiries remain actionable. New enquiries must use the unified confirmed contact endpoint.
   const legacyEnquiry=async(title:string)=>({body:{data:await prisma.workspaceItem.create({data:{tenantId:tenant.id,ownerId:buyer.id,targetUserId:user.id,parentId:listings.items[0].id,collection:'SERVICE_INQUIRIES',title,status:'PENDING',data:{workerProfileId:listings.items[0].id,fullName:buyer.fullName,phone:buyer.phone,message:'Fixture electrical work requirement.',consentAccepted:true}}})}});
   const enquiry=await legacyEnquiry('Electrical work request');

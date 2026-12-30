@@ -55,7 +55,9 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
   function input(name: string, label: string, props: ComponentProps<"input"> = {}) {
     return <label className={styles.loanField}>
       <span>{label} {props.required ? <b aria-hidden="true">*</b> : <small>Optional</small>}</span>
-      <MaterialInput {...props} {...fieldAttributes(id, name, errors[name])} defaultValue={initialValue(name)} />
+      <MaterialInput {...props} {...fieldAttributes(id, name, errors[name])} defaultValue={initialValue(name)}
+        startAdornment={moneyFields.some(field=>field===name)?<LocationCurrency name={name==="loanAmount"?"currency":undefined} value={initialValue("currency")}/>:undefined} />
+      {name==="loanAmount"&&issue("currency")}
       {issue(name)}
     </label>;
   }
@@ -165,7 +167,6 @@ export function LoanEnquiryForm({initial, canSubmit, guestLead, contactDefaults,
       <div className={styles.loanGrid}>
         {select("loanType", "Loan type", loanTypeOptions)}
         {input("city", locale === "en" ? "Property city" : t("city"), {placeholder: "e.g. Ambala", required: true, maxLength: 120})}
-        <label className={styles.loanField}><span>{t("currency")} <b aria-hidden="true">*</b></span><LocationCurrency name="currency"/>{issue("currency")}</label>
         {input("loanAmount", locale === "en" ? "Requested loan amount" : t("loanAmount"), {type: "number", inputMode: "decimal", min: 0, step: "any", placeholder: "4000000", required: true})}
         {input("propertyValue", "Property value", {type: "number", inputMode: "decimal", min: 0, step: "any", placeholder: "e.g. 5000000"})}
         {input("monthlyIncome", "Net monthly income", {type: "number", inputMode: "decimal", min: 0, step: "any"})}

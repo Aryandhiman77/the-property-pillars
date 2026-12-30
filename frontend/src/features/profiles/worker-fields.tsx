@@ -39,10 +39,12 @@ export function WorkerRate({
         Rate amount <span aria-hidden="true">*</span>
       </label>
       <div className={styles.workerRateControl}>
-        <LocationCurrency
+        <LocationCurrency editable
           value={String(values.currency ?? "")}
           name="currency"
-          onChange={(value) => change("currency", value)}
+          onChange={value => {
+            if (!values.currency || (!values.rate && !(Array.isArray(values.rates)&&values.rates.length)) || window.confirm("Apply "+value+" to the primary rate and all additional rates without converting any amounts?")) change("currency", value);
+          }}
         />
         <MaterialInput
           id="worker-rate"

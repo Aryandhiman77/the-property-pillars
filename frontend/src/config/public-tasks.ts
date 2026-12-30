@@ -27,6 +27,12 @@ export function publicTaskHref(locale: string, path: PublicTaskPath, params?: UR
   return `${localePrefix(locale)}/${path}${params?.size ? `?${params}` : ""}`;
 }
 
+export function builderProjectPostingHref(locale: string, projectId?: string) {
+  const params = new URLSearchParams({kind: "project"});
+  if (projectId) params.set("record", projectId);
+  return publicTaskHref(locale, "post-property", params);
+}
+
 export function propertyEnquiryHref(locale: string, id: string) {
   return `${localePrefix(locale)}/properties/${encodeURIComponent(id)}?${new URLSearchParams({enquire: id})}#property-actions`;
 }

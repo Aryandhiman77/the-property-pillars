@@ -13,6 +13,7 @@ export function ProjectResultsView({total, children}: {total: number; children: 
   const setGrid=(value:boolean)=>updateListingSearch({view:value?'grid':'list'});
   useLayoutEffect(()=>{if(!new URLSearchParams(window.location.search).has('view')&&matchMedia('(max-width:900px)').matches)updateListingSearch({view:'list'});},[]);
   useLayoutEffect(()=>{window.dispatchEvent(new Event(listingNavigationEvent));},[]);
+  if (total === 0) return <>{children}</>;
   return <>
     <div className={design.toolbar}><strong role="status">{total} matching projects</strong>
       <div><ListingViewToggle grid={grid} onChange={setGrid} /></div>

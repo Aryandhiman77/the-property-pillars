@@ -1,5 +1,6 @@
 "use client";
-import {LocationCurrency} from "@/components/ui/location-currency";
+import {ReraLookup} from "@/components/ui/rera-lookup";
+import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
 
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
@@ -100,6 +101,8 @@ export function ProfileInput({
   endAdornment,
 }: FieldProps) {
   const guidance=profileGuidance(f);
+  const {currency:locationCurrency}=useLocationCurrency();
+  const rateCurrency=String(values.currency||locationCurrency);
   const id = useId(),
     v = values[f.key],
     set = (value: unknown) => change(f.key, value);
@@ -143,7 +146,7 @@ export function ProfileInput({
           <fieldset key={i} className={styles.rowCard}>
             <legend><Icon size={15} aria-hidden="true"/> {entry[0].toUpperCase()+entry.slice(1)} {i + 1}</legend>
             <div className={styles.rowFields}>
-            {f.fields!.map((sub) => (
+            {f.fields!.filter(sub=>f.key!=="rates"||sub.key!=="currency").map((sub) => f.key==="rates"&&sub.key==="amount"?<label key={sub.key}>Amount <MaterialInput type="number" step="any" min={0} required value={String(row.amount??"")} startAdornment={<LocationCurrency value={String(row.currency||rateCurrency)}/>} onChange={event=>set(rows.map((r,j)=>j===i?{...r,amount:event.target.value===""?null:Number(event.target.value),currency:r.currency||rateCurrency}:r))}/></label>:(
               <ProfileInput
                 key={sub.key}
                 field={sub}
@@ -173,7 +176,7 @@ export function ProfileInput({
             </MuiButton>
           </fieldset>
         ))}
-        <MuiButton className={styles.addEntry} variant="outlined" startIcon={<Plus size={15} aria-hidden="true"/>} type="button" onClick={() => set([...rows, {}])}>
+        <MuiButton className={styles.addEntry} variant="outlined" startIcon={<Plus size={15} aria-hidden="true"/>} type="button" onClick={() => set([...rows, f.key==="rates"?{currency:rateCurrency}:{}])}>
           Add {entry}
         </MuiButton>
       </div>
@@ -358,6 +361,7 @@ export function ProfileInput({
         {f.required ? <b aria-label="required"> *</b> : <small> (optional)</small>}
       </label>{guidance.help&&<FieldHelp label={f.label}>{guidance.help}</FieldHelp>}</div>
       {input}
+      {f.key==="reraNumber"&&<ReraLookup number={String(v??"")} name={String(values.agencyName||values.businessName||values.companyName||values.brandName||profile.account.fullName||"")} kind={profile.role==="BUILDER"?"promoter":"agent"} chooseKind={profile.role==="BUILDER"} state={profile.selected.find(o=>o.id===values.state)?.name||(/haryana/i.test(String(values.reraAuthority||""))?"Haryana":undefined)}/>}
       {error && (
         <small id={id + "-error"} role="alert">
           {error}

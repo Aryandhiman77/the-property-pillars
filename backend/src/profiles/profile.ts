@@ -90,6 +90,7 @@ const attached = {
       email: true,
       phone: true,
       phoneVerifiedAt: true,
+      emailVerifiedAt: true,
       pendingRegistrationPhone: true,
       profileLogoUrl: true,
       profileLocation: true,
@@ -132,7 +133,8 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
   delete values.listingContentHash;
   const workerListing=role==='BLUE_COLLAR_WORKER'?await tx.workspaceItem.findFirst({where:{tenantId,ownerId:p.user.id,collection:'WORKER_PROFILES'},orderBy:{createdAt:'asc'},select:{status:true,publicAt:true}}):null;
   values.googleMapsUrl=p.googleMapsUrl;
-  if(role==="BLUE_COLLAR_WORKER")values.sharedAddressPostalCode=(await tx.userAddress.findFirst({where:{userId:p.user.id,tenantId},orderBy:[{isDefault:"desc"},{createdAt:"asc"}],select:{postalCode:true}}))?.postalCode??"";
+  const address = await tx.userAddress.findFirst({where:{userId:p.user.id,tenantId},orderBy:[{isDefault:"desc"},{createdAt:"asc"}],select:{postalCode:true}});
+  if(role==="BLUE_COLLAR_WORKER") values.sharedAddressPostalCode=address?.postalCode??"";
   values.useMobileForWhatsapp=p.useMobileForWhatsapp;
   if (role === "DEALER" || role === "BUILDER" || role==="VENDOR") {
     values.localityText ??= p.choices.find(c => c.field === "locality")?.master.name ?? null;
@@ -190,7 +192,7 @@ export async function snapshot(tx: Tx, id: string, tenantId: string) {
     selected,
     files: p.files,
     history: p.history,
-    completion: completion(role, values, account,selected),
+    completion: completion(role, values, p.user,selected,Boolean(address)),
     listing:role==='BLUE_COLLAR_WORKER'?{listed:Boolean(workerListing?.publicAt&&['AVAILABLE','BUSY'].includes(workerListing.status)),status:workerListing?.status??'DRAFT',checkedAt:p.workerProfile?.listingCheckedAt??null}:undefined,
   };
 }
@@ -202,18 +204,19 @@ const present = (v: unknown) =>
 export function completion(
   role: ProfileRole,
   values: Record<string, unknown>,
-  user: { fullName: string; phone: string | null; email: string | null; profileLogoUrl?: string | null },
+  user: { fullName: string; phone: string | null; email: string | null; profileLogoUrl?: string | null; emailVerifiedAt?: Date | null; phoneVerifiedAt?: Date | null },
   selected:readonly {id:string;name:string;code?:string}[]=[],
+  hasSavedAddress = false,
 ) {
   const sections = [
     {
       key: "Account",
       missing: [
         ...(!user.fullName ? ["Full name"] : []),
-        ...(!user.phone ? ["Mobile number"] : []),
-        ...(!user.email && role !== "BLUE_COLLAR_WORKER" ? ["Email"] : []),
+        ...(!user.phone || !user.phoneVerifiedAt ? ["Verified mobile number"] : []),
+        ...(!user.email || !user.emailVerifiedAt ? ["Verified email address"] : []),
         ...(role === "PROFESSIONAL" && !user.profileLogoUrl ? ["Account photo"] : []),
-        ...(role === "BLUE_COLLAR_WORKER" && (!values.sharedAddressPostalCode||!mapLocationSchema.safeParse({latitude:values.latitude,longitude:values.longitude}).success) ? ["My addresses"] : []),
+        ...(!hasSavedAddress || (role === "BLUE_COLLAR_WORKER" && (!values.sharedAddressPostalCode||!mapLocationSchema.safeParse({latitude:values.latitude,longitude:values.longitude}).success)) ? ["My addresses"] : []),
       ],
     },
     ...roleSections[role]
@@ -237,9 +240,10 @@ export function completion(
     .filter((s) => !s.missing.length)
     .map((s) => s.key);
   const incompleteSections = sections.filter((s) => s.missing.length);
-  const workerRequired=role==="BLUE_COLLAR_WORKER"?3+roleSections[role].flatMap(section=>section.fields).filter(field=>profileFieldRequired(field,values,selected)).length:0;
+  const requiredCount = 4 + Number(role === "PROFESSIONAL") + roleSections[role].flatMap(section=>section.fields).filter(field=>profileFieldRequired(field,values,selected)).length;
+  const missingCount = incompleteSections.reduce((count,section)=>count+section.missing.length,0);
   return {
-    percentage: workerRequired?Math.round(100*(workerRequired-incompleteSections.reduce((count,section)=>count+section.missing.length,0))/workerRequired):Math.round((100 * completedSections.length) / sections.length),
+    percentage: Math.round(100 * (requiredCount - missingCount) / requiredCount),
     completedSections,
     incompleteSections,
     sections,
@@ -368,6 +372,7 @@ export async function saveSection(
   section: string,
   values: Record<string, unknown>,
   revision: number,
+  applyCurrencyToRates = false,
 ) {
   const role = roleOf(session.role);
   const sectionFields = roleSections[role].find((s) => s.title === section)?.fields;
@@ -551,6 +556,10 @@ export async function saveSection(
       }
       detail[f.key] = v;
       if (f.key === "establishedMonth") detail.establishedYear = v ? Number(String(v).slice(0, 4)) : null;
+    }
+    if(applyCurrencyToRates && role==="BLUE_COLLAR_WORKER" && typeof parsed.currency==="string" && Array.isArray(current.values.rates)){
+      detail.rates=current.values.rates.map((row:Record<string,unknown>)=>({...row,currency:parsed.currency}));
+      validateWorkerOptions({...merged,rates:detail.rates},{rates:detail.rates});
     }
     await saveDetail(tx, role, id, detail);
     if(role==="BLUE_COLLAR_WORKER"&&typeof detail.travel==="boolean"&&detail.travel!==current.values.travel)await workerTravelChanged(tx,id,detail.travel,session.userId);

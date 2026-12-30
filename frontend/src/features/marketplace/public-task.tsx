@@ -32,6 +32,7 @@ import styles from "./public-task.module.css";
 const formLoading = () => <LoadingRows label="Opening form" count={4} />;
 const LocalListingForm = dynamic(() => import("../dashboard/local-listing-draft").then(m => m.LocalListingForm), {loading: formLoading});
 const WorkspaceForm = dynamic(() => import("../dashboard/workspace-form").then(m => m.WorkspaceForm), {loading: formLoading});
+const ProjectWizard = dynamic(() => import("../projects/project-wizard").then(m => m.ProjectWizard), {loading: formLoading});
 const ProjectWorkbench = dynamic(() => import("../projects/workbench").then(m => m.ProjectWorkbench), {loading: formLoading});
 
 const taskInstructions: Record<PublicTaskPath, string> = {
@@ -55,8 +56,8 @@ const draftLifetime = 25 * 60_000;
 const draftKey = (path: PublicTaskPath) => "tpp-login-draft:" + window.location.pathname + window.location.search +
   (path === "finance-services/apply" ? "#loan-enquiry" : "");
 
-export function PublicTask({locale, path, initial, project, embedded = false}: {
-  locale: string; path: PublicTaskPath; initial: WorkspaceMutation; project: boolean; embedded?: boolean;
+export function PublicTask({locale, path, initial, project, embedded = false, initialProjectListing = false, projectId}: {
+  locale: string; path: PublicTaskPath; initial: WorkspaceMutation; project: boolean; embedded?: boolean; initialProjectListing?: boolean; projectId?: string;
 }) {
   const task = publicTasks[path];
   const t = useTranslations("Site");
@@ -70,8 +71,8 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
   const [saved, setSaved] = useState<WorkspaceItem | null>(null);
   const [restored, setRestored] = useState<WorkspaceMutation | null>(null);
   const [switching, setSwitching] = useState(false);
-  const [builderListingKind,setBuilderListingKind]=useState("Individual property");
-  const [projectVisited,setProjectVisited]=useState(false);
+  const [builderListingKind,setBuilderListingKind]=useState(initialProjectListing ? "Project" : "Individual property");
+  const [projectVisited,setProjectVisited]=useState(initialProjectListing);
   const [switchError, setSwitchError] = useState("");
   const draft = useRef<WorkspaceMutation>(null);
   const resultPanel = useRef<HTMLDivElement>(null);
@@ -111,8 +112,9 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
     role, label: roleConfigs[role].label, description: roleConfigs[role].description, icon: roleConfigs[role].icon,
   }));
   const allowed = Boolean(session && descriptor.createRoles.includes(session.role));
-  const needsListingEmail = path==="post-property" && allowed && contact.ready && !contact.emailVerified;
-  const canSubmit = (allowed && !needsListingEmail) || (lead && !session && auth?.state === "guest");
+  const missingListingContact = [!contact.emailVerified && "email address", !contact.phoneVerified && "mobile number"].filter(Boolean).join(" and ");
+  const listingBlocked = path==="post-property" && allowed && (!contact.ready || Boolean(missingListingContact));
+  const canSubmit = (allowed && !listingBlocked) || (lead && !session && auth?.state === "guest");
   const workspace = `${localePrefix(locale)}/dashboard?view=${task.collection}`;
 
   useEffect(() => {
@@ -215,7 +217,9 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
     }
   }
 
-  if(path==="projects/new")return <div className={styles.task} data-project-workflow="true">{session?.role==="BUILDER"||session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin={session.role==="ADMIN"} startCreating/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<section className={styles.builderAccess} aria-labelledby="builder-access-title"><span className={styles.builderAccessIcon}><Building2 size={30} aria-hidden="true"/></span><div><h1 id="builder-access-title">A Builder account is required</h1><p>Create and manage development projects with a Builder account. Open your profile to review your account details.</p><Link className="market-button" href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account profile <ArrowRight size={18} aria-hidden="true"/></Link><Link className={styles.builderBrowse} href={`${localePrefix(locale)}/projects`}>Browse builder projects</Link></div></section>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
+  const projectWizard = <ProjectWizard locale={locale} initialId={projectId}
+    onExit={() => router.push(`${localePrefix(locale)}/dashboard?view=builderProjects`)} />;
+  if(path==="projects/new")return <div className={styles.task} data-project-workflow="true">{session?.role==="BUILDER"?projectWizard:session?.role==="ADMIN"?<ProjectWorkbench locale={locale} admin startCreating/>:auth?.state==="loading"?<p aria-busy="true">Loading account…</p>:session?<section className={styles.builderAccess} aria-labelledby="builder-access-title"><span className={styles.builderAccessIcon}><Building2 size={30} aria-hidden="true"/></span><div><h1 id="builder-access-title">A Builder account is required</h1><p>Create and manage development projects with a Builder account. Open your profile to review your account details.</p><Link className="market-button" href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account profile <ArrowRight size={18} aria-hidden="true"/></Link><Link className={styles.builderBrowse} href={`${localePrefix(locale)}/projects`}>Browse builder projects</Link></div></section>:<MuiButton type="submit" className="market-button" onClick={requestAccess}>Sign in to list a project</MuiButton>}</div>;
   const listingChoice=path==="post-property"&&session?.role==="BUILDER"&&!draftId?<fieldset className={styles.listingChoice}><legend>Listing for</legend><div className={styles.listingOptions}>
     {[{value:"Individual property",title:"Individual property",description:"List one apartment, house, villa, plot, shop or office."},{value:"Project",title:"Builder project",description:"List a complete development with configurations, amenities and project pricing."}].map(option=><button type="button" key={option.value} aria-pressed={builderListingKind===option.value} onClick={()=>{setBuilderListingKind(option.value);if(option.value==="Project")setProjectVisited(true);}}><strong>{option.title}</strong><small>{option.description}</small></button>)}
     </div></fieldset>:null;
@@ -227,7 +231,7 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
 
   return <div className={`${styles.task} ${embedded ? styles.embedded : listing || materialListing ? styles.listingPage : ""} ${materialListing ? styles.materialPage : ""}`} data-project-workflow={listingChoice&&builderListingKind==="Project"?"true":undefined}>
     {listingChoice}
-    {listingChoice&&projectVisited&&<div hidden={builderListingKind!=="Project"}><ProjectWorkbench locale={locale} startCreating/></div>}
+    {listingChoice&&projectVisited&&<div hidden={builderListingKind!=="Project"}>{projectWizard}</div>}
     <div hidden={!!listingChoice&&builderListingKind==="Project"}>
     {!listing && !materialListing && <header>
       {!embedded && <h1 id="public-task-title">{t(task.title)}</h1>}
@@ -259,7 +263,7 @@ export function PublicTask({locale, path, initial, project, embedded = false}: {
           : locale === "en" ? <p>Start filling the form below. <MuiButton type="button" className="market-text-link" onClick={requestAccess}>Sign in or register</MuiButton> when you are ready to submit.</p>
             : <p>{t("formHelpSignIn")} <MuiButton type="button" className="market-text-link" onClick={requestAccess}>{t("signIn")}</MuiButton></p>}
       </div>}
-      {needsListingEmail && <div className={styles.notice} ref={accessNotice} tabIndex={-1}><p>Verify your email address before posting a property.</p><Link className="market-text-link" href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account settings</Link></div>}
+      {listingBlocked && contact.ready && <div className={styles.notice} ref={accessNotice} tabIndex={-1}><p>Verify your {missingListingContact} before posting a property.</p><Link className="market-text-link" href={`${localePrefix(locale)}/dashboard?view=profile`}>Open account settings</Link></div>}
       {session && !allowed && <div className={styles.notice} role="status" ref={accessNotice} tabIndex={-1}>
         <p>This task requires one of these accounts: {roles.map(({label}) => label).join(", ")}. You are signed in as {roleConfigs[session.role].label}.</p>
         <MuiButton className="market-text-link" type="button" disabled={switching} onClick={() => void switchAccount()}>Switch account</MuiButton>

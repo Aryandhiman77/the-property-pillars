@@ -136,6 +136,7 @@ const propertyInput = z.object({
       featuredRequested: z.boolean().optional(),
       ...propertyGalleryFields,
       mapLocation: mapLocationSchema.optional(),
+      listedByName: optionalText(120),
       contactPhone: optionalPhone,
       shareContactWithEnquirers: z.boolean().optional(),
       whatsappPhone: optionalPhone,

@@ -1,4 +1,5 @@
 "use client";
+import {ReraLookup} from "@/components/ui/rera-lookup";
 import {localePrefix} from "@the-property-pillar/contracts";
 import { useEffect, useRef, useState } from "react";
 import {propertyTypeLabel} from "@the-property-pillar/contracts";
@@ -169,7 +170,13 @@ export function ProjectWizard({
     setDirty(true);
     setNote("");
   }
+  const formCurrency=str(values.currency)||str(configurations.find(row=>!row.removed && row.priceMode!=="ON_REQUEST" && row.currency)?.currency)||currency;
   function change(key: string, value: unknown) {
+    if(key==="currency"){
+      const priced=values.startingPrice!=null||values.maximumPrice!=null||configurations.some(row=>!row.removed&&row.startingPrice!=null);
+      if(priced&&!window.confirm("Apply "+value+" to all project and configuration prices without converting the amounts?")) return;
+      setConfigurations(rows=>rows.map(row=>row.removed||row.priceMode==="ON_REQUEST"?row:{...row,currency:value}));
+    }
     changed();
     setErrors((old) => ({ ...old, [key]: "" }));
     if (key === "category") {
@@ -177,7 +184,7 @@ export function ProjectWizard({
       setTypeCursor(undefined);
     }
     setValues((old) => {
-      const next = { ...old, [key]: value };
+      const next:Data = { ...old, ...(["startingPrice","maximumPrice"].includes(key)?{currency:formCurrency}:{}), [key]: value };
       const chain = ["countryId", "stateId", "cityId", "localityId"];
       if (chain.includes(key))
         chain.slice(chain.indexOf(key) + 1).forEach((k) => {
@@ -447,6 +454,8 @@ export function ProjectWizard({
   }
   function validate(s: number) {
     const next = validateStep(s, values, description, configurations, media);
+    if(s===3 && configurations.some(row=>!row.removed&&row.priceMode!=="ON_REQUEST"&&row.currency&&row.currency!==formCurrency))
+      next.configurations="Choose one currency for the project and all priced configurations.";
     if (s === 4 && amenities.some((r) => !r.removed && !r.status))
       next.amenities = "Choose the status of each selected amenity.";
     if (s === 4 && videos.some((r) => !r.removed && (!r.title || !r.url)))
@@ -879,7 +888,7 @@ export function ProjectWizard({
         </div>
       </section>
     );
-  const props = { values, change, errors, known, remember };
+  const props = { values:{...values,currency:formCurrency}, change, errors, known, remember };
   return (
     <section className={styles.wizard} ref={container} aria-busy={busy}>
       <header className={styles.heading}>
@@ -1094,6 +1103,7 @@ export function ProjectWizard({
                   placeholder="e.g. Haryana RERA"
                 />
               </div>
+              <ReraLookup number={str(values.registrationNumber)} name={str(values.name)} kind="project" state={known.find(option=>option.id===values.stateId)?.name}/>
               <CertificateUpload
                 removeAsset={removeAsset}
                 assets={assets}
@@ -1178,7 +1188,7 @@ export function ProjectWizard({
                 known={known}
                 remember={remember}
                 showErrors={!!errors.configurations}
-                currency={currency}
+                currency={formCurrency} onCurrencyChange={next=>change("currency",next)}
               />
               {errors.configurations && (
                 <p className={styles.error} role="alert">

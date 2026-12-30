@@ -1,3 +1,4 @@
+import {LocationCurrency} from "@/components/ui/location-currency";
 import {requestId as createRequestId} from "@/lib/request-id";
 import {MaterialInput, MaterialSelect} from "@/components/ui/material-fields";
 import MuiButton from "@mui/material/Button";
@@ -36,8 +37,9 @@ export function readLines(value: unknown): LineItem[] {
   });
 }
 
-export function LineItems({quote, rows, onChange, fieldError, fieldProps}: {
+export function LineItems({quote, currency, rows, onChange, fieldError, fieldProps}: {
   quote: boolean;
+  currency?:string;
   rows: LineItem[];
   onChange: (lines: LineItem[]) => void;
   fieldError: (name: string) => ReactNode;
@@ -66,6 +68,7 @@ export function LineItems({quote, rows, onChange, fieldError, fieldProps}: {
               </MaterialSelect>
             ) : <MaterialInput
               {...inputProps}
+              startAdornment={field==="unitPrice"||field==="discount"?<LocationCurrency value={currency}/>:undefined}
               type={numeric ? "number" : "text"}
               min={field === "quantity" ? "0.0001" : numeric ? "0" : undefined}
               step={numeric ? "any" : undefined}

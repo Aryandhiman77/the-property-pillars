@@ -1,7 +1,8 @@
 "use client";
 
+import {ReraLookup} from "@/components/ui/rera-lookup";
 import {MaterialInput, MaterialSelect, MaterialTextarea} from "@/components/ui/material-fields";
-import {LocationCurrency} from "@/components/ui/location-currency";
+import {LocationCurrency,useLocationCurrency} from "@/components/ui/location-currency";
 import {PriceAmountInput} from "@/components/ui/price-amount-input";
 import {FieldHelp} from "@/components/ui/field-help";
 import {projectFieldHelp} from "@/features/marketplace/form-field-guidance";
@@ -32,6 +33,9 @@ export function ProjectFields({
   drafts: MediaDrafts;
 }) {
   const prefix = useId();
+  const {currency:defaultCurrency}=useLocationCurrency();
+  const prices=["startingPrice","maximumPrice","price","premium","discount"];
+  const supportsCurrency=fields.some(field=>field.key==="currency");
   return (
     <div className={styles.formgrid}>
       {fields.map((f) => {
@@ -53,9 +57,10 @@ export function ProjectFields({
         }
         let input;
         if (f.key==="currency") {
+          if(fields.some(field=>prices.includes(field.key)))return null;
           input=<LocationCurrency name={f.key} id={id} value={str} onChange={set} label={f.label} countryCode={known.find(option=>option.id===(values.countryId||project.countryId))?.code||undefined}/>;
-        } else if(f.kind==="number"&&["startingPrice","maximumPrice","price","premium","discount"].includes(f.key)) {
-          input=<PriceAmountInput {...attr} label={f.label} value={val} currency={String(values.currency||project.currency||"INR")} onChange={value=>set(value===""?null:Number(value))} hint/>;
+        } else if(f.kind==="number"&&prices.includes(f.key)) {
+          input=<PriceAmountInput {...attr} label={f.label} value={val} currency={String(values.currency||project.currency||defaultCurrency)} onCurrencyChange={supportsCurrency?next=>{if(!prices.some(key=>values[key]!=null)||window.confirm("Apply "+next+" without converting existing amounts?"))change("currency",next);}:undefined} onChange={value=>{if(supportsCurrency&&!values.currency)change("currency",project.currency||defaultCurrency);set(value===""?null:Number(value));}} hint/>;
         } else if (f.master) {
           const parent = String(
             (f.parent && values[f.parent]) ||
@@ -247,6 +252,7 @@ export function ProjectFields({
               {projectFieldHelp[f.key] && <FieldHelp label={f.label}>{projectFieldHelp[f.key]}</FieldHelp>}
             </label>
             {input}
+            {f.key==="registrationNumber"&&<ReraLookup number={str} name={String(values.name||project.name||"")} kind="project"/>}
             {err && (
               <small role="alert" id={id + "-error"}>
                 {err}

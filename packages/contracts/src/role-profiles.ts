@@ -96,7 +96,6 @@ export const roleSections: Record<ProfileRole, ProfileSection[]> = {
   BUYER: [{title:"Personal",fields:[
     {key:"useMobileForWhatsapp",label:"Same as mobile number",kind:"boolean"},
     {key:"whatsapp",label:"WhatsApp number",kind:"phone"},
-    {key:"preferredLanguage",label:"Preferred language",kind:"language"},
   ]}],
   OWNER: [
     {

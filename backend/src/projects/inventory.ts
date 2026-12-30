@@ -1,3 +1,4 @@
+import {requireVerifiedContact} from "../services/contact-verification.js";
 import { type Prisma, type UnitAvailability } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -155,6 +156,7 @@ export async function createListing(
     !p.workspace.ownerId
   )
     throw invalid("unit", "Only available active inventory may be listed.");
+  await requireVerifiedContact(tx, p.tenantId, p.workspace.ownerId, "list");
   const data = json({
     ...authoritative(u),
     mediaUrls: u.project.media.slice(0, 40).map((m) => m.url),

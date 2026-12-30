@@ -99,7 +99,7 @@ export function MobileDialog({scope, requestId, identity, roles = [], mode = "re
     <form onSubmit={submit} className={styles.form} noValidate aria-busy={working}>
       <header>
         <span className={styles.icon}><Smartphone size={20} aria-hidden="true" /></span>
-        <div><h2 id={`${formId}-title`}>{page ? "Sign up or sign in" : mode === "sign-in" ? "Continue with mobile" : "Verify your mobile number"}</h2>
+        <div><h2 id={`${formId}-title`}>{mode === "profile" ? "Verify your mobile number" : page ? "Sign up or sign in" : mode === "sign-in" ? "Continue with mobile" : "Verify your mobile number"}</h2>
           {!challenge && !collected && <p>{mode === "sign-in" ? "Verify your number to sign in or create an account." : "We’ll send a six-digit verification code."}</p>}
         </div>
         {!page && <MuiButton type="button" disabled={working} aria-label="Close mobile verification" onClick={() => close(null)}><X size={19} aria-hidden="true" /></MuiButton>}

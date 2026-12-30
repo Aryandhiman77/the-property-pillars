@@ -1,3 +1,4 @@
+import {requireVerifiedContact} from "../services/contact-verification.js";
 import { Router, type Router as ExpressRouter } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -229,6 +230,7 @@ r.post(
           return tx.builderProject.findUniqueOrThrow({ where: { id: previous.id } });
         }
       }
+      await requireVerifiedContact(tx, s.tenantId, owner, "list");
       const item = await tx.workspaceItem.create({
         data: {
           tenantId: s.tenantId,
@@ -603,6 +605,7 @@ r.post(
         )
           throw invalid("reason", "Explain this decision to the Builder.");
         if (["PENDING_REVIEW", "APPROVED", "PUBLISHED"].includes(v.status)) {
+          await requireVerifiedContact(tx, s.tenantId, p.workspace.ownerId, "list");
           if (p.builderProfile?.profile.verification !== "VERIFIED")
             throw invalid(
               "builder",

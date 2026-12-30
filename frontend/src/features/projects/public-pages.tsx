@@ -5,6 +5,10 @@ import {ProjectResultsView} from "./project-results-view";
 import {ProjectLocationScope} from "./project-location-scope";
 import {LocationTitle} from "@/features/location/location-title";
 import {CityDiscoveryControl} from "@/features/location/city-discovery-control";
+import {changeDiscoveryLocation, readSearchLocation} from "@/features/location/discovery-location";
+import {cityDiscoveryLabels} from "@/i18n/city-discovery-labels";
+import {getTranslations} from "next-intl/server";
+import {Building2} from "lucide-react";
 import {MarketSearch} from "@/features/home/market-search";
 import {propertyTypeLabel,projectDevelopmentLabel} from "@the-property-pillar/contracts";
 import design from "@/features/marketplace/listing-results.module.css";
@@ -195,6 +199,38 @@ async function BuilderProfile({builderId}: {builderId: string}) {
       )}</>;
 }
 
+async function EmptyProjectResults({params, locale, root}: {params: URLSearchParams; locale: string; root: string}) {
+  const t = await getTranslations({locale, namespace: "Site"});
+  const labels = cityDiscoveryLabels(locale);
+  const location = readSearchLocation(params);
+  const nearby = location?.city && location.locationMode !== "nearby" && location.locationMode !== "all";
+  const scoped = location?.locationMode !== "all" && Boolean(location?.city || location?.state || params.has("place") || params.has("locality") || params.has("country") || params.has("nearCounty"));
+  const filtered = [...Object.keys(filters), "builderId"].some(key =>
+    !["city", "locality", "sort"].includes(key) && params.has(key)
+  );
+  const cleared = new URLSearchParams(params);
+  for (const key of [...Object.keys(filters), "builderId", "page"]) {
+    if (key !== "city" && key !== "locality") cleared.delete(key);
+  }
+  function expandHref(mode: "nearby" | "all") {
+    const next = changeDiscoveryLocation(params, {...location, places: undefined, area: undefined, locationMode: mode});
+    if (params.has("q")) next.set("q", params.get("q")!);
+    return root + "?" + next;
+  }
+  return (
+    <section className={`${directory.state} ${styles.emptyProjects}`} aria-labelledby="empty-projects-heading">
+      <span className={directory.stateIcon}><Building2 size={25} aria-hidden="true" /></span>
+      <h2 id="empty-projects-heading">{t(scoped || filtered ? "noResults" : "noPublished")}</h2>
+      <p>{t(scoped || filtered ? "broaderSearch" : "publicationNotice")}</p>
+      {(scoped || filtered) && <div className={styles.emptyActions}>
+        {nearby && <Link className={directory.primaryButton} href={expandHref("nearby")} scroll={false}>{labels.nearby}</Link>}
+        {scoped && <Link className={nearby ? directory.secondaryButton : directory.primaryButton} href={expandHref("all")} scroll={false}>{labels.all}</Link>}
+        {filtered && <Link className={directory.secondaryButton} href={cleared.size ? root + "?" + cleared : root} scroll={false}>{t("clearFilters")}</Link>}
+      </div>}
+    </section>
+  );
+}
+
 async function ProjectResults({params, locale}: {params: URLSearchParams; locale: string}) {
   const result: {
     items?: ProjectCard[];
@@ -214,6 +250,7 @@ async function ProjectResults({params, locale}: {params: URLSearchParams; locale
       ) : (
         <>
           <ProjectResultsView total={result.total ?? 0}>
+            {!result.total && <EmptyProjectResults params={params} locale={locale} root={root}/>}
             {result.items?.map((p) => (
               <article key={p.id} className={styles.tile} data-listing-id={p.id}>
                 {!p.media.length && <PropertyContact photos photoKind="projects" id={p.id} locale={locale} contactRole="builder" />}
@@ -251,15 +288,12 @@ async function ProjectResults({params, locale}: {params: URLSearchParams; locale
               </article>
             ))}
           </ProjectResultsView>
-          {!result.total && (
-            <div><p>No projects match this location and filters. Expand the search explicitly:</p><CityDiscoveryControl expand/></div>
-          )}
-          <nav className={styles.actions} aria-label="Project pages">
+          {(page > 1 || page * 20 < (result.total ?? 0)) && <nav className={styles.actions} aria-label="Project pages">
             {page > 1 && <Link href={pageLink(page - 1)}>Previous page</Link>}
             {page * 20 < (result.total ?? 0) && (
               <Link href={pageLink(page + 1)}>Next page</Link>
             )}
-          </nav>
+          </nav>}
         </>
       )}</>;
 }

@@ -1,3 +1,4 @@
+import {requireVerifiedContact} from "../services/contact-verification.js";
 import { randomUUID } from "node:crypto";
 import { Prisma, type SkilledWorkerService } from "@prisma/client";
 import { z } from "zod";
@@ -178,6 +179,7 @@ export async function acceptWorkerInquiry(session:Session,id:string) {
     const item=await tx.workspaceItem.findFirst({where:{id,tenantId:session.tenantId,collection:"SERVICE_INQUIRIES",targetUserId:session.userId},include:{owner:{select:{id:true,role:true,fullName:true,phone:true}},parent:{select:{collection:true,data:true}}}});
     if(!item?.owner||item.parent?.collection!=="WORKER_PROFILES"||item.owner.id===session.userId||!isCustomerRole(item.owner.role))throw missing();
     if(!["PENDING","OPEN","CONTACTED","ACCEPTED"].includes(item.status))throw conflict();
+    await requireVerifiedContact(tx, session.tenantId, item.owner.id, "hire");
     const data=item.data&&typeof item.data==="object"&&!Array.isArray(item.data)?item.data as Prisma.JsonObject:{};
     const text=(key:string)=>typeof data[key]==="string"?(data[key] as string).trim():"";
     const contactPhone=normalizeContactPhone(text("phone")||item.owner.phone||"");
@@ -284,6 +286,7 @@ export async function createService(
   }
   try {
     return await db.$transaction(async (tx) => {
+      await requireVerifiedContact(tx, session.tenantId, session.userId, "hire");
       const profile = await tx.domainProfile.findFirst({
         where: {
           userId: input.workerId,
@@ -606,6 +609,7 @@ export async function acceptService(
         if (activeStatuses.includes(s.status)) return;
         if (s.status !== "PENDING") throw conflict();
         if(s.contactOnly)throw new ApiError(422,"SERVICE_DETAILS_REQUIRED","The customer must confirm a service address and work details before this contact enquiry can be accepted.");
+        await requireVerifiedContact(tx, s.tenantId, s.requesterId, "hire");
         if(await tx.skilledWorkerService.count({where:{tenantId:s.tenantId,workerId:s.workerId,id:{not:s.id},status:{in:activeStatuses}}}))throw new ApiError(409,"WORKER_ALREADY_ACTIVE","Verify your active service's completion OTP before accepting another request.");
         const profile = await tx.workerProfile.findUnique({
           where: { profileId: s.workerProfileId },
